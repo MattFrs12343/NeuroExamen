@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import type { Exam, OrderPrintMode, OrderStatus } from '../types';
+import type { Exam, OrderPrintMode, OrderPrintHeader, OrderStatus, Patient } from '../types';
 import {
   User, Search, Calendar, Hash, Check,
   ChevronDown, ChevronUp, ArrowLeft, X,
@@ -17,7 +17,7 @@ import { ClinicProfileField } from '../components/ClinicProfileField';
 import { cn, findPatientsByExactName, getErrorMessage, hasIdentity } from '../lib/utils';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { OrderPrintModeModal } from '../components/OrderPrintModeModal';
-import { SPECIALIZED_EXAM_IDS } from '../data/specializedExamDocs';
+import { SPECIALIZED_EXAM_IDS, MOTOR_SELECTION_LABELS } from '../data/specializedExamDocs';
 import { findClinicProfile } from '../lib/clinic';
 
 interface CidEntry { codigo: string; descripcion: string; }
@@ -30,27 +30,27 @@ const ExamCheckbox = ({
   <label className={cn(
     'flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer text-xs font-medium transition-all select-none',
     checked
-      ? 'bg-[#0F4C81]/8 border-[#0F4C81]/30 text-[#0F4C81]'
+      ? 'bg-[#1E4A5C]/8 border-[#1E4A5C]/30 text-[#1E4A5C]'
       : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
   )}>
     <input
       type="checkbox"
       checked={checked}
       onChange={() => onToggle(id)}
-      className="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer accent-[#0F4C81]"
+      className="mt-0.5 w-3.5 h-3.5 rounded cursor-pointer accent-[#1E4A5C]"
     />
     <span className="leading-snug">{label}</span>
   </label>
 );
 
 const PanelCard = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className={cn('bg-white rounded-2xl border border-slate-200/80 shadow-premium', className)}>
+  <div className={cn('bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40', className)}>
     {children}
   </div>
 );
 
 const PanelCardHead = ({
-  icon: Icon, title, iconBg = 'bg-[#0F4C81]/8 border-[#0F4C81]/15', iconCls = 'text-[#0F4C81]', children,
+  icon: Icon, title, iconBg = 'bg-[#1E4A5C]/8 border-[#1E4A5C]/15', iconCls = 'text-[#1E4A5C]', children,
 }: {
   icon: React.FC<{ size?: number; className?: string; strokeWidth?: number }>;
   title: string; iconBg?: string; iconCls?: string; children?: React.ReactNode;
@@ -90,6 +90,7 @@ export const NewOrder: React.FC = () => {
   const [orderStatus,      setOrderStatus]      = useState<OrderStatus>('Concluido');
   const [patQuery,         setPatQuery]         = useState('');
   const [showPatDrop,      setShowPatDrop]      = useState(false);
+  const [ambiguousMatches, setAmbiguousMatches] = useState<Patient[]>([]);
   const [examQuery,        setExamQuery]        = useState('');
   const [expanded,         setExpanded]         = useState<Record<string, boolean>>({ cat_eeg: true });
   const [legacyCustomExams, setLegacyCustomExams] = useState<Record<string, LegacyCustomExam>>({});
@@ -177,12 +178,12 @@ export const NewOrder: React.FC = () => {
   const examsByCategory = useMemo(() => {
     const g: Record<string, Exam[]> = {};
     exams.forEach(e => {
-      if (e.hidden && !selectedExams.includes(e.id)) return;
+      if (e.hidden) return;
       if (!g[e.category]) g[e.category] = [];
       g[e.category].push(e);
     });
     return g;
-  }, [exams, selectedExams]);
+  }, [exams]);
 
   const filteredPatients = useMemo(() => {
     if (!patQuery.trim()) return [];
@@ -194,10 +195,10 @@ export const NewOrder: React.FC = () => {
     if (!examQuery.trim()) return [];
     const q = examQuery.toLowerCase();
     return exams.filter(e =>
-      (!e.hidden || selectedExams.includes(e.id)) &&
+      !e.hidden &&
       (t(e.name).toLowerCase().includes(q) || t(e.category).toLowerCase().includes(q))
     );
-  }, [exams, examQuery, t, selectedExams]);
+  }, [exams, examQuery, t]);
 
   const selectedPatient  = patients.find(p => p.id === patientId);
   const hasSpecializedSelected = selectedExams.some(id => SPECIALIZED_EXAM_IDS.has(id));
@@ -222,7 +223,7 @@ export const NewOrder: React.FC = () => {
 
   const [signing, setSigning] = useState(false);
 
-  const handleSave = async (action: 'save' | 'print' | 'sign-print', modeOverride?: OrderPrintMode) => {
+  const handleSave = async (action: 'save' | 'print' | 'sign-print', modeOverride?: OrderPrintMode, header?: OrderPrintHeader) => {
     if (!patQuery.trim())      { alert(t('new_order_validation_pat'));   return; }
     if (!orderDate)            { alert(t('new_order_validation_date'));  return; }
     if (!selectedExams.length) { alert(t('new_order_validation_exams')); return; }
@@ -234,7 +235,7 @@ export const NewOrder: React.FC = () => {
     let fPid = patientId;
     if (!fPid) {
       const matches = findPatientsByExactName(patients, patQuery);
-      if (matches.length > 1) { alert(t('patient_ambiguous_match')); return; }
+      if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; }
       else {
         try {
@@ -284,12 +285,14 @@ export const NewOrder: React.FC = () => {
       } else if (action === 'sign-print') {
         setSigning(true);
         try {
-          await triggerSignAndPrint('order', saved, { printMode: effectivePrintMode });
+          await triggerSignAndPrint('order', saved, { printMode: effectivePrintMode, header });
         } catch (e) {
           alert(t('sign_pdf_error', { message: getErrorMessage(e) }));
         } finally {
           setSigning(false);
         }
+      } else if (!isEdit && saved._syncStatus === 'pending') {
+        alert(t('pat_save_pending'));
       } else {
         alert(isEdit ? t('new_order_success_edit') : t('new_order_success'));
       }
@@ -334,18 +337,18 @@ export const NewOrder: React.FC = () => {
                   <div className="relative">
                     <Search size={16} strokeWidth={1.75} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <Input
-                      className={`pl-10 pr-8 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 ${isEdit ? 'cursor-not-allowed text-slate-500' : ''}`}
+                      className={`pl-10 pr-8 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 ${isEdit ? 'cursor-not-allowed text-slate-500' : ''}`}
                       placeholder={t('new_order_pat_search')}
                       value={patQuery}
                       readOnly={isEdit}
-                      onChange={e => { setPatQuery(e.target.value); setPatientId(''); setShowPatDrop(true); }}
+                      onChange={e => { setPatQuery(e.target.value.toLocaleUpperCase()); setPatientId(''); setShowPatDrop(true); setAmbiguousMatches([]); }}
                       onFocus={() => { if (!isEdit && patQuery.trim()) setShowPatDrop(true); }}
                       onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                       autoComplete="off"
                     />
                     {patQuery && !isEdit && (
                       <button type="button"
-                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); }}
+                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); setAmbiguousMatches([]); }}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                         <X size={14} />
                       </button>
@@ -361,7 +364,31 @@ export const NewOrder: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => { e.preventDefault(); setPatientId(p.id); setPatQuery(p.name); setShowPatDrop(false); setPatientPhone(prev => prev.trim() ? prev : getLastKnownPatientPhone(p.id)); }}
                           className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                          <div className="w-8 h-8 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-xs font-bold shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
+                            {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900">{p.name}</p>
+                            <p className="text-xs text-slate-400">
+                              {hasIdentity(p.identityCard) ? `DNI: ${p.identityCard}` : ''}
+                              {p.age ? ` · ${p.age} ${t('years')}` : ''}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {ambiguousMatches.length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 bg-amber-50 border border-amber-300 rounded-xl shadow-premium-lg z-50 overflow-hidden">
+                      <p className="px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-100 border-b border-amber-200">
+                        {t('patient_ambiguous_match')}
+                      </p>
+                      {ambiguousMatches.map(p => (
+                        <button key={p.id} type="button"
+                          onMouseDown={e => { e.preventDefault(); setPatientId(p.id); setPatQuery(p.name); setShowPatDrop(false); setAmbiguousMatches([]); setPatientPhone(prev => prev.trim() ? prev : getLastKnownPatientPhone(p.id)); }}
+                          className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-amber-100/60 transition-colors border-b border-amber-100 last:border-0">
+                          <div className="w-8 h-8 rounded-lg bg-amber-200/60 text-amber-800 flex items-center justify-center text-xs font-bold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -393,7 +420,7 @@ export const NewOrder: React.FC = () => {
                   <div className="relative">
                     <Calendar size={16} strokeWidth={1.75} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <Input type="date"
-                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                       value={orderDate} onChange={e => setOrderDate(e.target.value)} />
                   </div>
                 </div>
@@ -403,7 +430,7 @@ export const NewOrder: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-2">
                   {t('patient_phone_label')} <span className="text-slate-400 font-normal">({t('optional')})</span>
                 </label>
-                <Input type="tel" className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                <Input type="tel" className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                   placeholder={t('patient_phone_placeholder')}
                   value={patientPhone} onChange={e => setPatientPhone(e.target.value)} />
               </div>
@@ -415,7 +442,7 @@ export const NewOrder: React.FC = () => {
                   <select
                     value={orderStatus}
                     onChange={e => setOrderStatus(e.target.value as OrderStatus)}
-                    className="flex h-11 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50/50 px-4 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F4C81]/20 focus:border-[#0F4C81]/50 focus:bg-white cursor-pointer transition-all"
+                    className="flex h-11 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50/50 px-4 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1E4A5C]/20 focus:border-[#1E4A5C]/50 focus:bg-white cursor-pointer transition-all"
                   >
                     <option value="Concluido">{t('status_completed')}</option>
                     <option value="Pendiente">{t('status_pending')}</option>
@@ -429,7 +456,7 @@ export const NewOrder: React.FC = () => {
                   <div className="relative" ref={cidRef}>
                     <Hash size={16} strokeWidth={1.75} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 z-10 pointer-events-none" />
                     <Input
-                      className="pl-10 pr-8 h-11 font-mono uppercase border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                      className="pl-10 pr-8 h-11 font-mono uppercase border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                       placeholder="Ej: G40.9"
                       value={codeCID}
                       onChange={e => { setCodeCID(e.target.value); loadCid(); }}
@@ -455,7 +482,7 @@ export const NewOrder: React.FC = () => {
                               <button type="button"
                                 onMouseDown={() => { setCodeCID(e.codigo); setCidQuery(''); setShowCidDrop(false); }}
                                 className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-slate-50 transition-colors text-left">
-                                <span className="font-mono font-bold text-xs text-[#0F4C81] shrink-0 w-14">{e.codigo}</span>
+                                <span className="font-mono font-bold text-xs text-[#1E4A5C] shrink-0 w-14">{e.codigo}</span>
                                 <span className="text-xs text-slate-600 leading-snug">{e.descripcion}</span>
                               </button>
                             </li>
@@ -516,7 +543,7 @@ export const NewOrder: React.FC = () => {
               <div className="relative w-full sm:w-60">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <Input
-                  className="pl-9 h-9 text-sm border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                  className="pl-9 h-9 text-sm border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                   placeholder={t('new_order_exam_search')}
                   value={examQuery}
                   onChange={e => setExamQuery(e.target.value)}
@@ -563,18 +590,21 @@ export const NewOrder: React.FC = () => {
                     <button type="button" onClick={() => toggleCat(cat)}
                       className="w-full flex items-center justify-between px-4 py-3 text-left">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">{t(cat)}</span>
+                        <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">{cat === 'cat_motor' ? "SOLICITAÇÃO DE AVALIAÇÃO NEUROLÓGICA ESPECIALIZADA:" : t(cat)}</span>
                         {sel > 0 && (
-                          <span className="px-2 py-0.5 text-[10px] font-bold bg-[#0F4C81] text-white rounded-full">{sel}</span>
+                          <span className="px-2 py-0.5 text-[10px] font-bold bg-[#1E4A5C] text-white rounded-full">{sel}</span>
                         )}
                       </div>
                       {isOpen ? <ChevronUp size={15} className="text-slate-400" /> : <ChevronDown size={15} className="text-slate-400" />}
                     </button>
                     {isOpen && (
                       <div className="px-4 pb-4 pt-2 border-t border-slate-100 space-y-3 animate-fade-in">
+                        {cat === "cat_motor" && (
+                          <p className="text-sm text-slate-600">Solicito avaliação neurológica motora, conforme indicação clínica, contemplando:</p>
+                        )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {catExams.map(e => (
-                            <ExamCheckbox key={e.id} id={e.id} label={t(e.name)}
+                            <ExamCheckbox key={e.id} id={e.id} label={MOTOR_SELECTION_LABELS[e.id] ?? t(e.name)}
                               checked={selectedExams.includes(e.id)} onToggle={toggleExam} />
                           ))}
                         </div>
@@ -583,7 +613,7 @@ export const NewOrder: React.FC = () => {
                             <MessageSquare size={12} /> {t('custom_exam_obs_label')}
                           </Label>
                           <RichTextField
-                            className="mt-1.5 border border-slate-200 bg-slate-50/50 focus-within:bg-white focus-within:border-[#0F4C81]/50 transition-colors"
+                            className="mt-1.5 border border-slate-200 bg-slate-50/50 focus-within:bg-white focus-within:border-[#1E4A5C]/50 transition-colors"
                             placeholder={t('custom_exam_obs_placeholder')}
                             value={examDescriptions[cat] || ''}
                             onChange={html => setExamDescriptions(p => ({ ...p, [cat]: html }))}
@@ -602,30 +632,30 @@ export const NewOrder: React.FC = () => {
                 return (
                   <div className={cn(
                     'border rounded-xl overflow-hidden transition-all',
-                    isOpen ? 'border-[#0F4C81]/30 shadow-sm' : 'border-[#0F4C81]/15 bg-[#0F4C81]/3 hover:bg-[#0F4C81]/5'
+                    isOpen ? 'border-[#1E4A5C]/30 shadow-sm' : 'border-[#1E4A5C]/15 bg-[#1E4A5C]/3 hover:bg-[#1E4A5C]/5'
                   )}>
                     <button type="button" onClick={() => toggleCat('cat_custom')}
                       className="w-full flex items-center justify-between px-4 py-3 text-left">
                       <div className="flex items-center gap-2.5">
-                        <span className="text-xs font-bold text-[#0F4C81] uppercase tracking-wide">{t('custom_exam_section_title')}</span>
-                        {sel > 0 && <span className="px-2 py-0.5 text-[10px] font-bold bg-[#0F4C81] text-white rounded-full">{sel}</span>}
+                        <span className="text-xs font-bold text-[#1E4A5C] uppercase tracking-wide">{t('custom_exam_section_title')}</span>
+                        {sel > 0 && <span className="px-2 py-0.5 text-[10px] font-bold bg-[#1E4A5C] text-white rounded-full">{sel}</span>}
                       </div>
-                      {isOpen ? <ChevronUp size={15} className="text-[#0F4C81]/60" /> : <ChevronDown size={15} className="text-[#0F4C81]/60" />}
+                      {isOpen ? <ChevronUp size={15} className="text-[#1E4A5C]/60" /> : <ChevronDown size={15} className="text-[#1E4A5C]/60" />}
                     </button>
                     {isOpen && (
-                      <div className="px-4 pb-4 pt-2 border-t border-[#0F4C81]/10 space-y-3 animate-fade-in">
+                      <div className="px-4 pb-4 pt-2 border-t border-[#1E4A5C]/10 space-y-3 animate-fade-in">
                         {customExamsCatalog.length > 0 && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {customExamsCatalog.map(e => (
                               <div key={e.id} className={cn(
                                 'flex items-start gap-2 p-3 rounded-xl border text-xs font-medium transition-all',
                                 selectedExams.includes(e.id)
-                                  ? 'bg-[#0F4C81]/8 border-[#0F4C81]/30 text-[#0F4C81]'
+                                  ? 'bg-[#1E4A5C]/8 border-[#1E4A5C]/30 text-[#1E4A5C]'
                                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                               )}>
                                 <input type="checkbox" checked={selectedExams.includes(e.id)}
                                   onChange={() => toggleExam(e.id)}
-                                  className="mt-0.5 w-3.5 h-3.5 rounded accent-[#0F4C81] cursor-pointer" />
+                                  className="mt-0.5 w-3.5 h-3.5 rounded accent-[#1E4A5C] cursor-pointer" />
                                 <span className="flex-1 leading-snug">{e.name}</span>
                                 <button type="button" onClick={() => handleDeleteCustomExam(e.id)}
                                   className="text-slate-300 hover:text-red-500 shrink-0 transition-colors" title={t('custom_exam_delete_title')}>
@@ -644,7 +674,7 @@ export const NewOrder: React.FC = () => {
                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleCreateCustomExam(); } }}
                           />
                           <button type="button" onClick={handleCreateCustomExam}
-                            className="flex items-center gap-1.5 px-3 py-2 bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-xs font-bold rounded-xl transition-colors shrink-0">
+                            className="flex items-center gap-1.5 px-3 py-2 bg-[#1E4A5C] hover:bg-[#163848] text-white text-xs font-bold rounded-xl transition-colors shrink-0">
                             <PlusCircle size={13} /> {t('custom_exam_add_btn')}
                           </button>
                         </div>
@@ -653,7 +683,7 @@ export const NewOrder: React.FC = () => {
                             <MessageSquare size={12} /> {t('custom_exam_obs_label')}
                           </Label>
                           <RichTextField
-                            className="mt-1.5 border border-slate-200 bg-slate-50/50 focus-within:bg-white focus-within:border-[#0F4C81]/50 transition-colors"
+                            className="mt-1.5 border border-slate-200 bg-slate-50/50 focus-within:bg-white focus-within:border-[#1E4A5C]/50 transition-colors"
                             placeholder={t('custom_exam_obs_placeholder')}
                             value={examDescriptions['cat_custom'] || ''}
                             onChange={html => setExamDescriptions(p => ({ ...p, cat_custom: html }))}
@@ -681,7 +711,7 @@ export const NewOrder: React.FC = () => {
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">{t('pat_col_name')}</p>
                 {patQuery.trim() ? (
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-xs font-bold shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
                       {patQuery.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                     </div>
                     <div>
@@ -718,9 +748,9 @@ export const NewOrder: React.FC = () => {
               {codeCID && (
                 <div>
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">CID</p>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#06B6D4]/8 border border-[#06B6D4]/15">
-                    <Hash size={11} className="text-[#06B6D4]" />
-                    <span className="font-mono text-xs font-bold text-[#06B6D4]">{codeCID.toUpperCase()}</span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#4F5A68]/8 border border-[#4F5A68]/15">
+                    <Hash size={11} className="text-[#4F5A68]" />
+                    <span className="font-mono text-xs font-bold text-[#4F5A68]">{codeCID.toUpperCase()}</span>
                   </span>
                 </div>
               )}
@@ -730,7 +760,7 @@ export const NewOrder: React.FC = () => {
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('new_order_selected_exams_label')}</p>
                   {selectedExams.length > 0 && (
-                    <span className="text-[10px] font-bold text-white bg-[#0F4C81] px-2 py-0.5 rounded-full">{selectedExams.length}</span>
+                    <span className="text-[10px] font-bold text-white bg-[#1E4A5C] px-2 py-0.5 rounded-full">{selectedExams.length}</span>
                   )}
                 </div>
                 {selectedExams.length === 0 ? (
@@ -743,7 +773,7 @@ export const NewOrder: React.FC = () => {
                       const label = exam ? t(exam.name) : customExam?.name ?? legacyCustomExams[eid]?.name ?? eid;
                       return (
                         <div key={eid} className="flex items-start gap-2 group">
-                          <div className="w-1.5 h-1.5 rounded-full bg-[#0F4C81] mt-1.5 shrink-0" />
+                          <div className="w-1.5 h-1.5 rounded-full bg-[#1E4A5C] mt-1.5 shrink-0" />
                           <p className="text-xs text-slate-700 leading-snug flex-1">{label}</p>
                           <button type="button" onClick={() => toggleExam(eid)}
                             className="text-slate-300 hover:text-red-500 transition-colors shrink-0">
@@ -763,7 +793,7 @@ export const NewOrder: React.FC = () => {
             <button
               type="button"
               onClick={() => handleSave('save')}
-              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-bold shadow-sm hover:shadow-md transition-all"
+              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-bold shadow-sm hover:shadow-md transition-all"
             >
               <Check size={17} strokeWidth={2.5} />
               {t('save')}
@@ -777,12 +807,9 @@ export const NewOrder: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (hasSpecializedSelected) setModeModalAction('sign-print');
-                else handleSave('sign-print');
-              }}
+              onClick={() => setModeModalAction('sign-print')}
               disabled={signing}
-              className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50"
+              className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50"
             >
               <FileSignature size={16} className={signing ? 'animate-pulse' : ''} />
               {signing ? t('sign_print_loading') : t('save_sign_print')}
@@ -801,15 +828,18 @@ export const NewOrder: React.FC = () => {
       {modeModalAction && (
         <OrderPrintModeModal
           initialMode={printMode}
+          showModes={hasSpecializedSelected}
+          clinicName={clinicName}
           onClose={() => setModeModalAction(null)}
-          onConfirm={(mode) => {
+          onConfirm={(mode, header) => {
             const action = modeModalAction;
             setPrintMode(mode);
             setModeModalAction(null);
-            void handleSave(action, mode);
+            void handleSave(action, mode, header);
           }}
         />
       )}
     </div>
   );
 };
+

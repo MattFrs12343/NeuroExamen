@@ -13,8 +13,9 @@ import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { RichText } from '../components/RichText';
 import { richTextToPlain } from '../lib/richText';
 import { DetailDrawer } from '../components/DetailDrawer';
+import { SyncBadge } from '../components/ui/SyncBadge';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { cn, getErrorMessage } from '../lib/utils';
+import { cn, getErrorMessage, normalizeSearchText } from '../lib/utils';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
 const PAGE_SIZE = 15;
@@ -54,8 +55,8 @@ export const ReceituariosList: React.FC = () => {
 
   const filtered = useMemo(() => receituarios.filter(r => {
     if (appliedPatient.trim()) {
-      const q = appliedPatient.toLowerCase();
-      if (!(r.patientName || '').toLowerCase().includes(q)) return false;
+      const q = normalizeSearchText(appliedPatient);
+      if (!normalizeSearchText(r.patientName).includes(q)) return false;
     }
     if (appliedStart && (!r.date || r.date < appliedStart)) return false;
     if (appliedEnd   && (!r.date || r.date > appliedEnd))   return false;
@@ -133,7 +134,7 @@ export const ReceituariosList: React.FC = () => {
         </div>
         <Button
           onClick={() => { setActiveReceituarioForEdit(null); setCurrentView('new-receituario'); }}
-          className="self-start sm:self-auto bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm hover:shadow-md transition-all"
+          className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
           <PlusCircle size={16} strokeWidth={2} />
           {t('receituarios_new_btn')}
@@ -141,10 +142,10 @@ export const ReceituariosList: React.FC = () => {
       </div>
 
       {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-            <Filter size={15} className="text-[#0F4C81]" strokeWidth={2} />
+          <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
+            <Filter size={15} className="text-[#1E4A5C]" strokeWidth={2} />
           </div>
           <div>
             <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
@@ -179,7 +180,7 @@ export const ReceituariosList: React.FC = () => {
             <Button variant="ghost" size="sm" onClick={clearFilters} className="hover:bg-slate-100">
               <RefreshCw size={14} /> {t('ord_filter_clear')}
             </Button>
-            <Button size="sm" onClick={applyFilters} className="bg-[#0F4C81] hover:bg-[#0a3a63]">
+            <Button size="sm" onClick={applyFilters} className="bg-[#1E4A5C] hover:bg-[#163848]">
               {t('ord_filter_btn')}
             </Button>
           </div>
@@ -187,7 +188,7 @@ export const ReceituariosList: React.FC = () => {
       </div>
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
             <thead>
@@ -221,10 +222,11 @@ export const ReceituariosList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] text-xs font-bold flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                         {getInitials(r.patientName)}
                       </div>
                       <p className="text-sm font-semibold text-slate-900">{r.patientName || t('receituario_no_patient')}</p>
+                      <SyncBadge status={r._syncStatus} />
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -255,7 +257,7 @@ export const ReceituariosList: React.FC = () => {
                       <button
                         title={t('ord_tooltip_view')}
                         onClick={e => { e.stopPropagation(); setSelected(r); }}
-                        className="p-2 rounded-lg text-slate-400 hover:text-[#0F4C81] hover:bg-[#0F4C81]/8 transition-all"
+                        className="p-2 rounded-lg text-slate-400 hover:text-[#1E4A5C] hover:bg-[#1E4A5C]/8 transition-all"
                       >
                         <Eye size={15} />
                       </button>
@@ -312,11 +314,14 @@ export const ReceituariosList: React.FC = () => {
           ) : paged.map(r => (
             <div key={r.id} className="p-4 active:bg-slate-50" onClick={() => setSelected(r)}>
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                   {getInitials(r.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 leading-snug">{r.patientName || t('receituario_no_patient')}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900 leading-snug">{r.patientName || t('receituario_no_patient')}</p>
+                    <SyncBadge status={r._syncStatus} />
+                  </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-400">
                     <span className="inline-flex items-center gap-1"><Calendar size={11} />{formatDateDisplay(r.date) || '—'}</span>
                     {r.clinicName && (
@@ -331,7 +336,7 @@ export const ReceituariosList: React.FC = () => {
                 <button
                   aria-label={t('ord_tooltip_view')}
                   onClick={() => setSelected(r)}
-                  className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-slate-500 bg-slate-50 active:bg-[#0F4C81]/10 active:text-[#0F4C81] transition-colors"
+                  className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-slate-500 bg-slate-50 active:bg-[#1E4A5C]/10 active:text-[#1E4A5C] transition-colors"
                 >
                   <Eye size={18} />
                 </button>
@@ -388,7 +393,7 @@ export const ReceituariosList: React.FC = () => {
                   : <button key={p} onClick={() => setCurrentPage(p as number)}
                       className={cn('w-9 h-9 flex items-center justify-center rounded-xl text-sm font-semibold border transition-all',
                         safePage === p
-                          ? 'bg-[#0F4C81] text-white border-[#0F4C81] shadow-sm'
+                          ? 'bg-[#1E4A5C] text-white border-[#1E4A5C] shadow-sm'
                           : 'text-slate-600 border-transparent hover:bg-white hover:border-slate-200')}>
                       {p}
                     </button>
@@ -407,7 +412,7 @@ export const ReceituariosList: React.FC = () => {
         <DetailDrawer
           open={true}
           onClose={() => setSelected(null)}
-          icon={<NotebookPen size={18} className="text-[#0F4C81]" />}
+          icon={<NotebookPen size={18} className="text-[#1E4A5C]" />}
           eyebrow={t('receituarios_details_title')}
           title={`#${selected.id}`}
           footer={<>
@@ -431,11 +436,11 @@ export const ReceituariosList: React.FC = () => {
         >
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-5">
                 <div className="flex items-center gap-2 mb-4">
-                  <User size={14} className="text-[#0F4C81]" />
+                  <User size={14} className="text-[#1E4A5C]" />
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selected.patientName)}
                   </div>
                   <div>
@@ -456,7 +461,7 @@ export const ReceituariosList: React.FC = () => {
               {selected.clinicName && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <Building2 size={14} className="text-[#06B6D4]" />
+                    <Building2 size={14} className="text-[#4F5A68]" />
                     <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('print_clinic_label')}</p>
                   </div>
                   <p className="text-sm text-slate-700">{selected.clinicName}</p>
@@ -501,3 +506,4 @@ export const ReceituariosList: React.FC = () => {
     </div>
   );
 };
+

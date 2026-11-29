@@ -68,7 +68,7 @@ export const PrintOptionsModal: React.FC<PrintOptionsModalProps> = ({
             disabled={signing}
             className="w-full flex items-center gap-3 p-3 rounded-xl border cursor-pointer text-sm font-medium transition-all select-none bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="w-9 h-9 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center shrink-0">
               <FileSignature size={16} className={signing ? 'animate-pulse' : ''} />
             </span>
             <span className="flex-1 text-left">

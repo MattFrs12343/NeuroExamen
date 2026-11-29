@@ -1,160 +1,213 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import { VerificationQrCard } from './VerificationQrCard';
-import { DOCTOR_CRM } from '../lib/doctor';
+import { QrCodeGrid } from './QrCodeGrid';
 import { RichText } from './RichText';
-import cerebroLogo from '../assets/cerebro.png';
+import cerebroLogo from '../assets/cerebro.svg';
 
-// Degradado azul oscuro (derecha) â†’ azul claro (izquierda) â€” solo en la onda
-// del pie de pÃ¡gina (igual que Encaminhamentos); el resto de la hoja es
-// blanco. Mismos tonos que usa el resto de la app (#0F4C81 marca, #0A3A63
-// variante oscura de hover) mÃ¡s un tercer stop claro para el extremo
-// izquierdo.
-const DARK = '#0A3A63';
-const PRIMARY = '#0F4C81';
-const LIGHT = '#6BB3EC';
-const BODY = '#1F2937';
-const SECONDARY = '#6B7280';
-const LINE = '#E2E8F0';
+// Spec: dessing "Encaminhamento e Pedido de Exame.pdf" (sample) — Receita Médica
+// Uses same visual system as NeuroIsbe Encaminhamento / new Pedido de Exame.
+
+const COLORS = {
+  accent: '#1E4A5C',
+  text: '#141A22',
+  secondary: '#4F5A68',
+  empty: '#767676',
+  fieldLine: '#D5DAE1',
+  border: '#E3E7EC',
+  highlightBg: '#F4F6F8',
+  white: '#FFFFFF',
+} as const;
+
+const DOCTOR_NAME_DISPLAY = 'Dr. Juan Marcelo Cabello Merida';
+const DOCTOR_SPECIALTIES_LINE = 'Neurologia · Psiquiatria · Neuropediatria · Psiquiatria da Infância e Adolescência';
+const DOCTOR_CRM_DISPLAY = 'CRM-SP 161792';
+const DOCTOR_CNPJ_DISPLAY = 'CNPJ 23.420.313/0001-02';
+const SIGNER_LEGAL_NAME = 'Juan Marcelo Cabello Merida Ltda';
+
+const MM = (mm: number) => `${mm}mm`;
+
+const BrainLogo: React.FC<{ widthMm?: number; heightMm?: number }> = ({ widthMm = 16.4, heightMm = 14.8 }) => (
+  <img
+    src={cerebroLogo}
+    alt=""
+    style={{ width: MM(widthMm), height: MM(heightMm), objectFit: 'contain', display: 'block', flexShrink: 0 }}
+  />
+);
+
+const SectionTitle: React.FC<{ children: React.ReactNode; right?: React.ReactNode }> = ({ children, right }) => (
+  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: MM(4) }}>
+    <div style={{ fontSize: '9pt', fontWeight: 600, color: COLORS.secondary, textTransform: 'uppercase', letterSpacing: '0.08em', lineHeight: 1.2 }}>
+      {children}
+    </div>
+    {right ? <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, flexShrink: 0 }}>{right}</div> : null}
+  </div>
+);
+
+const Field: React.FC<{ label: string; value?: string | null; span?: number; secondary?: string | null }> = ({ label, value, span = 1, secondary }) => {
+  const isEmpty = value == null || String(value).trim() === '';
+  return (
+    <div style={{ gridColumn: `span ${span}`, minWidth: 0 }}>
+      <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.2 }}>{label}</div>
+      <div style={{ height: MM(1.3) }} />
+      <div style={{ fontSize: '11.25pt', fontWeight: 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.2, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+        {isEmpty ? '—' : value}
+      </div>
+      {secondary && secondary.trim() ? (
+        <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3, marginTop: MM(0.8) }}>{secondary}</div>
+      ) : null}
+      <div style={{ height: MM(2.1) }} />
+      <div style={{ borderBottom: `0.26mm solid ${COLORS.fieldLine}` }} />
+    </div>
+  );
+};
+
+const formatDateBR = (raw?: string | null) => {
+  if (!raw) return '—';
+  const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return String(raw);
+};
 
 export const PrintReceituarioTemplate: React.FC = () => {
-  const { t } = useTranslation();
   const { selectedReceituarioForPrint, captureTarget, verificationQr, verificationToken } = useApp();
-
   if (!selectedReceituarioForPrint) return null;
+
   const doc = selectedReceituarioForPrint;
   const isSigning = captureTarget === 'receituario' && !!verificationQr && !!verificationToken;
-
-  const hasClinicData = !!(doc.clinicSecretaria || doc.clinicSistema || doc.clinicAddress || doc.clinicPhone || doc.clinicCnpj);
-
-  const formattedDate = (() => {
-    if (!doc.date) return undefined;
-    try {
-      const [y, m, d] = doc.date.split('-');
-      return `${d}/${m}/${y}`;
-    } catch {
-      return doc.date;
-    }
-  })();
+  const formattedDate = formatDateBR(doc.date);
+  const code = doc.id || '—';
+  const accessCode = doc.accessCode || '';
+  const hasContent = !!(doc.content && doc.content.replace(/<[^>]*>/g, '').trim());
 
   return (
-    <div className="print-area print-area-receituario" style={{ display: 'none', backgroundColor: '#fff' }}>
-      {/* PÃ¡gina A4 completa SIEMPRE (297mm, flex-column) â€” firmando o no: el
-          documento tiene que verse estÃ¡tico, como un membrete, con la onda
-          anclada al fondo real de la hoja sin importar cuÃ¡nto texto haya.
-          Mismo patrÃ³n que ya usa PrintEncaminhamentoTemplate (que imprime
-          bien): el spacer flex:1 de abajo empuja el pie (QR + onda) al
-          fondo, y el bloque de texto crece hacia abajo con su contenido. */}
-      <div style={{
-        fontFamily: 'Arial, sans-serif',
-        backgroundColor: '#fff',
-        color: BODY,
-        padding: '16mm 18mm 0 18mm',
-        boxSizing: 'border-box',
-        minHeight: '297mm',
-        display: 'flex',
-        flexDirection: 'column',
-      }}>
-
-        {/* â”€â”€ ENCABEZADO â€” logo + clÃ­nica â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <img src={cerebroLogo} alt="" style={{ width: '26px', height: '26px', objectFit: 'contain', flexShrink: 0 }} />
-          <span style={{ fontSize: '15px', fontWeight: 800, color: DARK, lineHeight: 1.3 }}>
-            {doc.clinicName || ''}
-          </span>
+    <div className="print-area print-area-receituario" style={{ display: 'none', backgroundColor: COLORS.white }}>
+      <div
+        className="spec-a4-page"
+        style={{
+          width: MM(210),
+          height: MM(297),
+          boxSizing: 'border-box',
+          padding: `${MM(15)} ${MM(17)} ${MM(11.6)} ${MM(17)}`,
+          backgroundColor: COLORS.white,
+          color: COLORS.text,
+          fontFamily: 'Inter, Arial, sans-serif',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
+      >
+        {/* 1. Cabeçalho */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            <BrainLogo />
+            <div style={{ width: MM(3.7), flexShrink: 0 }} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: MM(1), minWidth: 0 }}>
+              <div style={{ fontSize: '12.75pt', fontWeight: 600, color: COLORS.text, letterSpacing: '-0.01em', lineHeight: 1.2 }}>{DOCTOR_NAME_DISPLAY}</div>
+              <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{DOCTOR_SPECIALTIES_LINE}</div>
+            </div>
+          </div>
+          <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: MM(4) }}>
+            <div style={{ fontSize: '9pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.3 }}>{DOCTOR_CRM_DISPLAY}</div>
+            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{DOCTOR_CNPJ_DISPLAY}</div>
+          </div>
         </div>
-        <div style={{ height: '3px', backgroundColor: PRIMARY, marginTop: '10px', marginBottom: '20px', borderRadius: '1px' }} />
+        <div style={{ height: MM(5.3) }} />
+        <div style={{ height: '0.5mm', backgroundColor: COLORS.accent, width: '100%' }} />
 
-        {/* â”€â”€ ÃREA DE ESCRITA â€” el recuadro CRECE para llenar toda la hoja
-            (flex:1), no importa cuÃ¡nto texto haya: se ve siempre grande,
-            igual que en la versiÃ³n firmada. Marca d'Ã¡gua do cerebro
-            centrada (posiÃ§Ã£o absoluta) e dados da clÃ­nica ancorados no
-            canto inferior direito, ambos absolutos. â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-        <div style={{
-          flex: 1, border: `1px solid ${LINE}`, borderRadius: '10px',
-          padding: '20px 24px 52px 24px',
-          minHeight: '70mm', position: 'relative',
-          marginBottom: '18px',
-        }}>
-          <img src={cerebroLogo} alt="" style={{
-            position: 'absolute', top: '50%', left: '50%',
-            transform: 'translate(-50%, -50%)', width: '210px', height: '210px',
-            objectFit: 'contain', opacity: 0.07, pointerEvents: 'none',
-          }} />
-
-          {/* TÃ­tulo decorado â€” dentro do quadro de escrita, com linhas
-              divisÃ³rias dos lados (equivalente prolijo do
-              "-----TÃTULO-----" pedido). */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', position: 'relative' }}>
-            <div style={{ flex: 1, height: '1px', backgroundColor: LINE }} />
-            <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', color: PRIMARY, whiteSpace: 'pre' }}>
-              {t('print_receituario_title')}
-            </span>
-            <div style={{ flex: 1, height: '1px', backgroundColor: LINE }} />
+        {/* 2. Título */}
+        <div style={{ height: MM(8.5) }} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: MM(4) }}>
+          <div>
+            <div style={{ fontSize: '9pt', fontWeight: 600, color: COLORS.accent, textTransform: 'uppercase', letterSpacing: '0.08em', lineHeight: 1.2 }}>RECEITA MÉDICA</div>
+            <div style={{ height: MM(1.6) }} />
+            <div style={{ fontSize: '19.5pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.2, letterSpacing: '-0.015em' }}>Receituário</div>
           </div>
-
-          {/* Paciente (esq.) + Data da Consulta (dir.) â€” abaixo do tÃ­tulo. */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', marginBottom: '18px', position: 'relative' }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: '0 0 3px 0', fontSize: '10px', fontWeight: 700, color: SECONDARY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                {t('receituario_patient_name_label')}
-              </p>
-              <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 700, color: BODY, borderBottom: `1px solid ${LINE}`, paddingBottom: '4px' }}>
-                {doc.patientName || ' '}
-              </p>
-            </div>
-            <div style={{ minWidth: '150px', textAlign: 'right' }}>
-              <p style={{ margin: '0 0 3px 0', fontSize: '10px', fontWeight: 700, color: SECONDARY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                {t('receituario_consult_date_label')}
-              </p>
-              <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 700, color: BODY, borderBottom: `1px solid ${LINE}`, paddingBottom: '4px' }}>
-                {formattedDate || ' '}
-              </p>
-            </div>
+          <div style={{ textAlign: 'right', fontSize: '9pt', lineHeight: 1.4, flexShrink: 0 }}>
+            <div><span style={{ color: COLORS.secondary }}>Emitido em </span><span style={{ color: COLORS.text, fontWeight: 500 }}>{formattedDate}</span></div>
+            <div><span style={{ color: COLORS.secondary }}>Código </span><span style={{ color: COLORS.text, fontWeight: 500 }}>{code}</span></div>
           </div>
+        </div>
 
-          <RichText tag="p" style={{
-            margin: 0, fontSize: '14px', color: BODY, lineHeight: 1.7,
-            whiteSpace: 'pre-wrap', overflowWrap: 'break-word', position: 'relative',
-          }} html={doc.content} />
+        {/* 3. Identificação do paciente */}
+        <div style={{ height: MM(7.4) }} />
+        <SectionTitle>Identificação do paciente</SectionTitle>
+        <div style={{ height: MM(3.7) }} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', columnGap: MM(6.3), rowGap: MM(4.2) }}>
+          <Field label="Nome" value={doc.patientName} span={2} />
+          <Field label="Idade" value={doc.patientAge} span={1} />
+          <Field label="Endereço" value={doc.patientAddress} span={1} />
+          <Field label="Clínica / Instituição" value={doc.clinicName} span={4} secondary={doc.clinicAddress} />
+        </div>
 
-          {hasClinicData && (
-            <div style={{ position: 'absolute', bottom: '16px', right: '20px', textAlign: 'right', maxWidth: '55%' }}>
-              {doc.clinicSecretaria && <p style={{ margin: '0 0 2px 0', fontSize: '10px', fontWeight: 700, color: BODY }}>{doc.clinicSecretaria}</p>}
-              {doc.clinicSistema && <p style={{ margin: '0 0 4px 0', fontSize: '10px', fontWeight: 700, color: BODY }}>{doc.clinicSistema}</p>}
-              {doc.clinicAddress && <p style={{ margin: '0 0 2px 0', fontSize: '9px', color: SECONDARY, whiteSpace: 'pre-line' }}>{doc.clinicAddress}</p>}
-              {doc.clinicPhone && <p style={{ margin: '0 0 2px 0', fontSize: '9px', color: SECONDARY }}><strong>{t('receta_clinic_phone_label')}:</strong> {doc.clinicPhone}</p>}
-              {doc.clinicCnpj && <p style={{ margin: 0, fontSize: '9px', color: SECONDARY }}><strong>CNPJ:</strong> {doc.clinicCnpj}</p>}
-              {!isSigning && (
-                <p style={{ margin: '4px 0 0 0', fontSize: '9px', fontWeight: 700, color: BODY }}>{DOCTOR_CRM}</p>
-              )}
-            </div>
+        {/* 4. Prescrição */}
+        <div style={{ height: MM(8.5) }} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <SectionTitle>Prescrição</SectionTitle>
+          <div style={{ fontSize: '9pt', fontWeight: 600, color: COLORS.secondary, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Uso oral</div>
+        </div>
+        <div style={{ height: MM(3.2) }} />
+        <div style={{ backgroundColor: COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.3)} ${MM(6.3)}`, minHeight: MM(20) }}>
+          {hasContent ? (
+            <RichText
+              tag="div"
+              style={{ fontSize: '11.25pt', fontWeight: 400, color: COLORS.text, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
+              html={doc.content || ''}
+            />
+          ) : (
+            <div style={{ fontSize: '11.25pt', fontWeight: 400, color: COLORS.empty, lineHeight: 1.65 }}>—</div>
           )}
         </div>
 
-        {/* â”€â”€ QR de verificaÃ§Ã£o â€” FORA do recuadro, canto inferior esquerdo,
-            entre a caixa de texto e a onda. SÃ³ aparece ao assinar. */}
-        <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '40px' }}>
-          {isSigning && (
-            <VerificationQrCard qrContent={verificationQr!} token={verificationToken!} accessCode={doc?.accessCode} size="mini" />
-          )}
+        {/* 5. Orientações */}
+        <div style={{ height: MM(7.4) }} />
+        <SectionTitle>Orientações</SectionTitle>
+        <div style={{ height: MM(3.2) }} />
+        <div style={{ fontSize: '11.25pt', fontWeight: 400, color: COLORS.empty, lineHeight: 1.65 }}>—</div>
+
+        <div style={{ flex: 1, minHeight: 0 }} />
+
+        {/* 6. Data e assinatura */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+          <div>
+            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.2 }}>Data</div>
+            <div style={{ height: MM(1.3) }} />
+            <div style={{ fontSize: '11.25pt', fontWeight: 500, color: COLORS.text, lineHeight: 1.2 }}>{formattedDate}</div>
+          </div>
+          <div style={{ width: MM(77), textAlign: 'center' }}>
+            <div style={{ borderBottom: `0.5mm solid ${COLORS.text}`, height: MM(6) }} />
+            <div style={{ height: MM(2.6) }} />
+            <div style={{ fontSize: '10.5pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.2 }}>{DOCTOR_NAME_DISPLAY}</div>
+            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.4 }}>{DOCTOR_CRM_DISPLAY} · Assinatura e carimbo</div>
+          </div>
         </div>
 
-        {/* â”€â”€ ONDA DECORATIVA â€” mÃ¡s alta (80px) y con bleed a todo el ancho real
-            de la hoja (cancela el padding lateral de 18mm del contenedor). â”€â”€ */}
-        <div style={{ margin: '0 -18mm' }}>
-          <svg viewBox="0 0 500 44" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: '80px' }}>
-            <defs>
-              <linearGradient id="onda-receituario" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor={LIGHT} />
-                <stop offset="55%" stopColor={PRIMARY} />
-                <stop offset="100%" stopColor={DARK} />
-              </linearGradient>
-            </defs>
-            <path d="M0,14 C70,36 170,4 270,18 C360,30 430,6 500,16 L500,44 L0,44 Z" fill="url(#onda-receituario)" />
-          </svg>
+        {/* 7. Rodapé de assinatura digital */}
+        <div style={{ height: MM(7.4) }} />
+        <div style={{ borderTop: `0.26mm solid ${COLORS.fieldLine}` }} />
+        <div style={{ height: MM(5.3) }} />
+        <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+          <div style={{ width: MM(22), height: MM(22), border: `0.26mm solid ${COLORS.fieldLine}`, borderRadius: MM(1.6), boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, backgroundColor: COLORS.white, overflow: 'hidden' }}>
+            {isSigning && verificationQr ? (
+              <QrCodeGrid value={verificationQr} size={Math.round((22 / 25.4) * 96) - 6} dark={COLORS.text} light={COLORS.white} />
+            ) : (
+              <span style={{ fontSize: '9pt', color: COLORS.empty }}>QR Code</span>
+            )}
+          </div>
+          <div style={{ width: MM(5.3), flexShrink: 0 }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '9.75pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.3 }}>Documento assinado digitalmente</div>
+            <div style={{ height: MM(1.3) }} />
+            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.5 }}>
+              Conforme ICP-Brasil (MP 2.200-2/2001) por {SIGNER_LEGAL_NAME}. Verifique a autenticidade e a integridade em <span style={{ fontWeight: 500, color: COLORS.text }}>validar.iti.gov.br</span>.
+            </div>
+            <div style={{ height: MM(1.3) }} />
+            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.5 }}>
+              Código <span style={{ fontWeight: 500, color: COLORS.text }}>{isSigning && verificationToken ? verificationToken : (code || '—')}</span>
+              {' · '}Acesso <span style={{ fontWeight: 500, color: COLORS.text }}>{isSigning && accessCode ? accessCode : (accessCode || '—')}</span>
+            </div>
+          </div>
         </div>
+        <div style={{ height: MM(3), flexShrink: 0 }} />
       </div>
     </div>
   );

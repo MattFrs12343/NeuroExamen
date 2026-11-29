@@ -204,8 +204,8 @@ $bin      = $logoData ? base64_decode(substr($logoData, strpos($logoData, ',') +
 
 $pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
 $pdf->wmBin  = $bin;
-$pdf->SetCreator('NeuroExamenes');
-$pdf->SetAuthor($r['doctor_name'] ?: 'NeuroExamenes');
+$pdf->SetCreator('NeuroExames');
+$pdf->SetAuthor($r['doctor_name'] ?: 'NeuroExames');
 $pdf->SetTitle($tituloLaudo . ' - ' . $r['patient_name']);
 $pdf->setPrintHeader(true);   // necesario para que TCPDF llame Header() en cada hoja
 $pdf->setPrintFooter(false);

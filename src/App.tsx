@@ -4,18 +4,22 @@ import { useTranslation } from 'react-i18next';
 import { AppProvider, useApp } from './context/AppContext';
 import { Layout } from './components/Layout';
 import { Login } from './views/Login';
-import { Dashboard } from './views/Dashboard';
-import { PrintTemplate } from './components/PrintTemplate';
-import { PrintRecetaTemplate } from './components/PrintRecetaTemplate';
-import { PrintEncaminhamentoTemplate } from './components/PrintEncaminhamentoTemplate';
-import { PrintAtestadoTemplate } from './components/PrintAtestadoTemplate';
-import { PrintFormulaLeiteTemplate } from './components/PrintFormulaLeiteTemplate';
-import { PrintReceituarioTemplate } from './components/PrintReceituarioTemplate';
-import { PrintLaudoTemplate } from './components/PrintLaudoTemplate';
-import { PrintSelectionModal } from './components/PrintSelectionModal';
+import { OfflineUnavailable } from './components/OfflineUnavailable';
+const PatientHistoryDashboard = lazy(() => import('./views/PatientHistoryDashboard').then(module => ({ default: module.PatientHistoryDashboard })));
 import { BrandSpinner } from './components/BrandSpinner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './App.css';
+
+// Plantillas de impresión y modal: solo se cargan/montan cuando se necesitan.
+const PrintTemplate = lazy(() => import('./components/PrintTemplate').then(m => ({ default: m.PrintTemplate })));
+const PrintRecetaTemplate = lazy(() => import('./components/PrintRecetaTemplate').then(m => ({ default: m.PrintRecetaTemplate })));
+const PrintRecetaEspecialTemplate = lazy(() => import('./components/PrintRecetaEspecialTemplate').then(m => ({ default: m.PrintRecetaEspecialTemplate })));
+const PrintEncaminhamentoTemplate = lazy(() => import('./components/PrintEncaminhamentoTemplate').then(m => ({ default: m.PrintEncaminhamentoTemplate })));
+const PrintAtestadoTemplate = lazy(() => import('./components/PrintAtestadoTemplate').then(m => ({ default: m.PrintAtestadoTemplate })));
+const PrintFormulaLeiteTemplate = lazy(() => import('./components/PrintFormulaLeiteTemplate').then(m => ({ default: m.PrintFormulaLeiteTemplate })));
+const PrintReceituarioTemplate = lazy(() => import('./components/PrintReceituarioTemplate').then(m => ({ default: m.PrintReceituarioTemplate })));
+const PrintLaudoTemplate = lazy(() => import('./components/PrintLaudoTemplate').then(m => ({ default: m.PrintLaudoTemplate })));
+const PrintSelectionModal = lazy(() => import('./components/PrintSelectionModal').then(m => ({ default: m.PrintSelectionModal })));
 
 // Cada vista se descarga solo cuando el usuario navega a ella — reduce el
 // bundle inicial. Dashboard y Login quedan eager porque son la primera
@@ -26,6 +30,8 @@ const Profile              = lazy(() => import('./views/Profile').then(m => ({ d
 const Patients             = lazy(() => import('./views/Patients').then(m => ({ default: m.Patients })));
 const RecetasList          = lazy(() => import('./views/RecetasList').then(m => ({ default: m.RecetasList })));
 const NewReceta            = lazy(() => import('./views/NewReceta').then(m => ({ default: m.NewReceta })));
+const RecetasEspeciaisList = lazy(() => import('./views/RecetasEspeciaisList').then(m => ({ default: m.RecetasEspeciaisList })));
+const NewRecetaEspecial    = lazy(() => import('./views/NewRecetaEspecial').then(m => ({ default: m.NewRecetaEspecial })));
 const EncaminhamentosList  = lazy(() => import('./views/EncaminhamentosList').then(m => ({ default: m.EncaminhamentosList })));
 const NewEncaminhamento    = lazy(() => import('./views/NewEncaminhamento').then(m => ({ default: m.NewEncaminhamento })));
 const AtestadosList        = lazy(() => import('./views/AtestadosList').then(m => ({ default: m.AtestadosList })));
@@ -93,19 +99,29 @@ const InitLoadingOverlay: React.FC = () => {
 };
 
 const AppContent: React.FC = () => {
-  const { currentUser, currentView } = useApp();
+  const {
+    currentUser, currentView, isOnline,
+    selectedOrderForPrint, selectedRecetaForPrint, selectedRecetaEspecialForPrint,
+    selectedEncaminhamentoForPrint, selectedAtestadoForPrint, selectedFormulaLeiteForPrint,
+    selectedReceituarioForPrint, selectedLaudoForPrint, orderPendingPrintSelection,
+  } = useApp();
 
   if (!currentUser || currentView === 'login') return <Login />;
 
   const renderView = () => {
     switch (currentView) {
-      case 'dashboard': return <Dashboard />;
+      case 'dashboard': return <PatientHistoryDashboard />;
       case 'orders':    return <OrdersList />;
       case 'new-order': return <NewOrder />;
       case 'profile':   return <Profile />;
       case 'patients':  return <Patients />;
       case 'recetas':   return <RecetasList />;
       case 'new-receta': return <NewReceta />;
+      // Recetas de Controle Especial no tiene modo offline (la numeração
+      // ANVISA se pide en vivo) — sin conexión se muestra un aviso en vez
+      // del listado/formulario normal, para que no se pueda ni clickear.
+      case 'recetas-especiais':    return isOnline ? <RecetasEspeciaisList /> : <OfflineUnavailable />;
+      case 'new-receta-especial':  return isOnline ? <NewRecetaEspecial /> : <OfflineUnavailable />;
       case 'encaminhamentos':     return <EncaminhamentosList />;
       case 'new-encaminhamento':  return <NewEncaminhamento />;
       case 'atestados':           return <AtestadosList />;
@@ -116,7 +132,7 @@ const AppContent: React.FC = () => {
       case 'new-receituario':     return <Receituario />;
       case 'laudos':              return <LaudosList />;
       case 'new-laudo':           return <NewLaudo />;
-      default:          return <Dashboard />;
+      default:          return <PatientHistoryDashboard />;
     }
   };
 
@@ -132,14 +148,17 @@ const AppContent: React.FC = () => {
           </Suspense>
         </ErrorBoundary>
       </Layout>
-      {createPortal(<ErrorBoundary><PrintTemplate /></ErrorBoundary>, document.body)}
-      {createPortal(<ErrorBoundary><PrintRecetaTemplate /></ErrorBoundary>, document.body)}
-      {createPortal(<ErrorBoundary><PrintEncaminhamentoTemplate /></ErrorBoundary>, document.body)}
-      {createPortal(<ErrorBoundary><PrintAtestadoTemplate /></ErrorBoundary>, document.body)}
-      {createPortal(<ErrorBoundary><PrintFormulaLeiteTemplate /></ErrorBoundary>, document.body)}
-      {createPortal(<ErrorBoundary><PrintReceituarioTemplate /></ErrorBoundary>, document.body)}
-      {createPortal(<ErrorBoundary><PrintLaudoTemplate /></ErrorBoundary>, document.body)}
-      {createPortal(<ErrorBoundary><PrintSelectionModal /></ErrorBoundary>, document.body)}
+      <Suspense fallback={null}>
+        {selectedOrderForPrint && createPortal(<ErrorBoundary><PrintTemplate /></ErrorBoundary>, document.body)}
+        {selectedRecetaForPrint && createPortal(<ErrorBoundary><PrintRecetaTemplate /></ErrorBoundary>, document.body)}
+        {selectedRecetaEspecialForPrint && createPortal(<ErrorBoundary><PrintRecetaEspecialTemplate /></ErrorBoundary>, document.body)}
+        {selectedEncaminhamentoForPrint && createPortal(<ErrorBoundary><PrintEncaminhamentoTemplate /></ErrorBoundary>, document.body)}
+        {selectedAtestadoForPrint && createPortal(<ErrorBoundary><PrintAtestadoTemplate /></ErrorBoundary>, document.body)}
+        {selectedFormulaLeiteForPrint && createPortal(<ErrorBoundary><PrintFormulaLeiteTemplate /></ErrorBoundary>, document.body)}
+        {selectedReceituarioForPrint && createPortal(<ErrorBoundary><PrintReceituarioTemplate /></ErrorBoundary>, document.body)}
+        {selectedLaudoForPrint && createPortal(<ErrorBoundary><PrintLaudoTemplate /></ErrorBoundary>, document.body)}
+        {orderPendingPrintSelection && createPortal(<ErrorBoundary><PrintSelectionModal /></ErrorBoundary>, document.body)}
+      </Suspense>
       {createPortal(<SignPrintOverlay />, document.body)}
       {createPortal(<InitLoadingOverlay />, document.body)}
     </>

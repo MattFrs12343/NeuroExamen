@@ -12,9 +12,10 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { RichText } from '../components/RichText';
 import { Select } from '../components/ui/select';
+import { SyncBadge } from '../components/ui/SyncBadge';
 import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { DetailDrawer } from '../components/DetailDrawer';
-import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizeSearchText } from '../lib/utils';
 import { isoToBRDate } from '../lib/dates';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
@@ -55,8 +56,8 @@ export const OrdersList: React.FC = () => {
 
   const filtered = useMemo(() => orders.filter(o => {
     if (appliedPatient.trim()) {
-      const q = appliedPatient.toLowerCase();
-      if (!o.patientName.toLowerCase().includes(q) && !(o.patientIdentityCard || '').includes(q)) return false;
+      const q = normalizeSearchText(appliedPatient);
+      if (!normalizeSearchText(o.patientName).includes(q) && !normalizeSearchText(o.patientIdentityCard).includes(q)) return false;
     }
     if (appliedStatus !== 'Todos' && o.status !== appliedStatus) return false;
     if (appliedStart && o.date < appliedStart) return false;
@@ -119,7 +120,7 @@ export const OrdersList: React.FC = () => {
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('ord_title')}</h1>
         <Button
           onClick={() => { setActiveOrderForEdit(null); setCurrentView('new-order'); }}
-          className="self-start sm:self-auto bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm hover:shadow-md transition-all"
+          className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
           <PlusCircle size={16} strokeWidth={2} />
           {t('ord_new_btn')}
@@ -127,10 +128,10 @@ export const OrdersList: React.FC = () => {
       </div>
 
       {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-            <Filter size={15} className="text-[#0F4C81]" strokeWidth={2} />
+          <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
+            <Filter size={15} className="text-[#1E4A5C]" strokeWidth={2} />
           </div>
           <div>
             <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
@@ -174,7 +175,7 @@ export const OrdersList: React.FC = () => {
             <Button variant="ghost" size="sm" onClick={clearFilters} className="hover:bg-slate-100">
               <RefreshCw size={14} /> {t('ord_filter_clear')}
             </Button>
-            <Button size="sm" onClick={applyFilters} className="bg-[#0F4C81] hover:bg-[#0a3a63]">
+            <Button size="sm" onClick={applyFilters} className="bg-[#1E4A5C] hover:bg-[#163848]">
               {t('ord_filter_btn')}
             </Button>
           </div>
@@ -182,7 +183,7 @@ export const OrdersList: React.FC = () => {
       </div>
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
             <thead>
@@ -219,11 +220,14 @@ export const OrdersList: React.FC = () => {
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] text-xs font-bold flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                           {getInitials(order.patientName)}
                         </div>
                         <div>
-                          <p className="text-sm font-semibold text-slate-900">{order.patientName}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-semibold text-slate-900">{order.patientName}</p>
+                            <SyncBadge status={order._syncStatus} />
+                          </div>
                           <p className="text-xs text-slate-400">{hasIdentity(order.patientIdentityCard) ? `DNI: ${order.patientIdentityCard}` : ''}</p>
                         </div>
                       </div>
@@ -236,9 +240,9 @@ export const OrdersList: React.FC = () => {
                     </td>
                     <td className="px-6 py-4">
                       {order.codeCID ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#06B6D4]/8 border border-[#06B6D4]/15">
-                          <Hash size={11} className="text-[#06B6D4]" />
-                          <span className="font-mono text-xs font-bold text-[#06B6D4]">{order.codeCID}</span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#4F5A68]/8 border border-[#4F5A68]/15">
+                          <Hash size={11} className="text-[#4F5A68]" />
+                          <span className="font-mono text-xs font-bold text-[#4F5A68]">{order.codeCID}</span>
                         </span>
                       ) : (
                         <span className="text-xs text-slate-300">—</span>
@@ -270,7 +274,7 @@ export const OrdersList: React.FC = () => {
                         <button
                           title={t('ord_tooltip_view')}
                           onClick={e => { e.stopPropagation(); setSelectedOrder(order); }}
-                          className="p-2 rounded-lg text-slate-400 hover:text-[#0F4C81] hover:bg-[#0F4C81]/8 transition-all"
+                          className="p-2 rounded-lg text-slate-400 hover:text-[#1E4A5C] hover:bg-[#1E4A5C]/8 transition-all"
                         >
                           <Eye size={15} />
                         </button>
@@ -335,12 +339,15 @@ export const OrdersList: React.FC = () => {
             return (
               <div key={order.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedOrder(order)}>
                 <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] text-sm font-bold flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                     {getInitials(order.patientName)}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-900 leading-snug">{order.patientName}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-900 leading-snug">{order.patientName}</p>
+                        <SyncBadge status={order._syncStatus} />
+                      </div>
                       <div className={cn('inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold shrink-0 whitespace-nowrap', cfg.cls)}>
                         <StatusIcon size={12} />
                         {statusText(order.status)}
@@ -351,7 +358,7 @@ export const OrdersList: React.FC = () => {
                       {hasIdentity(order.patientIdentityCard) && <span>DNI: {order.patientIdentityCard}</span>}
                       <span className="inline-flex items-center gap-1"><FileCheck size={11} />{order.exams.length}</span>
                       {order.codeCID && (
-                        <span className="inline-flex items-center gap-1 font-mono font-bold text-[#06B6D4]">
+                        <span className="inline-flex items-center gap-1 font-mono font-bold text-[#4F5A68]">
                           <Hash size={11} />{order.codeCID}
                         </span>
                       )}
@@ -364,7 +371,7 @@ export const OrdersList: React.FC = () => {
                   <button
                     aria-label={t('ord_tooltip_view')}
                     onClick={() => setSelectedOrder(order)}
-                    className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-slate-500 bg-slate-50 active:bg-[#0F4C81]/10 active:text-[#0F4C81] transition-colors"
+                    className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-slate-500 bg-slate-50 active:bg-[#1E4A5C]/10 active:text-[#1E4A5C] transition-colors"
                   >
                     <Eye size={18} />
                   </button>
@@ -422,7 +429,7 @@ export const OrdersList: React.FC = () => {
                   : <button key={p} onClick={() => setCurrentPage(p as number)}
                       className={cn('w-9 h-9 flex items-center justify-center rounded-xl text-sm font-semibold border transition-all',
                         safePage === p
-                          ? 'bg-[#0F4C81] text-white border-[#0F4C81] shadow-sm'
+                          ? 'bg-[#1E4A5C] text-white border-[#1E4A5C] shadow-sm'
                           : 'text-slate-600 border-transparent hover:bg-white hover:border-slate-200')}>
                       {p}
                     </button>
@@ -441,7 +448,7 @@ export const OrdersList: React.FC = () => {
         <DetailDrawer
           open={true}
           onClose={() => setSelectedOrder(null)}
-          icon={<FileCheck size={18} className="text-[#0F4C81]" />}
+          icon={<FileCheck size={18} className="text-[#1E4A5C]" />}
           eyebrow={t('ord_details_title')}
           title={`Pedido #${selectedOrder.id}`}
           headerExtra={
@@ -467,7 +474,7 @@ export const OrdersList: React.FC = () => {
               onClick={() => handleSendWhatsApp(selectedOrder)}>
               <WhatsAppIcon size={14} /> {t('whatsapp_send_btn')}
             </Button>
-            <Button size="sm" className="bg-[#0F4C81] hover:bg-[#0a3a63]"
+            <Button size="sm" className="bg-[#1E4A5C] hover:bg-[#163848]"
               onClick={() => { setActiveOrderForEdit(selectedOrder); setCurrentView('new-order'); setSelectedOrder(null); }}>
               <Edit3 size={14} /> {t('edit')}
             </Button>
@@ -480,11 +487,11 @@ export const OrdersList: React.FC = () => {
               {/* Patient */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-5">
                 <div className="flex items-center gap-2 mb-4">
-                  <User size={14} className="text-[#0F4C81]" />
+                  <User size={14} className="text-[#1E4A5C]" />
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selectedOrder.patientName)}
                   </div>
                   <div>
@@ -510,11 +517,11 @@ export const OrdersList: React.FC = () => {
               {selectedOrder.codeCID && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <Hash size={14} className="text-[#06B6D4]" />
+                    <Hash size={14} className="text-[#4F5A68]" />
                     <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_cid')}</p>
                   </div>
-                  <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#06B6D4]/8 border border-[#06B6D4]/15">
-                    <span className="font-mono text-base font-bold text-[#06B6D4]">{selectedOrder.codeCID}</span>
+                  <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#4F5A68]/8 border border-[#4F5A68]/15">
+                    <span className="font-mono text-base font-bold text-[#4F5A68]">{selectedOrder.codeCID}</span>
                   </div>
                 </div>
               )}
@@ -568,3 +575,4 @@ export const OrdersList: React.FC = () => {
     </div>
   );
 };
+

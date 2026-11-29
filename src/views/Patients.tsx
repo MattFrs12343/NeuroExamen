@@ -5,7 +5,8 @@ import { PlusCircle, Search, X, User, Users, AlertCircle, Pencil } from 'lucide-
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { getErrorMessage, hasIdentity } from '../lib/utils';
+import { SyncBadge } from '../components/ui/SyncBadge';
+import { getErrorMessage, hasIdentity, formatPatientName, normalizeSearchText } from '../lib/utils';
 
 export const Patients: React.FC = () => {
   const { t } = useTranslation();
@@ -20,9 +21,9 @@ export const Patients: React.FC = () => {
   const [error,      setError]     = useState('');
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim();
+    const q = normalizeSearchText(query.trim());
     return q
-      ? patients.filter(p => p.name.toLowerCase().includes(q) || (p.identityCard || '').includes(q))
+      ? patients.filter(p => normalizeSearchText(p.name).includes(q) || normalizeSearchText(p.identityCard).includes(q))
       : patients;
   }, [patients, query]);
 
@@ -44,7 +45,7 @@ export const Patients: React.FC = () => {
 
   const openEdit = (p: typeof patients[number]) => {
     setEditingId(p.id);
-    setName(p.name);
+    setName(formatPatientName(p.name));
     setDni(p.identityCard || '');
     setAge(p.age != null ? String(p.age) : '');
     setError('');
@@ -59,26 +60,32 @@ export const Patients: React.FC = () => {
     if (!name.trim() || (!editingId && !dni.trim())) { setError(t('pat_modal_error_req')); return; }
     const wasEditing = !!editingId;
     try {
+      let queued = false;
       if (editingId) {
         const current = patients.find(p => p.id === editingId);
         if (!current) { setError('Paciente no encontrado.'); return; }
         // Preserva los campos que este modal no toca (address, origin) para no
         // borrarlos al guardar solo nombre/DNI/edad.
-        await updatePatient({
+        const status = await updatePatient({
           ...current,
           name: name.trim(),
           identityCard: dni.trim() || undefined,
           age: age ? parseInt(age) : undefined,
         });
+        queued = status === 'queued';
       } else {
-        await addPatient({ name: name.trim(), identityCard: dni.trim(), age: age ? parseInt(age) : undefined });
+        const created = await addPatient({ name: name.trim(), identityCard: dni.trim(), age: age ? parseInt(age) : undefined });
+        queued = created._syncStatus === 'pending';
       }
       setName(''); setDni(''); setAge('');
       setEditingId(null);
       setModal(false);
       // Confirmación visible: sin esto el modal se cerraba en silencio y no
-      // quedaba claro si el cambio se había guardado.
-      alert(t(wasEditing ? 'pat_edit_success' : 'pat_save_success'));
+      // quedaba claro si el cambio se había guardado. Si quedó encolado por
+      // falta de conexión, hay que decirlo explícito — antes decía "éxito"
+      // igual, y si después la sincronización fallaba, el paciente quedaba
+      // perdido sin que nadie se enterara.
+      alert(t(queued ? 'pat_save_pending' : (wasEditing ? 'pat_edit_success' : 'pat_save_success')));
     } catch (err) {
       setError(getErrorMessage(err) || 'Error al registrar paciente.');
     }
@@ -95,7 +102,7 @@ export const Patients: React.FC = () => {
         </div>
         <Button
           onClick={openAdd}
-          className="self-start sm:self-auto bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm hover:shadow-md transition-all"
+          className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
           <PlusCircle size={16} strokeWidth={2} />
           {t('pat_register')}
@@ -103,26 +110,26 @@ export const Patients: React.FC = () => {
       </div>
 
       {/* ── Search + counter ──────────────────────────────────────────────── */}
-      <div className="flex items-center gap-4">
-        <div className="relative max-w-sm flex-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="relative w-full sm:max-w-sm sm:flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
           <Input
-            className="pl-10 h-11 border-slate-200 bg-white focus:border-[#0F4C81]/50 focus:ring-[#0F4C81]/10 shadow-premium"
+            className="pl-10 h-11 border-slate-200 bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10 shadow-premium"
             placeholder={t('pat_search_placeholder')}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-premium">
+        <div className="flex w-fit items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-premium">
           <Users size={15} className="text-slate-400" />
           <span className="text-sm font-bold text-slate-700">{filtered.length}</span>
           <span className="text-xs text-slate-400">pacientes</span>
         </div>
       </div>
 
-      {/* ── Table ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
-        <div className="overflow-x-auto">
+      {/* ── Table / Cards ───────────────────────────────────────────────── */}
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left data-table">
             <thead>
               <tr className="border-b border-slate-100">
@@ -151,20 +158,16 @@ export const Patients: React.FC = () => {
                   </td>
                 </tr>
               ) : filtered.map(p => (
-                // Toda la fila es clickeable para editar — así el acceso no
-                // depende de un botón en la última columna (que en tablet/
-                // pantalla angosta quedaba fuera de vista por el scroll
-                // horizontal). El lápiz junto al nombre (primera columna,
-                // siempre visible) es la pista visual.
                 <tr key={p.id} onClick={() => openEdit(p)}
-                  className="hover:bg-[#0F4C81]/5 transition-colors group cursor-pointer">
+                  className="hover:bg-[#1E4A5C]/5 transition-colors group cursor-pointer">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-xs font-bold shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
                         {initials(p.name)}
                       </div>
                       <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{p.name}</p>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F4C81] bg-[#0F4C81]/8 border border-[#0F4C81]/20 rounded-lg px-2 py-1 shrink-0">
+                      <SyncBadge status={p._syncStatus} />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E4A5C] bg-[#1E4A5C]/8 border border-[#1E4A5C]/20 rounded-lg px-2 py-1 shrink-0">
                         <Pencil size={12} strokeWidth={2.5} />
                         {t('edit')}
                       </span>
@@ -186,6 +189,51 @@ export const Patients: React.FC = () => {
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile cards */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {filtered.length === 0 ? (
+            <div className="px-6 py-16 text-center">
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center">
+                  <Users size={24} className="text-slate-400" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-600">{t('pat_no_found')}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {query ? 'Ajusta el término de búsqueda' : 'Registra el primer paciente'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : filtered.map(p => (
+            <button key={p.id} type="button" onClick={() => openEdit(p)}
+              className="w-full p-4 text-left active:bg-slate-50 transition-colors">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold shrink-0">
+                  {initials(p.name)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-900 leading-snug">{p.name}</p>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1E4A5C] bg-[#1E4A5C]/8 border border-[#1E4A5C]/20 rounded-lg px-2 py-1 shrink-0">
+                      <Pencil size={12} strokeWidth={2.5} />
+                      {t('edit')}
+                    </span>
+                  </div>
+                  <SyncBadge status={p._syncStatus} />
+                  <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-500">
+                    <span className="font-mono font-semibold text-slate-600">
+                      {hasIdentity(p.identityCard) ? p.identityCard : t('na')}
+                    </span>
+                    <span className="text-slate-300">·</span>
+                    <span>{p.age ? `${p.age} ${t('years')}` : t('na')}</span>
+                  </div>
+                </div>
+              </div>
+            </button>
+          ))}
         </div>
 
         {filtered.length > 0 && (
@@ -210,8 +258,8 @@ export const Patients: React.FC = () => {
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-                  <User size={16} className="text-[#0F4C81]" />
+                <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
+                  <User size={16} className="text-[#1E4A5C]" />
                 </div>
                 <h3 className="text-base font-bold text-slate-900">{editingId ? t('pat_edit_title') : t('pat_modal_title')}</h3>
               </div>
@@ -235,16 +283,16 @@ export const Patients: React.FC = () => {
                 <div>
                   <Label className="text-xs font-semibold text-slate-700">{t('pat_modal_name')}</Label>
                   <Input
-                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
-                    placeholder="Ej: Laura Dantas"
+                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
+                    placeholder="Ej: LAURA DANTAS"
                     value={name}
-                    onChange={e => setName(e.target.value)}
+                    onChange={e => setName(formatPatientName(e.target.value))}
                   />
                 </div>
                 <div>
                   <Label className="text-xs font-semibold text-slate-700">{t('pat_modal_dni')}</Label>
                   <Input
-                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     placeholder="Ej: 111.222.333-44"
                     value={dni}
                     onChange={e => setDni(e.target.value)}
@@ -256,7 +304,7 @@ export const Patients: React.FC = () => {
                   </Label>
                   <Input
                     type="number"
-                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     placeholder="Ej: 34"
                     value={age}
                     onChange={e => setAge(e.target.value)}
@@ -274,7 +322,7 @@ export const Patients: React.FC = () => {
                   </Button>
                   <Button
                     type="submit"
-                    className="bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm"
+                    className="bg-[#1E4A5C] hover:bg-[#163848] shadow-sm"
                   >
                     {t('save_patient')}
                   </Button>
@@ -287,3 +335,4 @@ export const Patients: React.FC = () => {
     </div>
   );
 };
+

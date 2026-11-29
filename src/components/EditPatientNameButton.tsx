@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import { Pencil, Check, X } from 'lucide-react';
 import { Input } from './ui/input';
-import { getErrorMessage } from '../lib/utils';
+import { getErrorMessage, formatPatientName } from '../lib/utils';
 
 /**
  * Renombra la FICHA REAL del paciente (updatePatient) desde los formularios de
@@ -27,10 +27,10 @@ export const EditPatientNameButton: React.FC<{
 
   if (!patient) return null;
 
-  const start = () => { setName(patient.name); setOpen(true); };
+  const start = () => { setName(formatPatientName(patient.name)); setOpen(true); };
 
   const save = async () => {
-    const next = name.trim();
+    const next = formatPatientName(name);
     if (!next || next === patient.name) { setOpen(false); return; }
     setSaving(true);
     try {
@@ -48,7 +48,7 @@ export const EditPatientNameButton: React.FC<{
   if (!open) {
     return (
       <button type="button" onClick={start}
-        className="mt-2 ml-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#0F4C81] bg-[#0F4C81]/8 border border-[#0F4C81]/20 hover:bg-[#0F4C81]/12 rounded-xl px-3 py-1.5 transition-colors align-top">
+        className="mt-2 ml-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4A5C] bg-[#1E4A5C]/8 border border-[#1E4A5C]/20 hover:bg-[#1E4A5C]/12 rounded-xl px-3 py-1.5 transition-colors align-top">
         <Pencil size={12} strokeWidth={2.5} />
         {t('patient_fix_name')}
       </button>
@@ -59,13 +59,13 @@ export const EditPatientNameButton: React.FC<{
     <div className="mt-2 flex items-center gap-2">
       <Input
         autoFocus
-        className="h-10 max-w-xs border-slate-200 bg-white focus:border-[#0F4C81]/50"
+        className="h-10 max-w-xs border-slate-200 bg-white focus:border-[#1E4A5C]/50"
         value={name}
-        onChange={e => setName(e.target.value)}
+        onChange={e => setName(formatPatientName(e.target.value))}
         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } }}
       />
       <button type="button" onClick={save} disabled={saving}
-        className="flex items-center gap-1.5 h-10 px-3 bg-[#0F4C81] hover:bg-[#0a3a63] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors shrink-0">
+        className="flex items-center gap-1.5 h-10 px-3 bg-[#1E4A5C] hover:bg-[#163848] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors shrink-0">
         <Check size={14} strokeWidth={2.5} />
         {t('save')}
       </button>
@@ -76,3 +76,4 @@ export const EditPatientNameButton: React.FC<{
     </div>
   );
 };
+

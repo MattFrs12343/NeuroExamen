@@ -30,21 +30,22 @@ describe('withAlpha', () => {
   });
 
   it('preserva valores de alpha con decimales', () => {
-    expect(withAlpha('#0F4C81', 0.08)).toBe('rgba(15, 76, 129, 0.08)');
+    expect(withAlpha('#1E4A5C', 0.08)).toBe('rgba(30, 74, 92, 0.08)');
   });
 });
 
 describe('encUi', () => {
-  it('usa clases moradas para neuromobius', () => {
+  it('usa el diseño original (morado) para neuromobius', () => {
     const ui = encUi('neuromobius');
     expect(ui.iconCls).toBe('text-[#5146B8]');
     expect(ui.solidBtn).toContain('bg-[#5146B8]');
   });
 
-  it('usa clases azules para neuroisbe', () => {
+  it('usa la paleta de documentación para neuroisbe', () => {
     const ui = encUi('neuroisbe');
-    expect(ui.iconCls).toBe('text-[#0F4C81]');
-    expect(ui.solidBtn).toContain('bg-[#0F4C81]');
+    expect(ui.iconCls).toBe('text-[#1E4A5C]');
+    expect(ui.solidBtn).toContain('bg-[#1E4A5C]');
+    expect(ui.solidBtn).toContain('hover:bg-[#163848]');
   });
 });
 

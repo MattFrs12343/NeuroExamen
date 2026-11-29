@@ -12,9 +12,10 @@ import { Input } from '../components/ui/input';
 import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { RichText } from '../components/RichText';
 import { DetailDrawer } from '../components/DetailDrawer';
+import { SyncBadge } from '../components/ui/SyncBadge';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
 import { encUi, getEncProfile, withAlpha } from '../data/encaminhamentoProfiles';
-import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizeSearchText } from '../lib/utils';
 import { isoToBRDate } from '../lib/dates';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
@@ -69,8 +70,8 @@ export const EncaminhamentosList: React.FC = () => {
   const filtered = useMemo(() => encaminhamentos.filter(e => {
     if ((e.templateId ?? 'neuromobius') !== activeEncProfile) return false;
     if (appliedPatient.trim()) {
-      const q = appliedPatient.toLowerCase();
-      if (!e.patientName.toLowerCase().includes(q) && !(e.patientIdentityCard || '').includes(q)) return false;
+      const q = normalizeSearchText(appliedPatient);
+      if (!normalizeSearchText(e.patientName).includes(q) && !normalizeSearchText(e.patientIdentityCard).includes(q)) return false;
     }
     if (appliedStart && (!e.date || e.date < appliedStart)) return false;
     if (appliedEnd   && (!e.date || e.date > appliedEnd))   return false;
@@ -148,7 +149,7 @@ export const EncaminhamentosList: React.FC = () => {
       </div>
 
       {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
           <div className={`p-2.5 rounded-xl ${ui.iconBox}`}>
             <Filter size={15} className={ui.iconCls} strokeWidth={2} />
@@ -194,7 +195,7 @@ export const EncaminhamentosList: React.FC = () => {
       </div>
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
             <thead>
@@ -232,7 +233,10 @@ export const EncaminhamentosList: React.FC = () => {
                         {getInitials(enc.patientName)}
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{enc.patientName}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900">{enc.patientName}</p>
+                          <SyncBadge status={enc._syncStatus} />
+                        </div>
                         <p className="text-xs text-slate-400">{hasIdentity(enc.patientIdentityCard) ? `DNI: ${enc.patientIdentityCard}` : ''}</p>
                       </div>
                     </div>
@@ -333,7 +337,10 @@ export const EncaminhamentosList: React.FC = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-900 leading-snug">{enc.patientName}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold text-slate-900 leading-snug">{enc.patientName}</p>
+                      <SyncBadge status={enc._syncStatus} />
+                    </div>
                     <ClinicBadge templateId={enc.templateId} />
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-400">
@@ -490,7 +497,7 @@ export const EncaminhamentosList: React.FC = () => {
               {selectedEnc.hd && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <FileText size={14} className="text-[#06B6D4]" />
+                    <FileText size={14} className="text-[#4F5A68]" />
                     <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('encaminhamento_hd_label')}</p>
                   </div>
                   <p className="text-sm text-slate-700">{selectedEnc.hd}</p>
@@ -554,3 +561,4 @@ export const EncaminhamentosList: React.FC = () => {
     </div>
   );
 };
+

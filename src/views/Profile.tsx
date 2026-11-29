@@ -106,12 +106,12 @@ export const Profile: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         {/* ── Identity card ─────────────────────────────────────────────── */}
-        <div className="lg:col-span-1 bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+        <div className="lg:col-span-1 bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
 
           {/* Avatar + nombre — sin franja que tape */}
           <div className="p-6 flex flex-col items-center text-center gap-4 border-b border-slate-100">
             <div className="relative">
-              <div className="w-20 h-20 rounded-2xl bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-2xl font-bold border-2 border-[#0F4C81]/15">
+              <div className="w-20 h-20 rounded-2xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-2xl font-bold border-2 border-[#1E4A5C]/15">
                 {initials}
               </div>
               <button className="absolute -bottom-2 -right-2 p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-slate-700 hover:border-slate-300 shadow-sm transition-all">
@@ -165,10 +165,10 @@ export const Profile: React.FC = () => {
         <div className="lg:col-span-2 space-y-5">
 
           {/* Personal info */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+          <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
             <div className="flex items-center gap-3 px-6 py-5 border-b border-slate-100">
-              <div className="p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-                <User size={16} className="text-[#0F4C81]" />
+              <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
+                <User size={16} className="text-[#1E4A5C]" />
               </div>
               <div>
                 <h2 className="text-sm font-bold text-slate-900">{t('prof_personal_info')}</h2>
@@ -184,7 +184,7 @@ export const Profile: React.FC = () => {
                     value={nameVal}
                     onChange={e => setNameVal(e.target.value)}
                     placeholder={t('prof_name_placeholder')}
-                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 focus:ring-[#0F4C81]/10"
+                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10"
                   />
                 </div>
                 <div>
@@ -196,7 +196,7 @@ export const Profile: React.FC = () => {
                       value={emailVal}
                       onChange={e => setEmailVal(e.target.value)}
                       placeholder={t('prof_email_placeholder')}
-                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 focus:ring-[#0F4C81]/10"
+                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10"
                     />
                   </div>
                 </div>
@@ -204,7 +204,7 @@ export const Profile: React.FC = () => {
                   <Button
                     type="submit"
                     disabled={profLoad}
-                    className="bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm"
+                    className="bg-[#1E4A5C] hover:bg-[#163848] shadow-sm"
                   >
                     {profLoad ? (
                       <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Guardando...</>
@@ -216,7 +216,7 @@ export const Profile: React.FC = () => {
           </div>
 
           {/* Password */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+          <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
             <div className="flex items-center gap-3 px-6 py-5 border-b border-slate-100">
               <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
                 <KeyRound size={16} className="text-amber-600" />
@@ -243,7 +243,7 @@ export const Profile: React.FC = () => {
                         value={val}
                         onChange={e => setter(e.target.value)}
                         placeholder={ph}
-                        className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 focus:ring-[#0F4C81]/10"
+                        className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10"
                       />
                     </div>
                   </div>
@@ -252,7 +252,7 @@ export const Profile: React.FC = () => {
                   <Button
                     type="submit"
                     disabled={passLoad}
-                    className="bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm"
+                    className="bg-[#1E4A5C] hover:bg-[#163848] shadow-sm"
                   >
                     {passLoad ? (
                       <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Actualizando...</>
@@ -268,3 +268,4 @@ export const Profile: React.FC = () => {
     </div>
   );
 };
+

@@ -153,7 +153,7 @@ $htmlDoctor .= '<p style="text-align:center;font-size:9pt;color:' . $MUTED . ';m
 // ── PDF ───────────────────────────────────────────────────────────────────
 $pdf = new CountingLaudoPdf('P', 'mm', 'A4', true, 'UTF-8', false);
 $pdf->wmBin = $bin;
-$pdf->SetCreator('NeuroExamenes - test');
+$pdf->SetCreator('NeuroExames - test');
 $pdf->SetTitle('Laudo pericial — test marca de agua + pie por hoja');
 $pdf->setPrintHeader(true);
 $pdf->setPrintFooter(false);

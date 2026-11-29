@@ -6,16 +6,23 @@ require_once __DIR__ . '/../../middleware/auth.php';
 setCorsHeaders();
 header('Content-Type: application/json');
 
-/** Convierte a Title Case: "cirugia cardiaca" → "Cirugia Cardiaca", "NEUROLOGIA" → "Neurologia". */
+/** Convierte a Title Case solo si el texto está TODO en MAYÚSCULAS (evita descompaginar). */
 function toTitleCase(string $s): string {
     $s = trim($s);
     $s = preg_replace('/\s+/', ' ', $s); // colapsa espacios múltiples
+    if ($s === '') return $s;
+
+    $upper = mb_strtoupper($s, 'UTF-8');
+    $lower = mb_strtolower($s, 'UTF-8');
+    // Solo normaliza si fue creado en MAYÚSCULA completa (tiene letras y todas son mayúsculas)
+    if ($s !== $upper || $s === $lower) return $s;
+
     $words = explode(' ', $s);
     $out = [];
     foreach ($words as $w) {
         if ($w === '') continue;
-        $out[] = mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8') .
-                 mb_strtolower(mb_substr($w, 1, null, 'UTF-8'), 'UTF-8');
+        $wl = mb_strtolower($w, 'UTF-8');
+        $out[] = mb_strtoupper(mb_substr($wl, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($wl, 1, null, 'UTF-8');
     }
     return implode(' ', $out);
 }

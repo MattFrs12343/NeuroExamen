@@ -79,6 +79,18 @@ function guard(callable $write): void {
     }
 }
 
+/** Convierte labels totalmente en MAYÚSCULAS a formato mixto (primera letra mayúscula, resto minúscula). */
+function normalizeMixedCaseLabel(string $label): string {
+    $label = trim($label);
+    if ($label === '') return $label;
+    $upper = mb_strtoupper($label, 'UTF-8');
+    $lower = mb_strtolower($label, 'UTF-8');
+    if ($label === $upper && $label !== $lower) {
+        $label = mb_strtoupper(mb_substr($lower, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($lower, 1, null, 'UTF-8');
+    }
+    return $label;
+}
+
 /** Valida el texto de la opción: no vacío, dentro del límite y sin duplicados. */
 function validateLabel(PDO $pdo, string $label, ?string $exceptId): void {
     if ($label === '') fail(400, 'El texto de la conclusión es requerido.');
@@ -104,7 +116,7 @@ function validateLabel(PDO $pdo, string $label, ?string $exceptId): void {
 // ------------------------------------------------------------------
 if ($method === 'POST' && !$optId) {
     $body  = json_decode(file_get_contents('php://input'), true) ?? [];
-    $label = trim((string)($body['label'] ?? ''));
+    $label = normalizeMixedCaseLabel((string)($body['label'] ?? ''));
 
     guard(function () use ($pdo, $label, $userId) {
         validateLabel($pdo, $label, null);
@@ -128,7 +140,7 @@ if ($method === 'POST' && !$optId) {
 // ------------------------------------------------------------------
 if ($method === 'PUT' && $optId) {
     $body  = json_decode(file_get_contents('php://input'), true) ?? [];
-    $label = trim((string)($body['label'] ?? ''));
+    $label = normalizeMixedCaseLabel((string)($body['label'] ?? ''));
 
     guard(function () use ($pdo, $label, $optId) {
         validateLabel($pdo, $label, $optId);

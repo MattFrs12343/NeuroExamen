@@ -81,8 +81,8 @@ CREATE TABLE IF NOT EXISTS clinic_profiles (
     default_narrative     TEXT NULL,
     local                 VARCHAR(120) NULL,
     logo                  LONGTEXT NULL,
-    primary_color         VARCHAR(20) NOT NULL DEFAULT '#0F4C81',
-    primary_dark          VARCHAR(20) NOT NULL DEFAULT '#0a3a63',
+    primary_color         VARCHAR(20) NOT NULL DEFAULT '#1E4A5C',
+    primary_dark          VARCHAR(20) NOT NULL DEFAULT '#163848',
     created_at            datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_clinic_profiles_name_key (name_key)

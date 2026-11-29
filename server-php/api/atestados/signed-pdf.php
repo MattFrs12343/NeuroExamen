@@ -21,7 +21,7 @@ setCorsHeaders();
 // firma es una operación distinta (fecha/hora, token si es la primera vez),
 // así que esta respuesta nunca debe quedar cacheada.
 // TCPDF pone sus PROPIOS headers de caché (Cache-Control/Pragma) justo
-// antes de escribir el PDF al final de signAndDownloadPdf(), y esos
+// antes de escribir el PDF al final de signPdfOutput(), y esos
 // pisarían cualquier header('Cache-Control', ...) que se ponga acá arriba
 // (header() con el mismo nombre reemplaza al anterior, y el de TCPDF corre
 // después). header_register_callback() se ejecuta automáticamente justo
@@ -99,7 +99,7 @@ $formatDateTime = function (?string $iso) use ($formatDate): ?string {
     if ($date === null) return $iso;
     return isset($p[1]) && $p[1] !== '' ? "{$date} {$p[1]}" : $date;
 };
-$BRAND  = '#0F4C81';
+$BRAND  = '#1E4A5C';
 $INK    = '#111111';
 $MUTED  = '#6B7280';
 $FAINT  = '#9CA3AF';
@@ -210,8 +210,8 @@ $htmlDoctor .= '<p style="text-align:center;font-size:7pt;color:' . $FAINT . ';m
 // PDF con TCPDF + firma digital
 // ------------------------------------------------------------------
 $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
-$pdf->SetCreator('NeuroExamenes');
-$pdf->SetAuthor($a['doctor_name'] ?: 'NeuroExamenes');
+$pdf->SetCreator('NeuroExames');
+$pdf->SetAuthor($a['doctor_name'] ?: 'NeuroExames');
 $pdf->SetTitle('Atestado Médico - ' . $a['patient_name']);
 $pdf->setPrintHeader(false);
 $pdf->setPrintFooter(false);
@@ -220,7 +220,7 @@ $pdf->setPrintFooter(false);
 $leftMargin  = 26;
 $rightMargin = 26;
 $pdf->SetMargins($leftMargin, 22, $rightMargin);
-$pdf->SetAutoPageBreak(true, 20);
+$pdf->SetAutoPageBreak(true, 15);
 $pdf->AddPage();
 
 // Marco visible del margen — un rectángulo dibujado más cerca del borde
@@ -255,9 +255,9 @@ $contentW   = $pageWidth - $leftMargin - $rightMargin;
 
 if ($htmlClinic) {
     $pdf->writeHTML($htmlClinic, true, false, true, false, '');
-    $pdf->SetY($pdf->GetY() + 4);
+    $pdf->SetY($pdf->GetY() + 2);
     $pdf->writeHTML('<hr style="border-top:0.3mm solid ' . $LINE . ';" />', true, false, true, false, '');
-    $pdf->SetY($pdf->GetY() + 6);
+    $pdf->SetY($pdf->GetY() + 4);
 }
 
 $qrColW   = 44;
@@ -291,9 +291,9 @@ $yAfterRight = drawQrVerificationBox($pdf, $qrColX, $yCols, $qrColW, $a['qr_cont
 // Divisoria entre el encabezado (paciente + QR) y el título — marca dónde
 // termina un bloque y empieza el otro, en vez de que quede todo flotando
 // en el mismo bloque de aire.
-$pdf->SetY(max($yAfterLeft, $yAfterRight) + 8);
+$pdf->SetY(max($yAfterLeft, $yAfterRight) + 5);
 $pdf->writeHTML('<hr style="border-top:0.3mm solid ' . $LINE . ';" />', true, false, true, false, '');
-$pdf->SetY($pdf->GetY() + 8);
+$pdf->SetY($pdf->GetY() + 5);
 
 $pdf->writeHTML($htmlBody, true, false, true, false, '');
 
@@ -305,27 +305,39 @@ $pdf->writeHTML($htmlBody, true, false, true, false, '');
 // el pie siempre arranca en el mismo lugar salvo que el cuerpo sea tan
 // largo que lo alcance, en cuyo caso cede (max()) en vez de solaparse.
 // 65mm: el bloque del médico + la línea legal ocupan ~45-48mm en el peor
-// caso (dirección en 2 líneas, nombre del certificado largo); con 65mm de
-// zona, arranca con margen de sobra antes del umbral de salto de página
-// automático (pageHeight - 20mm), así no se corta a una segunda hoja.
+// caso (dirección en 2 líneas, nombre del certificado largo).
 $footerZoneH = 65;
 $footerY     = $pdf->getPageHeight() - $footerZoneH;
-// Guarda contra derrames del pie (mismo patrón que Laudos): el bloque del
-// médico + la línea legal ocupa ~45-48mm DIBUJADO con writeHTML(), que
-// activa el autopagebreak de TCPDF. Si el cuerpo terminó tan abajo que el
-// pie no entra antes del margen inferior automático (297 − 20), se pasa a
-// una hoja nueva ANTES de dibujarlo — el bloque completo va junto en vez de
-// partirse (la línea legal saltando sola a una hoja sobrante).
-$footerFitMm = 52;
-if ($pdf->GetY() + 8 + $footerFitMm > $pdf->getPageHeight() - 20) {
+
+// Guarda contra derrames del pie — misma técnica de transacción que usan
+// Laudos y los documentos de exámenes especializados (ver
+// renderSpecializedExamDocument en lib/specializedExamDocs.php): se dibuja
+// el bloque entero (médico + línea legal ICP-Brasil) especulativamente, y
+// si eso cruzó a una página nueva o pisó el margen inferior automático, se
+// descarta entero (rollbackTransaction) y se redibuja de una sola vez en
+// una hoja limpia. Reemplaza un cálculo a ojo anterior ("~52mm peor caso")
+// que no se reajustó cuando se agregó el membrete de clínica
+// (IDENTIFICAÇÃO DO EMISSOR) arriba: ese membrete por sí solo ya dejaba el
+// cuerpo pegado al límite, así que cualquier observação por corta que
+// fuera mandaba el pie entero a una hoja nueva casi vacía (confirmado
+// armando el PDF real con TCPDF). Medir de verdad, en vez de estimar, es
+// correcto sin importar cuánto crezca el contenido de arriba en el futuro.
+$sig = resolveSigner($a['doctor_name'] ?: 'Médico');
+
+$drawFooterBlock = function () use ($pdf, $htmlDoctor, $footerY, $sig) {
+    $pdf->SetY(max($pdf->GetY() + 8, $footerY));
+    $pdf->writeHTML($htmlDoctor, true, false, true, false, '');
+    drawSignatureFooter($pdf, $sig['name'], $sig['document'], $sig['documentLabel']);
+};
+
+$blockStartPage = $pdf->getPage();
+$pdf->startTransaction();
+$drawFooterBlock();
+if ($pdf->getPage() !== $blockStartPage || $pdf->GetY() > $pdf->getPageHeight() - 15) {
+    $pdf->rollbackTransaction(true);
     $pdf->AddPage();
+    $drawFooterBlock();
 }
-$pdf->SetY(max($pdf->GetY() + 8, $footerY));
 
-$pdf->writeHTML($htmlDoctor, true, false, true, false, '');
+signPdfOutput($pdf, 'atestado_' . $atestadoId . '_assinado.pdf', $sig, 'atestados', $atestadoId);
 
-// $fallbackName sólo se usa si el .pfx no se puede leer para extraer el
-// titular real del certificado (ver readSigningCertificate en signing.php);
-// el nombre que se firma e imprime en el pie es el que dice el
-// certificado, no este campo de texto libre del formulario.
-signAndDownloadPdf($pdf, 'atestado_' . $atestadoId . '_assinado.pdf', $a['doctor_name'] ?: 'Médico', 'atestados', $atestadoId);

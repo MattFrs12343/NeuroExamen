@@ -3,19 +3,19 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors border',
+  'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors border',
   {
     variants: {
       variant: {
-        default:     'bg-primary/10 text-primary border-primary/20',
-        secondary:   'bg-secondary/10 text-secondary border-secondary/20',
-        destructive: 'bg-destructive/10 text-destructive border-destructive/20',
+        default:     'bg-primary/10 text-primary border-primary/15',
+        secondary:   'bg-secondary/10 text-secondary border-secondary/15',
+        destructive: 'bg-destructive/10 text-destructive border-destructive/15',
         outline:     'bg-transparent text-foreground border-border',
-        success:     'bg-teal-50 text-teal-700 border-teal-200',
-        warning:     'bg-amber-50 text-amber-700 border-amber-200',
-        pending:     'bg-amber-50 text-amber-700 border-amber-200',
-        completed:   'bg-teal-50 text-teal-700 border-teal-200',
-        cancelled:   'bg-red-50 text-red-600 border-red-200',
+        success:     'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+        warning:     'bg-amber-50 text-amber-700 border-amber-200/70',
+        pending:     'bg-amber-50 text-amber-700 border-amber-200/70',
+        completed:   'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+        cancelled:   'bg-red-50 text-red-600 border-red-200/70',
         muted:       'bg-muted text-muted-foreground border-transparent',
       },
     },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { QrCodeGrid } from './QrCodeGrid';
-import { DOCTOR_CRM } from '../lib/doctor';
+import { DOCTOR_CRM, DOCTOR_NAME } from '../lib/doctor';
 
 interface VerificationQrCardProps {
   qrContent: string;
@@ -24,12 +24,11 @@ interface VerificationQrCardProps {
   // (ver PrintEncaminhamentoTemplate.tsx) para que el QR de verificación
   // combine con el resto de la plantilla, no el gris/negro genérico.
   dark?: string;
-  // Fondo y borde del recuadro — por defecto el celeste genérico. NeuroMóbius
-  // pide su propia superficie pastel (printSurface/printSurfaceBorder) para
-  // que el recuadro entero, no solo el QR, combine con la plantilla.
+  // Fondo y borde del recuadro — por defecto la paleta de marca (#1E4A5C).
+  // NeuroMóbius pide su propia superficie pastel (printSurface/printSurfaceBorder).
   surface?: string;
   surfaceBorder?: string;
-  // Color del título/código — por defecto el azul genérico (#0F4C81).
+  // Color del título/código — por defecto el acento de marca (#1E4A5C).
   accent?: string;
 }
 
@@ -47,7 +46,7 @@ const SIZES = {
  * los cinco tipos de documento luzcan consistentes.
  */
 export const VerificationQrCard: React.FC<VerificationQrCardProps> = ({
-  qrContent, token, accessCode, size, dark = '#000000', surface = '#F7FAFC', surfaceBorder = '#CBD5E1', accent = '#0F4C81',
+  qrContent, token, accessCode, size, dark = '#000000', surface = '#F4F6F8', surfaceBorder = '#1E4A5C', accent = '#1E4A5C',
 }) => {
   const s = SIZES[size];
   return (
@@ -61,7 +60,7 @@ export const VerificationQrCard: React.FC<VerificationQrCardProps> = ({
       boxSizing: 'border-box',
     }}>
       <p style={{ margin: `0 0 ${s.gapTitle} 0`, fontSize: s.title, fontWeight: 700, color: accent, lineHeight: 1.3 }}>
-        Documento emitido por Juan Marcelo Cabello Merida ({DOCTOR_CRM})
+        Documento emitido por {DOCTOR_NAME} ({DOCTOR_CRM})
       </p>
       <p style={{ margin: `0 0 ${s.gapSub} 0`, fontSize: s.subtitle, color: '#64748B', lineHeight: 1.3 }}>
         Verifique a assinatura digital
@@ -80,3 +79,4 @@ export const VerificationQrCard: React.FC<VerificationQrCardProps> = ({
     </div>
   );
 };
+

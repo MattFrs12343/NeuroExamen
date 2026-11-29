@@ -1,6 +1,6 @@
 import NeuroCerebroImg from '../assets/print-neurocerebro.webp';
 import NeuroMobiusImg from '../assets/print-neuomobius.webp';
-import CerebroImg from '../assets/cerebro.png';
+import CerebroImg from '../assets/cerebro.svg';
 
 // ── Perfiles de documento de la sección Encaminhamentos ─────────────────────
 // Cada clínica es un "tema" completo: identidad en el UI de la sección y en la
@@ -62,6 +62,7 @@ const SPECIALTIES = [
 export const DEFAULT_ENC_PROFILE: EncProfileKey = 'neuromobius';
 
 export const ENC_PROFILES: Record<EncProfileKey, EncProfile> = {
+  // NeuroMobius: diseño original tal cual producción
   neuromobius: {
     key: 'neuromobius',
     label: 'NeuroMobius',
@@ -90,26 +91,27 @@ export const ENC_PROFILES: Record<EncProfileKey, EncProfile> = {
     headerSpecialties: SPECIALTIES,
     ...CONTACTS,
   },
+  // NeuroIsbe: nuevo diseño (especificación documentación)
   neuroisbe: {
     key: 'neuroisbe',
     label: 'NeuroIsbe',
-    primary: '#0F4C81',
-    primaryDark: '#0a3a63',
-    primaryMid: '#06B6D4',
-    printDark: '#0F4C81',
-    printPrimary: '#0F4C81',
-    printPrimaryMid: '#06B6D4',
-    printSurface: '#EFF6FF',
-    printSurfaceBorder: '#BFDBFE',
-    printLine: '#E2E8F0',
-    printBody: '#101419',
-    printSecondary: '#475569',
-    printMuted: '#94A3B8',
-    printQrDark: '#0F4C81',
-    printHeaderVariant: 'gradient',
-    gradientFrom: '#0F4C81',
-    gradientMid: '#0891B2',
-    gradientTo: '#06B6D4',
+    primary: '#1E4A5C',
+    primaryDark: '#163848',
+    primaryMid: '#4F5A68',
+    printDark: '#1E4A5C',
+    printPrimary: '#1E4A5C',
+    printPrimaryMid: '#4F5A68',
+    printSurface: '#F4F6F8',
+    printSurfaceBorder: '#D5DAE1',
+    printLine: '#E3E7EC',
+    printBody: '#141A22',
+    printSecondary: '#4F5A68',
+    printMuted: '#767676',
+    printQrDark: '#1E4A5C',
+    printHeaderVariant: 'flat',
+    gradientFrom: '#1E4A5C',
+    gradientMid: '#4F5A68',
+    gradientTo: '#F4F6F8',
     mainLogo: CerebroImg,
     logo: NeuroMobiusImg,
     logoAlt: 'NeuroIsbe',
@@ -139,18 +141,18 @@ export const withAlpha = (hex: string, alpha: number): string => {
 export const encUi = (profileKey: EncProfileKey) => {
   const purple = profileKey === 'neuromobius';
   return {
-    iconBox: purple ? 'bg-[#5146B8]/8 border border-[#5146B8]/15' : 'bg-[#0F4C81]/8 border border-[#0F4C81]/15',
-    iconCls: purple ? 'text-[#5146B8]' : 'text-[#0F4C81]',
-    solidBtn: purple ? 'bg-[#5146B8] hover:bg-[#4A3FA8]' : 'bg-[#0F4C81] hover:bg-[#0a3a63]',
-    solidBadge: purple ? 'bg-[#5146B8]' : 'bg-[#0F4C81]',
+    iconBox: purple ? 'bg-[#5146B8]/8 border border-[#5146B8]/15' : 'bg-[#1E4A5C]/8 border border-[#1E4A5C]/15',
+    iconCls: purple ? 'text-[#5146B8]' : 'text-[#1E4A5C]',
+    solidBtn: purple ? 'bg-[#5146B8] hover:bg-[#4A3FA8]' : 'bg-[#1E4A5C] hover:bg-[#163848]',
+    solidBadge: purple ? 'bg-[#5146B8]' : 'bg-[#1E4A5C]',
     checkedOption: purple
       ? 'bg-[#5146B8]/8 border-[#5146B8]/30 text-[#5146B8]'
-      : 'bg-[#0F4C81]/8 border-[#0F4C81]/30 text-[#0F4C81]',
-    accentInput: purple ? 'accent-[#5146B8]' : 'accent-[#0F4C81]',
-    focusBorder: purple ? 'focus:border-[#5146B8]/50' : 'focus:border-[#0F4C81]/50',
-    avatar: purple ? 'bg-[#5146B8]/10 text-[#5146B8]' : 'bg-[#0F4C81]/10 text-[#0F4C81]',
-    dot: purple ? 'bg-[#5146B8]' : 'bg-[#0F4C81]',
-    hoverIcon: purple ? 'hover:text-[#5146B8] hover:bg-[#5146B8]/8' : 'hover:text-[#0F4C81] hover:bg-[#0F4C81]/8',
-    pageActive: purple ? 'bg-[#5146B8] text-white border-[#5146B8]' : 'bg-[#0F4C81] text-white border-[#0F4C81]',
+      : 'bg-[#1E4A5C]/8 border-[#1E4A5C]/30 text-[#1E4A5C]',
+    accentInput: purple ? 'accent-[#5146B8]' : 'accent-[#1E4A5C]',
+    focusBorder: purple ? 'focus:border-[#5146B8]/50' : 'focus:border-[#1E4A5C]/50',
+    avatar: purple ? 'bg-[#5146B8]/10 text-[#5146B8]' : 'bg-[#1E4A5C]/10 text-[#1E4A5C]',
+    dot: purple ? 'bg-[#5146B8]' : 'bg-[#1E4A5C]',
+    hoverIcon: purple ? 'hover:text-[#5146B8] hover:bg-[#5146B8]/8' : 'hover:text-[#1E4A5C] hover:bg-[#1E4A5C]/8',
+    pageActive: purple ? 'bg-[#5146B8] text-white border-[#5146B8]' : 'bg-[#1E4A5C] text-white border-[#1E4A5C]',
   };
 };

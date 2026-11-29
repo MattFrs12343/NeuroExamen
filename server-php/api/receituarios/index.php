@@ -35,6 +35,8 @@ function formatReceituario(array $row): array {
         'clinicPhone'      => $row['clinic_phone']      ?: null,
         'clinicCnpj'       => $row['clinic_cnpj']       ?: null,
         'patientName'      => $row['patient_name']      ?: null,
+        'patientAge'       => $row['patient_age']       ?? null,
+        'patientAddress'   => $row['patient_address']   ?? null,
         'patientPhone'     => $row['patient_phone']     ?: null,
         'date'             => $row['date']              ?: null,
         'content'          => $row['content'],
@@ -92,8 +94,12 @@ if ($method === 'POST') {
     $address    = $body['clinicAddress']    ?? null;
     $phone      = $body['clinicPhone']      ?? null;
     $cnpj       = $body['clinicCnpj']       ?? null;
-    $patientName  = $body['patientName']  ?? null;
-    $patientPhone = $body['patientPhone'] ?? null;
+    $patientName  = isset($body['patientName']) && trim((string)$body['patientName']) !== ''
+        ? mb_strtoupper(trim((string)$body['patientName']), 'UTF-8')
+        : null;
+    $patientAge     = isset($body['patientAge']) && trim((string)$body['patientAge']) !== '' ? trim((string)$body['patientAge']) : null;
+    $patientAddress = isset($body['patientAddress']) && trim((string)$body['patientAddress']) !== '' ? trim((string)$body['patientAddress']) : null;
+    $patientPhone   = $body['patientPhone'] ?? null;
     $date       = $body['date']             ?: null;
     $content    = trim($body['content']     ?? '');
 
@@ -110,16 +116,31 @@ if ($method === 'POST') {
         $row   = $pdo->query("SELECT seq FROM receituario_counter WHERE year = YEAR(CURDATE())")->fetch();
         $newId = 'RCT-' . date('Y') . '-' . str_pad((int)$row['seq'], 4, '0', STR_PAD_LEFT);
 
-        $stmt = $pdo->prepare(
-            'INSERT INTO receituarios (
-                id, user_id, clinic_name, clinic_secretaria, clinic_sistema,
-                clinic_address, clinic_phone, clinic_cnpj, patient_name, patient_phone, date, content
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        );
-        $stmt->execute([
-            $newId, $userId, $clinicName, $secretaria, $sistema,
-            $address, $phone, $cnpj, $patientName, $patientPhone, $date, $content,
-        ]);
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO receituarios (
+                    id, user_id, clinic_name, clinic_secretaria, clinic_sistema,
+                    clinic_address, clinic_phone, clinic_cnpj, patient_name, patient_age, patient_address, patient_phone, date, content
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $newId, $userId, $clinicName, $secretaria, $sistema,
+                $address, $phone, $cnpj, $patientName, $patientAge, $patientAddress, $patientPhone, $date, $content,
+            ]);
+        } catch (PDOException $e) {
+            // Compatibilidad si la migración de patient_age/patient_address aún no se aplicó.
+            if (stripos($e->getMessage(), 'Unknown column') === false) throw $e;
+            $stmt = $pdo->prepare(
+                'INSERT INTO receituarios (
+                    id, user_id, clinic_name, clinic_secretaria, clinic_sistema,
+                    clinic_address, clinic_phone, clinic_cnpj, patient_name, patient_phone, date, content
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $newId, $userId, $clinicName, $secretaria, $sistema,
+                $address, $phone, $cnpj, $patientName, $patientPhone, $date, $content,
+            ]);
+        }
 
         $pdo->commit();
     } catch (Exception $e) {
@@ -156,8 +177,12 @@ if ($method === 'PUT' && $receituarioId) {
     $address    = $body['clinicAddress']    ?? null;
     $phone      = $body['clinicPhone']      ?? null;
     $cnpj       = $body['clinicCnpj']       ?? null;
-    $patientName  = $body['patientName']  ?? null;
-    $patientPhone = $body['patientPhone'] ?? null;
+    $patientName  = isset($body['patientName']) && trim((string)$body['patientName']) !== ''
+        ? mb_strtoupper(trim((string)$body['patientName']), 'UTF-8')
+        : null;
+    $patientAge     = isset($body['patientAge']) && trim((string)$body['patientAge']) !== '' ? trim((string)$body['patientAge']) : null;
+    $patientAddress = isset($body['patientAddress']) && trim((string)$body['patientAddress']) !== '' ? trim((string)$body['patientAddress']) : null;
+    $patientPhone   = $body['patientPhone'] ?? null;
     $date       = $body['date']             ?: null;
     $content    = trim($body['content']     ?? '');
 
@@ -167,17 +192,37 @@ if ($method === 'PUT' && $receituarioId) {
         exit;
     }
 
-    $upd = $pdo->prepare(
-        'UPDATE receituarios SET
-            clinic_name=?, clinic_secretaria=?, clinic_sistema=?, clinic_address=?, clinic_phone=?, clinic_cnpj=?,
-            patient_name=?, patient_phone=?, date=?, content=?
-         WHERE id=?'
-    );
-    $upd->execute([
-        $clinicName, $secretaria, $sistema, $address, $phone, $cnpj,
-        $patientName, $patientPhone, $date, $content,
-        $receituarioId,
-    ]);
+    try {
+        $upd = $pdo->prepare(
+            'UPDATE receituarios SET
+                clinic_name=?, clinic_secretaria=?, clinic_sistema=?, clinic_address=?, clinic_phone=?, clinic_cnpj=?,
+                patient_name=?, patient_age=?, patient_address=?, patient_phone=?, date=?, content=?
+             WHERE id=?'
+        );
+        $upd->execute([
+            $clinicName, $secretaria, $sistema, $address, $phone, $cnpj,
+            $patientName, $patientAge, $patientAddress, $patientPhone, $date, $content,
+            $receituarioId,
+        ]);
+    } catch (PDOException $e) {
+        // Compatibilidad si la migración de patient_age/patient_address aún no se aplicó.
+        if (stripos($e->getMessage(), 'Unknown column') === false) {
+            http_response_code(500);
+            echo json_encode(['error' => 'Erro ao atualizar receituário: ' . $e->getMessage()]);
+            exit;
+        }
+        $upd = $pdo->prepare(
+            'UPDATE receituarios SET
+                clinic_name=?, clinic_secretaria=?, clinic_sistema=?, clinic_address=?, clinic_phone=?, clinic_cnpj=?,
+                patient_name=?, patient_phone=?, date=?, content=?
+             WHERE id=?'
+        );
+        $upd->execute([
+            $clinicName, $secretaria, $sistema, $address, $phone, $cnpj,
+            $patientName, $patientPhone, $date, $content,
+            $receituarioId,
+        ]);
+    }
 
     $stmt = $pdo->prepare('
         SELECT r.*, u.name AS user_name

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import type { Atestado } from '../types';
+import type { Atestado, Patient } from '../types';
 import {
   User, Search, Calendar, Check, ArrowLeft, X,
   ClipboardList, CheckCircle2,
@@ -19,7 +19,7 @@ import { printSignedPdf } from '../lib/signedPdf';
 interface CidEntry { codigo: string; descripcion: string; }
 
 const PanelCard = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className={cn('bg-white rounded-2xl border border-slate-200/80 shadow-premium', className)}>
+  <div className={cn('bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40', className)}>
     {children}
   </div>
 );
@@ -32,8 +32,8 @@ const PanelCardHead = ({
 }) => (
   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 border-b border-slate-100">
     <div className="flex items-center gap-3">
-      <div className="p-2 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-        <Icon size={16} className="text-[#0F4C81]" strokeWidth={2} />
+      <div className="p-2 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
+        <Icon size={16} className="text-[#1E4A5C]" strokeWidth={2} />
       </div>
       <h3 className="text-sm font-bold text-slate-900">{title}</h3>
     </div>
@@ -97,6 +97,7 @@ export const NewAtestado: React.FC = () => {
   const [patientId,   setPatientId]   = useState('');
   const [patQuery,    setPatQuery]    = useState('');
   const [showPatDrop, setShowPatDrop] = useState(false);
+  const [ambiguousMatches, setAmbiguousMatches] = useState<Patient[]>([]);
   const [patCpf,      setPatCpf]      = useState('');
   const [patBirth,    setPatBirth]    = useState('');
   const [patAddress,  setPatAddress]  = useState('');
@@ -243,7 +244,7 @@ export const NewAtestado: React.FC = () => {
   const selectedPatient = patients.find(p => p.id === patientId);
 
   const handleSelectPatient = (id: string, name: string) => {
-    setPatientId(id); setPatQuery(name); setShowPatDrop(false);
+    setPatientId(id); setPatQuery(name); setShowPatDrop(false); setAmbiguousMatches([]);
     const p = patients.find(p => p.id === id);
     setPatAddress(p?.address || getLastKnownPatientAddress(id));
     setPatPhone(getLastKnownPatientPhone(id));
@@ -257,7 +258,7 @@ export const NewAtestado: React.FC = () => {
     let fPid = patientId;
     if (!fPid) {
       const matches = findPatientsByExactName(patients, patQuery);
-      if (matches.length > 1) { alert(t('patient_ambiguous_match')); return; }
+      if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) fPid = matches[0].id;
       else {
         try {
@@ -320,6 +321,8 @@ export const NewAtestado: React.FC = () => {
         }
       } else if (action === 'print') {
         triggerDirectPrintAtestado(saved);
+      } else if (!isEdit && saved._syncStatus === 'pending') {
+        alert(t('pat_save_pending'));
       } else {
         alert(isEdit ? t('atestado_success_edit') : t('atestado_success'));
       }
@@ -335,7 +338,7 @@ export const NewAtestado: React.FC = () => {
     setCid(''); setCareStart(''); setCareEnd(''); setRestDays(''); setObservation('');
   };
 
-  const fieldCls = 'h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50';
+  const fieldCls = 'h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50';
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -403,14 +406,14 @@ export const NewAtestado: React.FC = () => {
                       placeholder={t('new_order_pat_search')}
                       value={patQuery}
                       readOnly={isEdit}
-                      onChange={e => { setPatQuery(e.target.value); setPatientId(''); setShowPatDrop(true); }}
+                      onChange={e => { setPatQuery(e.target.value.toLocaleUpperCase()); setPatientId(''); setShowPatDrop(true); setAmbiguousMatches([]); }}
                       onFocus={() => { if (!isEdit && patQuery.trim()) setShowPatDrop(true); }}
                       onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                       autoComplete="off"
                     />
                     {patQuery && !isEdit && (
                       <button type="button"
-                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); }}
+                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); setAmbiguousMatches([]); }}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                         <X size={14} />
                       </button>
@@ -426,7 +429,28 @@ export const NewAtestado: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); setPatCpf(hasIdentity(p.identityCard) ? p.identityCard! : ''); }}
                           className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                          <div className="w-8 h-8 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-xs font-bold shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
+                            {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900">{p.name}</p>
+                            <p className="text-xs text-slate-400">{hasIdentity(p.identityCard) ? `CPF: ${p.identityCard}` : ''}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {ambiguousMatches.length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 bg-amber-50 border border-amber-300 rounded-xl shadow-premium-lg z-50 overflow-hidden">
+                      <p className="px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-100 border-b border-amber-200">
+                        {t('patient_ambiguous_match')}
+                      </p>
+                      {ambiguousMatches.map(p => (
+                        <button key={p.id} type="button"
+                          onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); setPatCpf(hasIdentity(p.identityCard) ? p.identityCard! : ''); }}
+                          className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-amber-100/60 transition-colors border-b border-amber-100 last:border-0">
+                          <div className="w-8 h-8 rounded-lg bg-amber-200/60 text-amber-800 flex items-center justify-center text-xs font-bold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -581,7 +605,7 @@ export const NewAtestado: React.FC = () => {
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">{t('pat_col_name')}</p>
                 {patQuery.trim() ? (
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-xs font-bold shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
                       {patQuery.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                     </div>
                     <div>
@@ -630,7 +654,7 @@ export const NewAtestado: React.FC = () => {
 
           <div className="space-y-2">
             <button type="button" onClick={() => handleSave('save')}
-              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-bold shadow-sm hover:shadow-md transition-all">
+              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-bold shadow-sm hover:shadow-md transition-all">
               <Check size={17} strokeWidth={2.5} />
               {t('save')}
             </button>
@@ -640,7 +664,7 @@ export const NewAtestado: React.FC = () => {
               {t('save_and_print')}
             </button>
             <button type="button" onClick={() => handleSave('sign-print')} disabled={signing}
-              className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
+              className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
               <FileSignature size={16} className={signing ? 'animate-pulse' : ''} />
               {signing ? t('sign_print_loading') : t('save_sign_print')}
             </button>
@@ -658,3 +682,4 @@ export const NewAtestado: React.FC = () => {
     </div>
   );
 };
+

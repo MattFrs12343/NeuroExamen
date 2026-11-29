@@ -301,7 +301,7 @@ $htmlAvaliador = '<p style="text-align:center;font-size:9pt;margin:8mm 0 0 0;">'
 
 // ------------------------------------------------------------------
 $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
-$pdf->SetCreator('NeuroExamenes');
+$pdf->SetCreator('NeuroExames');
 $pdf->SetAuthor(DOCTOR_NAME);
 $pdf->SetTitle('Fórmulas Infantis Especiais - ' . $f['patient_name']);
 $pdf->setPrintHeader(false);

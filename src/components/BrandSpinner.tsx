@@ -1,5 +1,5 @@
 import React from 'react';
-import cerebroLogo from '../assets/cerebro.png';
+import cerebroLogo from '../assets/cerebro.svg';
 import { cn } from '../lib/utils';
 
 interface BrandSpinnerProps {
@@ -29,12 +29,12 @@ export const BrandSpinner: React.FC<BrandSpinnerProps> = ({
           borderWidth: ringWidth,
           borderStyle: 'solid',
           borderColor: 'rgb(226 232 240)',              // slate-200
-          borderTopColor: '#0F4C81',                    // acento institucional
+          borderTopColor: '#1E4A5C',                    // acento institucional
         }}
       />
       <img
         src={cerebroLogo}
-        alt="NeuroExámenes"
+        alt="NeuroExames"
         className="object-contain select-none"
         style={{ width: size * 0.5, height: size * 0.5 }}
         draggable={false}

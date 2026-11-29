@@ -6,7 +6,8 @@ import * as z from 'zod';
 import { useApp } from '../context/AppContext';
 import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
-import cerebroLogo from '../assets/cerebro.png';
+import cerebroLogo from '../assets/cerebro.svg';
+import loginImage from '../assets/login-neurology-hd.webp';
 
 const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
 
@@ -57,74 +58,53 @@ export const Login: React.FC = () => {
         setError(json.error || t('login_error_invalid'));
       }
     } catch {
-      setError('No se pudo conectar con el servidor.');
+      setError(t('login_server_error'));
     } finally { setLoading(false); }
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-4 py-12">
-
-      {/* Fondo sutil */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-32 -right-32 w-[480px] h-[480px] rounded-full bg-[#0F4C81]/5" />
-        <div className="absolute -bottom-40 -left-20 w-[360px] h-[360px] rounded-full bg-[#4A90E2]/6" />
-        <svg className="absolute inset-0 w-full h-full opacity-[0.018]" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
-              <circle cx="1.5" cy="1.5" r="1.5" fill="#0F4C81" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#dots)" />
-        </svg>
-      </div>
-
-      <div className="relative w-full max-w-[420px]">
-
-        {/* Branding */}
-        <div className="flex flex-col items-center mb-10 gap-4">
-          <div className="relative">
-            <div className="w-16 h-16 rounded-2xl bg-[#0F4C81] flex items-center justify-center shadow-lg">
-              <img src={cerebroLogo} alt="NeuroExámenes" className="w-9 h-9 object-contain" />
-            </div>
-            <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white flex items-center justify-center">
-              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            </div>
-          </div>
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-[#0F4C81] tracking-tight">NeuroExámenes</h1>
-            <p className="text-sm text-slate-500 mt-1 font-medium">
-              Plataforma de gestión neurológica clínica
-            </p>
-          </div>
+    <main className="flex min-h-dvh items-center justify-center bg-[#f2f2f7] px-4 py-5 sm:px-8 sm:py-10">
+      <div className="grid w-full max-w-[68rem] overflow-hidden rounded-[2rem] border border-white/90 bg-[radial-gradient(ellipse_at_95%_5%,#c6e5ed,transparent_55%),radial-gradient(ellipse_at_65%_100%,#e6e0f4,transparent_55%),#edf3f6] shadow-[0_12px_45px_rgba(21,32,45,0.09)] md:grid-cols-2">
+        <div className="relative h-44 overflow-hidden bg-[#1e4a5c] sm:h-56 md:h-auto md:min-h-[35rem]">
+          <img src={loginImage} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_42%]" />
         </div>
+        <div className="flex w-full items-center justify-center border-t border-white/80 bg-white/65 backdrop-blur-xl md:border-l md:border-t-0">
+          <div className="w-full max-w-[29rem] px-6 py-8 sm:px-10 md:px-12 md:py-12">
 
-        {/* Card del formulario */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_-4px_rgba(15,76,129,0.10)] p-8">
+          <div className="mb-7">
+            <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-[-0.04em] text-slate-900">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[.8rem] bg-[#eff5f7]">
+                <img src={cerebroLogo} alt="" className="h-6 w-6 object-contain" />
+              </span>
+              <span className="bg-gradient-to-r from-[#163848] to-[#257985] bg-clip-text text-transparent">Neuro Exames</span>
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">{t('login_subtitle')}</p>
+          </div>
 
           {/* Sesión expirada */}
           {sessionExpired && !error && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-amber-50 border border-amber-100 text-sm text-amber-700">
-              <AlertCircle size={18} className="shrink-0 mt-0.5 text-amber-500" strokeWidth={2} />
-              <span>Su sesión ha expirado. Por favor, inicie sesión nuevamente.</span>
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50/70 px-3.5 py-3 text-sm text-amber-800">
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600" strokeWidth={2} />
+              <span>{t('login_session_expired')}</span>
             </div>
           )}
 
           {error && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-red-50 border border-red-100 text-sm text-red-600">
-              <AlertCircle size={18} className="shrink-0 mt-0.5 text-red-500" strokeWidth={2} />
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200/70 bg-red-50/70 px-3.5 py-3 text-sm text-red-700">
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-500" strokeWidth={2} />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
 
             {/* Email */}
             <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-slate-700 mb-2">
+              <label htmlFor="email" className="mb-1.5 block text-[13px] font-medium text-slate-700">
                 {t('login_email')}
               </label>
               <div className="relative">
-                <Mail size={18} strokeWidth={1.75} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <Mail size={16} strokeWidth={2} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   id="email"
                   type="email"
@@ -132,15 +112,15 @@ export const Login: React.FC = () => {
                   placeholder="doctor@ejemplo.com"
                   {...register('email')}
                   className={cn(
-                    'w-full h-12 pl-12 pr-4 rounded-xl border bg-slate-50 text-slate-900 text-sm',
-                    'placeholder:text-slate-400 outline-none transition-all duration-150',
-                    'focus:bg-white focus:border-[#4A90E2] focus:ring-3 focus:ring-[#4A90E2]/15',
-                    errors.email ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : 'border-slate-200'
+                    'h-12 w-full rounded-xl border bg-white/75 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition-colors duration-150 motion-reduce:transition-none',
+                    'placeholder:text-slate-400',
+                    'focus:border-[#1E4A5C] focus:ring-2 focus:ring-[#1E4A5C]/10',
+                    errors.email ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : 'border-slate-200/80 hover:border-slate-300'
                   )}
                 />
               </div>
               {errors.email && (
-                <p className="mt-2 text-xs text-red-500 flex items-center gap-1.5">
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
                   <AlertCircle size={12} strokeWidth={2} /> {errors.email.message}
                 </p>
               )}
@@ -148,13 +128,11 @@ export const Login: React.FC = () => {
 
             {/* Contraseña */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="password" className="text-sm font-semibold text-slate-700">
-                  {t('login_password')}
-                </label>
-              </div>
+              <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-slate-700">
+                {t('login_password')}
+              </label>
               <div className="relative">
-                <Lock size={18} strokeWidth={1.75} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <Lock size={16} strokeWidth={2} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   id="password"
                   type={showPwd ? 'text' : 'password'}
@@ -162,23 +140,23 @@ export const Login: React.FC = () => {
                   placeholder="••••••••"
                   {...register('password')}
                   className={cn(
-                    'w-full h-12 pl-12 pr-12 rounded-xl border bg-slate-50 text-slate-900 text-sm',
-                    'placeholder:text-slate-400 outline-none transition-all duration-150',
-                    'focus:bg-white focus:border-[#4A90E2] focus:ring-3 focus:ring-[#4A90E2]/15',
-                    errors.password ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : 'border-slate-200'
+                    'h-12 w-full rounded-xl border bg-white/75 pl-10 pr-10 text-sm text-slate-900 outline-none transition-colors duration-150 motion-reduce:transition-none',
+                    'placeholder:text-slate-400',
+                    'focus:border-[#1E4A5C] focus:ring-2 focus:ring-[#1E4A5C]/10',
+                    errors.password ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : 'border-slate-200/80 hover:border-slate-300'
                   )}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPwd(v => !v)}
                   aria-label={showPwd ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition-colors hover:text-slate-600"
                 >
-                  {showPwd ? <EyeOff size={18} strokeWidth={1.75} /> : <Eye size={18} strokeWidth={1.75} />}
+                  {showPwd ? <EyeOff size={16} strokeWidth={1.75} /> : <Eye size={16} strokeWidth={1.75} />}
                 </button>
               </div>
               {errors.password && (
-                <p className="mt-2 text-xs text-red-500 flex items-center gap-1.5">
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600">
                   <AlertCircle size={12} strokeWidth={2} /> {errors.password.message}
                 </p>
               )}
@@ -189,27 +167,25 @@ export const Login: React.FC = () => {
               type="submit"
               disabled={loading}
               className={cn(
-                'w-full h-12 rounded-xl text-white text-sm font-bold mt-2',
-                'bg-[#0F4C81] hover:bg-[#0d4070] active:bg-[#0a3560]',
-                'shadow-[0_4px_14px_0_rgba(15,76,129,0.35)] hover:shadow-[0_6px_20px_0_rgba(15,76,129,0.45)]',
-                'transition-all duration-150 flex items-center justify-center gap-2.5',
-                'disabled:opacity-60 disabled:cursor-not-allowed disabled:shadow-none'
+                'mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-white',
+                'bg-[#1E4A5C] hover:bg-[#163848] active:bg-[#122d3a]',
+                'transition-colors duration-150 motion-reduce:transition-none',
+                'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4A5C]/30 focus-visible:ring-offset-2',
+                'disabled:cursor-not-allowed disabled:opacity-60'
               )}
             >
               {loading ? (
                 <>
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                   <span>{t('loading')}</span>
                 </>
               ) : t('login_btn')}
             </button>
           </form>
+          </div>
         </div>
-
-        <p className="text-center text-[11px] text-slate-400 mt-6">
-          © {new Date().getFullYear()} NeuroExámenes · Todos los derechos reservados
-        </p>
       </div>
-    </div>
+    </main>
   );
 };
+

@@ -136,6 +136,7 @@ if ($method === 'POST') {
         $data[$f] = $body[$f] ?? null;
     }
     $data['narrative'] = trim((string)($data['narrative'] ?? ''));
+    $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
 
     if ($data['narrative'] === '') {
@@ -143,7 +144,7 @@ if ($method === 'POST') {
         echo json_encode(['error' => 'A narrativa clínica do laudo é obrigatória.']);
         exit;
     }
-    if (empty($data['patientName'])) {
+    if ($data['patientName'] === '') {
         http_response_code(400);
         echo json_encode(['error' => 'O nome do paciente é obrigatório.']);
         exit;
@@ -238,6 +239,7 @@ if ($method === 'PUT' && $laudoId) {
         $data[$f] = $body[$f] ?? null;
     }
     $data['narrative'] = trim((string)($data['narrative'] ?? ''));
+    $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
 
     if ($data['narrative'] === '') {
@@ -245,7 +247,7 @@ if ($method === 'PUT' && $laudoId) {
         echo json_encode(['error' => 'A narrativa clínica do laudo é obrigatória.']);
         exit;
     }
-    if (empty($data['patientName'])) {
+    if ($data['patientName'] === '') {
         http_response_code(400);
         echo json_encode(['error' => 'O nome do paciente é obrigatório.']);
         exit;

@@ -79,8 +79,8 @@ if ($method === 'POST') {
             $toNull($data['defaultNarrative']),
             $toNull($data['local']),
             $toNull($data['logo']),
-            $data['primaryColor'] ?: '#0F4C81',
-            $data['primaryDark']  ?: '#0a3a63',
+            $data['primaryColor'] ?: '#1E4A5C',
+            $data['primaryDark']  ?: '#163848',
             $existing['id'],
         ]);
         $clinic = ['clinicName' => $clinicName, 'exists' => true];
@@ -105,8 +105,8 @@ if ($method === 'POST') {
             $toNull($data['defaultNarrative']),
             $toNull($data['local']),
             $toNull($data['logo']),
-            $data['primaryColor'] ?: '#0F4C81',
-            $data['primaryDark']  ?: '#0a3a63',
+            $data['primaryColor'] ?: '#1E4A5C',
+            $data['primaryDark']  ?: '#163848',
         ]);
         $clinic = ['clinicName' => $clinicName, 'exists' => false];
     }
@@ -184,9 +184,10 @@ $result = array_map(function ($row) use ($logoFor) {
         'defaultNarrative'   => $row['default_narrative']    ?: null,
         'local'              => $row['local']                ?: null,
         'logo'               => $logoFor($row['name'], $row['logo'] ?: null),
-        'primaryColor'       => $row['primary_color']  ?: '#0F4C81',
-        'primaryDark'        => $row['primary_dark']   ?: '#0a3a63',
+        'primaryColor'       => $row['primary_color']  ?: '#1E4A5C',
+        'primaryDark'        => $row['primary_dark']   ?: '#163848',
     ];
 }, $rows);
 
 echo json_encode($result);
+

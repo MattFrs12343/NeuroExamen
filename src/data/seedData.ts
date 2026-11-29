@@ -27,6 +27,11 @@ export const INITIAL_EXAMS: Exam[] = [
   { id: 'cog-02', category: 'cat_cog', name: 'exam_cog_02' },
   { id: 'cog-03', category: 'cat_cog', name: 'exam_cog_03' },
 
+  { id: 'motor-finger-tapping', category: 'cat_motor', name: 'exam_motor_finger_tapping' },
+  { id: 'motor-barre', category: 'cat_motor', name: 'exam_motor_barre', hidden: true },
+  { id: 'motor-barre-mmii', category: 'cat_motor', name: 'exam_motor_barre_mmii' },
+  { id: 'motor-mingazzini', category: 'cat_motor', name: 'exam_motor_mingazzini' },
+
   // ── Dinamómetro ───────────────────────────────────────────────────────────
   { id: 'din-01', category: 'cat_din', name: 'exam_din_01' },
   { id: 'din-02', category: 'cat_din', name: 'exam_din_02' },

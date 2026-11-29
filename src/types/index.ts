@@ -1,4 +1,16 @@
-export type ViewType = 'login' | 'dashboard' | 'orders' | 'new-order' | 'profile' | 'patients' | 'recetas' | 'new-receta' | 'encaminhamentos' | 'new-encaminhamento' | 'atestados' | 'new-atestado' | 'formula-leite' | 'new-formula-leite' | 'receituarios' | 'new-receituario' | 'laudos' | 'new-laudo';
+export type ViewType = 'login' | 'dashboard' | 'orders' | 'new-order' | 'profile' | 'patients' | 'recetas' | 'new-receta' | 'recetas-especiais' | 'new-receta-especial' | 'encaminhamentos' | 'new-encaminhamento' | 'atestados' | 'new-atestado' | 'formula-leite' | 'new-formula-leite' | 'receituarios' | 'new-receituario' | 'laudos' | 'new-laudo';
+
+/**
+ * Ver src/lib/offline/ — presente solo en memoria/IndexedDB mientras un
+ * registro creado o editado sin conexión todavía no se subió al
+ * servidor; nunca se manda en un request ni lo devuelve la API. No aplica
+ * a Recetas de Controle Especial (sin modo offline, ver AppContext.tsx).
+ * `'error'`: el servidor rechazó la mutación encolada en forma definitiva
+ * (ver syncManager.ts) — se mantiene visible en vez de desaparecer.
+ */
+export interface OfflineSyncable {
+  _syncStatus?: 'pending' | 'error';
+}
 
 export interface User {
   id: string;
@@ -10,7 +22,7 @@ export interface User {
   registrationDate: string;
 }
 
-export interface Patient {
+export interface Patient extends OfflineSyncable {
   id: string;
   name: string;
   /** CPF/DNI. Opcional: un paciente puede registrarse sin documento. */
@@ -41,7 +53,9 @@ export type OrderStatus = 'Pendiente' | 'Concluido' | 'Cancelado';
  */
 export type OrderPrintMode = 'justification' | 'order' | 'both';
 
-export interface Order {
+export type OrderPrintHeader = 'private' | 'clinical';
+
+export interface Order extends OfflineSyncable {
   id: string;
   patientId: string;
   patientName: string;
@@ -66,6 +80,8 @@ export interface Order {
    * NULL en pedidos viejos = 'both' (comportamiento histórico).
    */
   printMode?: OrderPrintMode;
+  /** Resolved clinic logo for the current signed print job. */
+  printClinicLogo?: string;
   createdBy: string;
   /** Token de verificación pública — se genera solo al crear el pedido. */
   token?: string;
@@ -122,7 +138,7 @@ export interface MedicationLine {
   text: string;
 }
 
-export interface Receta {
+export interface Receta extends OfflineSyncable {
   id: string;
   patientId: string;
   patientName: string;
@@ -151,13 +167,61 @@ export interface Receta {
 }
 
 /**
+ * Receita de Controle Especial — "recetas controladas", documento nuevo y
+ * totalmente independiente de Receta (recetas controladas, arriba). Sigue el
+ * layout de RECEITA DE CONTROLE ESPECIAL.pdf: EMITENTE (datos fijos del
+ * médico, sin clínica) + PACIENTE + un único medicamento estructurado
+ * (PRESCRIÇÃO). Ver RecetasEspeciaisList.tsx / NewRecetaEspecial.tsx.
+ */
+export interface RecetaEspecial {
+  id: string;
+  /** Número oficial ANVISA (pool SNCR/RCE-RET) — null hasta que haya stock. */
+  anvisaNumero?: string | null;
+  patientId: string;
+  patientName: string;
+  /** CPF/Passaporte del paciente (misma fuente que patientIdentityCard en otros docs). */
+  patientIdentityCard?: string;
+  patientAddress?: string;
+  /** Teléfono del paciente — para contacto directo (ej: WhatsApp). */
+  patientPhone?: string;
+  /** Clínica emisora — snapshot al guardar (igual que Receta/Atestado). El
+   *  membrete (logo) se resuelve por nombre, no se guarda en la fila. */
+  clinicName?: string;
+  clinicAddress?: string;
+  clinicPhone?: string;
+  clinicCnpj?: string;
+  /** Logo de la clínica como data URI — transitorio, solo para la impresión
+   *  directa (lo adjunta triggerDirectPrintRecetaEspecial); no se persiste. */
+  clinicLogo?: string | null;
+  /** Fecha a mostrar en la impresión rápida (YYYY-MM-DD) — transitorio, solo
+   *  para la vista previa local (igual que clinicLogo); no se persiste ni
+   *  afecta el PDF oficial firmado por ANVISA. null = "sem data". */
+  printDate?: string | null;
+  medicationName?: string;
+  medicationConcentration?: string;
+  medicationForm?: string;
+  medicationQuantity?: string;
+  medicationPosology?: string;
+  createdBy: string;
+  /** Token de verificación pública — se genera solo al crear la receita. */
+  token?: string;
+  /** Código de acceso de 4 dígitos (cosmético, estilo Mevo — la verificación real es por token). */
+  accessCode?: string;
+  /** URL pública de verificación (/api/verificar/recetas-especiais/{token}). */
+  validationUrl?: string;
+  qrContent?: string;
+  /** Fecha/hora de la firma digital (ej: 23/07/2026 - 10:51:28). */
+  signedAt?: string;
+}
+
+/**
  * Hoja de receituário libre — ver Receituario.tsx (formulario) y
  * ReceituariosList.tsx (listado/histórico): o médico escolhe uma clínica,
  * escreve texto livre e (opcionalmente) nome/telefone/data do paciente
  * como texto solto (sem vínculo a um registro de Patient). Sem PUT: cada
  * guardado cria uma fila nova.
  */
-export interface Receituario {
+export interface Receituario extends OfflineSyncable {
   id: string;
   clinicName?: string;
   clinicSecretaria?: string;
@@ -166,20 +230,22 @@ export interface Receituario {
   clinicPhone?: string;
   clinicCnpj?: string;
   patientName?: string;
-  /** Teléfono/WhatsApp del paciente — solo para el botón de WhatsApp, NUNCA se imprime. */
+  patientAge?: string;
+  patientAddress?: string;
+  /** Teléfono/WhatsApp del paciente - solo para el botón de WhatsApp, NUNCA se imprime. */
   patientPhone?: string;
-  /** Data da consulta — YYYY-MM-DD. */
+  /** Data da consulta - YYYY-MM-DD. */
   date?: string;
   content: string;
   createdBy: string;
-  /** Token de verificação pública — só existe após assinar. */
+  /** Token de verificação pública - só existe após assinar. */
   token?: string;
   accessCode?: string;
   /** URL pública de verificação (/api/verificar/receituarios/{token}). */
   validationUrl?: string;
 }
 
-export interface Encaminhamento {
+export interface Encaminhamento extends OfflineSyncable {
   id: string;
   patientId: string;
   patientName: string;
@@ -208,7 +274,7 @@ export interface Encaminhamento {
   validationUrl?: string;
 }
 
-export interface Atestado {
+export interface Atestado extends OfflineSyncable {
   id: string;
   patientId: string;
   patientName: string;
@@ -294,7 +360,7 @@ export interface NutritionHistoryEntry {
   peso?: string;
 }
 
-export interface FormulaLeite {
+export interface FormulaLeite extends OfflineSyncable {
   id: string;
   patientId: string;
   patientName: string;
@@ -374,7 +440,7 @@ export type LaudoConclusao = string;
  * los datos del paciente y la narrativa clínica, y lo imprime/firma. El texto
  * y los IDs siguen un perfil por clínica como Encaminhamentos con profiles.
  */
-export interface Laudo {
+export interface Laudo extends OfflineSyncable {
   id: string;
   /** Paciente vinculado (si se eligió de la base) — opcional, nombre en free text. */
   patientId?: string;

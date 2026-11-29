@@ -21,13 +21,13 @@ import { isRichTextEmpty, richTextToPlain } from '../lib/richText';
 import { findClinicProfile, normalizeClinicKey } from '../lib/clinic';
 
 const PanelCard = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className={cn('bg-white rounded-2xl border border-slate-200/80 shadow-premium', className)}>
+  <div className={cn('bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40', className)}>
     {children}
   </div>
 );
 
 const PanelCardHead = ({
-  icon: Icon, title, iconBg = 'bg-[#0F4C81]/8 border-[#0F4C81]/15', iconCls = 'text-[#0F4C81]', children,
+  icon: Icon, title, iconBg = 'bg-[#1E4A5C]/8 border-[#1E4A5C]/15', iconCls = 'text-[#1E4A5C]', children,
 }: {
   icon: React.FC<{ size?: number; className?: string; strokeWidth?: number }>;
   title: string; iconBg?: string; iconCls?: string; children?: React.ReactNode;
@@ -98,6 +98,7 @@ export const NewReceta: React.FC = () => {
   const [patientId,      setPatientId]      = useState('');
   const [patQuery,       setPatQuery]       = useState('');
   const [showPatDrop,    setShowPatDrop]    = useState(false);
+  const [ambiguousMatches, setAmbiguousMatches] = useState<Patient[]>([]);
   const [recetaDate,     setRecetaDate]     = useState('');
   const [noDate,         setNoDate]         = useState(false);
   const [patientAddress, setPatientAddress] = useState(''); // Endereço
@@ -222,7 +223,7 @@ export const NewReceta: React.FC = () => {
   const selectedPatient = patients.find(p => p.id === patientId);
 
   const handleSelectPatient = (id: string, name: string) => {
-    setPatientId(id); setPatQuery(name); setShowPatDrop(false);
+    setPatientId(id); setPatQuery(name); setShowPatDrop(false); setAmbiguousMatches([]);
     const p = patients.find(p => p.id === id);
     setPatientAddress(p?.address || getLastKnownPatientAddress(id));
     setPatientCpf(p?.identityCard || lastKnownCpf(id));
@@ -252,7 +253,7 @@ export const NewReceta: React.FC = () => {
     const trimmedCpf = patientCpf.trim();
     if (!fPid) {
       const matches = findPatientsByExactName(patients, patQuery, normName);
-      if (matches.length > 1) { alert(t('patient_ambiguous_match')); return; }
+      if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; fPatient = matches[0]; }
       else {
         try {
@@ -318,6 +319,8 @@ export const NewReceta: React.FC = () => {
         } finally {
           setSigning(false);
         }
+      } else if (!isEdit && saved._syncStatus === 'pending') {
+        alert(t('pat_save_pending'));
       } else {
         alert(isEdit ? t('receta_success_edit') : t('receta_success'));
       }
@@ -362,7 +365,7 @@ export const NewReceta: React.FC = () => {
 
           {/* ── Bloque 1: Dados do Emitente ───────────────────────────────── */}
           <PanelCard>
-            <PanelCardHead icon={Building2} title={t('receta_sec_emitter')} iconBg="bg-[#06B6D4]/8 border-[#06B6D4]/15" iconCls="text-[#06B6D4]" />
+            <PanelCardHead icon={Building2} title={t('receta_sec_emitter')} iconBg="bg-[#4F5A68]/8 border-[#4F5A68]/15" iconCls="text-[#4F5A68]" />
             <div className="p-6 space-y-4">
               <div>
                 <FieldLabel optional optionalText={t("optional")}>{t('receta_emitter_prefeitura')}</FieldLabel>
@@ -396,7 +399,7 @@ export const NewReceta: React.FC = () => {
                   <div className="relative">
                     <Search size={16} strokeWidth={1.75} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <Input
-                      className={`pl-10 pr-8 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 ${isEdit ? 'cursor-not-allowed text-slate-500' : ''}`}
+                      className={`pl-10 pr-8 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 ${isEdit ? 'cursor-not-allowed text-slate-500' : ''}`}
                       placeholder={t('new_order_pat_search')}
                       value={patQuery}
                       readOnly={isEdit}
@@ -410,7 +413,7 @@ export const NewReceta: React.FC = () => {
                         // una fila del desplegable (handleSelectPatient) o,
                         // si el nombre tecleado es inequívoco, al guardar
                         // (ver handleSave).
-                        setPatQuery(e.target.value); setPatientId(''); setShowPatDrop(true);
+                        setPatQuery(e.target.value.toLocaleUpperCase()); setPatientId(''); setShowPatDrop(true); setAmbiguousMatches([]);
                       }}
                       onFocus={() => { if (!isEdit && patQuery.trim()) setShowPatDrop(true); }}
                       onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
@@ -418,7 +421,7 @@ export const NewReceta: React.FC = () => {
                     />
                     {patQuery && !isEdit && (
                       <button type="button"
-                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); }}
+                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); setAmbiguousMatches([]); }}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                         <X size={14} />
                       </button>
@@ -434,7 +437,31 @@ export const NewReceta: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
                           className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                          <div className="w-8 h-8 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-xs font-bold shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
+                            {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900">{p.name}</p>
+                            <p className="text-xs text-slate-400">
+                              {hasIdentity(p.identityCard) ? `DNI: ${p.identityCard}` : ''}
+                              {p.age ? ` · ${p.age} ${t('years')}` : ''}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {ambiguousMatches.length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 bg-amber-50 border border-amber-300 rounded-xl shadow-premium-lg z-50 overflow-hidden">
+                      <p className="px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-100 border-b border-amber-200">
+                        {t('patient_ambiguous_match')}
+                      </p>
+                      {ambiguousMatches.map(p => (
+                        <button key={p.id} type="button"
+                          onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
+                          className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-amber-100/60 transition-colors border-b border-amber-100 last:border-0">
+                          <div className="w-8 h-8 rounded-lg bg-amber-200/60 text-amber-800 flex items-center justify-center text-xs font-bold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -468,7 +495,7 @@ export const NewReceta: React.FC = () => {
                     <Calendar size={16} strokeWidth={1.75} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <Input type="date"
                       disabled={noDate}
-                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 disabled:opacity-50 disabled:cursor-not-allowed"
                       value={recetaDate} onChange={e => setRecetaDate(e.target.value)} />
                   </div>
                 </div>
@@ -476,21 +503,21 @@ export const NewReceta: React.FC = () => {
 
               <div>
                 <FieldLabel optional optionalText={t("optional")}>{t('receta_pat_address_label')}</FieldLabel>
-                <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                   placeholder={t('receta_pat_address_placeholder')}
                   value={patientAddress} onChange={e => setPatientAddress(e.target.value)} />
               </div>
 
               <div>
                 <FieldLabel optional optionalText={t("optional")}>{t('receta_pat_cpf_label')}</FieldLabel>
-                <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                   placeholder={t('receta_pat_cpf_placeholder')}
                   value={patientCpf} onChange={e => setPatientCpf(e.target.value)} />
               </div>
 
               <div>
                 <FieldLabel optional optionalText={t("optional")}>{t('patient_phone_label')}</FieldLabel>
-                <Input type="tel" className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                <Input type="tel" className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                   placeholder={t('patient_phone_placeholder')}
                   value={patientPhone} onChange={e => setPatientPhone(e.target.value)} />
               </div>
@@ -501,13 +528,13 @@ export const NewReceta: React.FC = () => {
                 <label className="flex items-center gap-2.5 cursor-pointer select-none">
                   <input type="checkbox" checked={printTwoCopies}
                     onChange={e => setPrintTwoCopies(e.target.checked)}
-                    className="w-5 h-5 rounded cursor-pointer accent-[#0F4C81]" />
+                    className="w-5 h-5 rounded cursor-pointer accent-[#1E4A5C]" />
                   <span className="text-sm font-semibold text-slate-700">{t('receta_print_two_copies')}</span>
                 </label>
                 <label className="flex items-center gap-2.5 cursor-pointer select-none">
                   <input type="checkbox" checked={noDate}
                     onChange={e => handleToggleNoDate(e.target.checked)}
-                    className="w-5 h-5 rounded cursor-pointer accent-[#0F4C81]" />
+                    className="w-5 h-5 rounded cursor-pointer accent-[#1E4A5C]" />
                   <span className="text-sm font-semibold text-slate-700">{t('receta_no_date_checkbox')}</span>
                 </label>
               </div>
@@ -577,7 +604,7 @@ export const NewReceta: React.FC = () => {
                 </div>
                 <button type="button" onClick={handleAddLine}
                   disabled={!isDraftComplete}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-[#0F4C81] hover:bg-[#0a3a63] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl transition-colors">
+                  className="flex items-center gap-1.5 px-3 py-2 bg-[#1E4A5C] hover:bg-[#163848] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl transition-colors">
                   <PlusCircle size={13} /> {t('receta_med_add_btn')}
                 </button>
               </div>
@@ -606,7 +633,7 @@ export const NewReceta: React.FC = () => {
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">{t('pat_col_name')}</p>
                 {patQuery.trim() ? (
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-xs font-bold shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
                       {patQuery.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                     </div>
                     <div>
@@ -637,7 +664,7 @@ export const NewReceta: React.FC = () => {
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('receta_sec_medications')}</p>
                   {medications.length > 0 && (
-                    <span className="text-[10px] font-bold text-white bg-[#0F4C81] px-2 py-0.5 rounded-full">{medications.length}</span>
+                    <span className="text-[10px] font-bold text-white bg-[#1E4A5C] px-2 py-0.5 rounded-full">{medications.length}</span>
                   )}
                 </div>
                 {medications.length === 0 ? (
@@ -646,7 +673,7 @@ export const NewReceta: React.FC = () => {
                   <div className="space-y-1.5 max-h-52 overflow-y-auto">
                     {medications.map(m => (
                       <div key={m.id} className="flex items-start gap-2 group">
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#0F4C81] mt-1.5 shrink-0" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-[#1E4A5C] mt-1.5 shrink-0" />
                         <p className="text-xs text-slate-700 leading-snug flex-1 line-clamp-2">{richTextToPlain(m.text)}</p>
                         <button type="button" onClick={() => handleRemoveLine(m.id)}
                           className="text-slate-300 hover:text-red-500 transition-colors shrink-0">
@@ -662,7 +689,7 @@ export const NewReceta: React.FC = () => {
 
           <div className="space-y-2">
             <button type="button" onClick={() => handleSave('save')}
-              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-bold shadow-sm hover:shadow-md transition-all">
+              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-bold shadow-sm hover:shadow-md transition-all">
               <Check size={17} strokeWidth={2.5} />
               {t('save')}
             </button>
@@ -671,7 +698,7 @@ export const NewReceta: React.FC = () => {
               {t('save_and_print')}
             </button>
             <button type="button" onClick={() => handleSave('sign-print')} disabled={signing}
-              className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
+              className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
               <FileSignature size={16} className={signing ? 'animate-pulse' : ''} />
               {signing ? t('sign_print_loading') : t('save_sign_print')}
             </button>
@@ -702,11 +729,13 @@ export const NewReceta: React.FC = () => {
           className="absolute inset-0 bg-slate-900/25 backdrop-blur-sm animate-fade-in"
           onClick={() => setDraftModalOpen(false)}
         />
-        {/* Acotado a 90vh con el editor haciendo scroll por dentro: sin esto un
-            borrador largo empujaba el modal fuera de la ventana y, con el body
-            en overflow:hidden, no había forma de llegar al texto. El body NO
-            lleva overflow para no recortar el desplegable de medicamentos. */}
-        <div className="relative w-full max-w-2xl z-10 bg-white rounded-2xl shadow-premium-lg border border-slate-200/60 overflow-hidden animate-scale-in flex flex-col max-h-[90vh]">
+        {/* Altura FIJA real (h-, no max-h-): antes solo tenía un tope máximo,
+            así que el modal igual se agrandaba a medida que el editor crecía
+            con el texto (minHeight/maxHeight propios del editor). Con altura
+            fija + flex-1/min-h-0 en cada nivel, ni el editor ni el panel de
+            vademecum pueden cambiarle el tamaño al modal — ambos scrollean
+            por dentro de un espacio que nunca se mueve. */}
+        <div className="relative w-full max-w-3xl h-[80vh] z-10 bg-white rounded-2xl shadow-premium-lg border border-slate-200/60 overflow-hidden animate-scale-in flex flex-col">
           <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
@@ -724,57 +753,65 @@ export const NewReceta: React.FC = () => {
               <X size={16} />
             </button>
           </div>
-          <div className="p-6 flex-1 min-h-0">
-            <div className="relative">
+          {/* Fondo neutro detrás de las dos cajas para que ambas se vean como
+              tarjetas separadas (con su propia sombra), no como un bloque
+              único — pedido explícito: "dos separados [ ][ ]", no superpuestos
+              ni con posiciones dinámicas. */}
+          <div className="p-6 flex-1 min-h-0 flex flex-col sm:flex-row gap-5 bg-slate-100/50 rounded-b-2xl">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
               <RichTextField
                 value={draft.text}
                 onChange={html => { setDraft(d => ({ ...d, text: html })); loadVademecum(); setShowMedDrop(true); }}
                 onBlur={() => setTimeout(() => setShowMedDrop(false), 150)}
                 placeholder={t('receta_med_paragraph_placeholder')}
                 autoFocus
-                className="border border-slate-200 rounded-xl bg-slate-50/50 focus-within:border-[#0F4C81] focus-within:bg-white transition-colors"
+                className="flex-1 min-h-0 border border-slate-200 rounded-xl bg-white shadow-sm focus-within:border-[#1E4A5C] transition-colors"
                 style={{
                   fontSize: '15px',
                   lineHeight: 1.7,
                   color: '#1F2937',
                   padding: '14px 16px',
-                  minHeight: '40vh',
-                  // El desplegable de medicamentos se ancla DEBAJO del editor,
-                  // así que aquí se reserva además su alto (≈380px de cabecera
-                  // + toolbar + padding + el propio desplegable) para que no
-                  // lo recorte el overflow-hidden de la tarjeta.
-                  maxHeight: 'max(40vh, calc(90vh - 380px))',
                   overflowY: 'auto',
                 }}
               />
-              {showMedDrop && medSuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-premium-lg z-50 overflow-hidden">
-                  <div className="px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 bg-slate-50">
-                    {t('receta_med_vademecum_label')} — {medSuggestions.length}
-                  </div>
-                  <ul className="max-h-52 overflow-y-auto py-1">
-                    {medSuggestions.map(name => (
-                      <li key={name}>
-                        <button type="button"
-                          onMouseDown={() => { setDraft(d => ({ ...d, text: name })); setShowMedDrop(false); }}
-                          className="w-full flex items-start px-4 py-2.5 hover:bg-slate-50 transition-colors text-left">
-                          <span className="text-xs text-slate-600 leading-snug">{name}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <div className="flex justify-end gap-2 pt-4 mt-4 border-t border-slate-100 shrink-0">
+                <button type="button" onClick={handleAddLine} disabled={!isDraftComplete}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-[#1E4A5C] hover:bg-[#163848] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors">
+                  <PlusCircle size={14} /> {t('receta_med_add_btn')}
+                </button>
+                <button type="button" onClick={() => setDraftModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 text-sm font-medium transition-colors">
+                  {t('med_modal_done')}
+                </button>
+              </div>
             </div>
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
-              <button type="button" onClick={handleAddLine} disabled={!isDraftComplete}
-                className="flex items-center gap-1.5 px-4 py-2 bg-[#0F4C81] hover:bg-[#0a3a63] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors">
-                <PlusCircle size={14} /> {t('receta_med_add_btn')}
-              </button>
-              <button type="button" onClick={() => setDraftModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 hover:bg-slate-200 text-sm font-medium transition-colors">
-                {t('med_modal_done')}
-              </button>
+
+            {/* Panel lateral del vademecum — altura fija en mobile (apilado
+                arriba/abajo), estirada por flexbox (align-items:stretch) a la
+                misma altura que la columna del editor en desktop (lado a
+                lado) — nunca crece ni se achica según cuánto texto o
+                sugerencias haya, eso lo maneja su propio scroll interno. */}
+            <div className="w-full h-40 sm:h-auto sm:w-60 shrink-0 flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+              <div className="px-4 py-2.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 bg-slate-50 shrink-0">
+                {t('receta_med_vademecum_label')}{showMedDrop && medSuggestions.length > 0 ? ` — ${medSuggestions.length}` : ''}
+              </div>
+              <ul className="flex-1 overflow-y-auto py-1">
+                {showMedDrop && medSuggestions.length > 0 ? (
+                  medSuggestions.map(name => (
+                    <li key={name}>
+                      <button type="button"
+                        onMouseDown={() => setDraft(d => ({ ...d, text: name }))}
+                        className="w-full flex items-start px-4 py-2.5 hover:bg-slate-50 transition-colors text-left">
+                        <span className="text-xs text-slate-600 leading-snug">{name}</span>
+                      </button>
+                    </li>
+                  ))
+                ) : (
+                  <li className="px-4 py-3 text-xs text-slate-400 italic leading-snug">
+                    {t('receta_med_vademecum_empty_hint')}
+                  </li>
+                )}
+              </ul>
             </div>
           </div>
         </div>
@@ -784,3 +821,4 @@ export const NewReceta: React.FC = () => {
   </>
   );
  };
+

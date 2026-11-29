@@ -6,6 +6,19 @@ function authHeaders(): Record<string, string> {
   return { Authorization: `Bearer ${token}` };
 }
 
+/**
+ * Assinar e Imprimir SIEMPRE necesita el servidor (firma PAdES/TCPDF y el
+ * token de verificación QR se generan ahí, no hay forma de hacerlo
+ * local) — a diferencia del resto de la app, esta acción no tiene modo
+ * offline. Se corta antes del fetch para dar un mensaje claro en vez de
+ * un error de red genérico.
+ */
+function assertOnline(): void {
+  if (!navigator.onLine) {
+    throw new Error('Assinar e Imprimir requer conexão com a internet.');
+  }
+}
+
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
     const data = await res.json();
@@ -15,14 +28,39 @@ async function readErrorMessage(res: Response, fallback: string): Promise<string
 }
 
 /**
+ * Un corte de red momentáneo o un bloqueo intermitente del WAF del
+ * hosting (ya hay precedente de esto mismo con este endpoint — ver el
+ * comentario del Content-Type más abajo) hace que `fetch()` rechace la
+ * promesa directamente con "Failed to fetch", sin llegar siquiera a
+ * responder con un status HTTP — eso NO pasa por el chequeo `!res.ok` de
+ * acá abajo, así que un solo reintento corto alcanza para no perder la
+ * firma de un documento por un hiccup de un segundo. Solo reintenta
+ * fallas de red (la promesa rechazada); un error real del servidor
+ * (4xx/5xx) resuelve la promesa con `res.ok === false` y no entra acá.
+ */
+async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (err) {
+    await new Promise((r) => setTimeout(r, 1200));
+    try {
+      return await fetch(url, init);
+    } catch {
+      throw err;
+    }
+  }
+}
+
+/**
  * Pide el PDF firmado digitalmente (PAdES) al backend y devuelve el blob —
  * usado por atestados/encaminhamentos/formula-leite, que todavía arman el
  * documento del lado del servidor con TCPDF (no pasaron por la migración a
  * captura del navegador — ver pdfCapture.ts — que sí usan Pedidos/Recetas).
  */
 async function fetchSignedPdfBlob(kind: string, id: string, query?: Record<string, string>): Promise<Blob> {
+  assertOnline();
   const qs = query ? '?' + new URLSearchParams(query).toString() : '';
-  const res = await fetch(`${API}/${kind}/${id}/signed-pdf${qs}`, { headers: authHeaders() });
+  const res = await fetchWithRetry(`${API}/${kind}/${id}/signed-pdf${qs}`, { headers: authHeaders() });
 
   if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo generar el PDF firmado.'));
 
@@ -85,7 +123,8 @@ export async function printSignedPdf(kind: string, id: string, query?: Record<st
  * codificar en el QR que va a dibujar él mismo (componente QrCodeSvg).
  */
 export async function fetchVerificationInfo(kind: string, id: string): Promise<{ token: string; qrContent: string }> {
-  const res = await fetch(`${API}/${kind}/${id}/signed-pdf`, { headers: authHeaders() });
+  assertOnline();
+  const res = await fetchWithRetry(`${API}/${kind}/${id}/signed-pdf`, { headers: authHeaders() });
   if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo obtener el código de verificación.'));
   return res.json();
 }
@@ -97,8 +136,9 @@ export async function fetchVerificationInfo(kind: string, id: string): Promise<{
  * devuelve el PDF ya firmado digitalmente.
  */
 export async function uploadAndSignPdf(kind: string, id: string, pdfBlob: Blob, query?: Record<string, string>): Promise<Blob> {
+  assertOnline();
   const qs = query ? '?' + new URLSearchParams(query).toString() : '';
-  const res = await fetch(`${API}/${kind}/${id}/signed-pdf${qs}`, {
+  const res = await fetchWithRetry(`${API}/${kind}/${id}/signed-pdf${qs}`, {
     method: 'POST',
     // 'application/octet-stream', no 'application/pdf': el WAF (ModSecurity)
     // de HostGator bloquea POSTs con Content-Type application/pdf con 406

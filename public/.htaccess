@@ -30,7 +30,7 @@ ServerSignature Off
     # silencio (sin excepción capturable en JS) el iframe oculto que
     # printPdfBlob() usa para imprimir el PDF firmado desde una blob: URL;
     # el usuario solo ve el spinner sin que pase nada, sin ningún error.
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self' https://pedidos.examenes-neuro.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 </IfModule>
 
 # ------------------------------------------------------------------
@@ -68,6 +68,17 @@ ServerSignature Off
 
     <FilesMatch "\.(png|webp|jpe?g|gif|ico|woff2?|ttf|eot)$">
         Header always set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+
+    # sw.js y workbox-*.js NO tienen nombre con hash de contenido como el
+    # resto de los .js — si quedan "immutable" por 1 año (como pisa la
+    # regla genérica de arriba), el navegador nunca vuelve a pedirlos y
+    # los usuarios quedan pegados para siempre a la versión del Service
+    # Worker del día del deploy. Esta regla va DESPUÉS de la genérica a
+    # propósito, para que gane (mod_headers aplica los "Header set" en
+    # el orden en que aparecen).
+    <FilesMatch "^(sw|workbox-.*)\.js$">
+        Header always set Cache-Control "no-cache"
     </FilesMatch>
 
     <FilesMatch "^(cid10|vademecum)\.json$">

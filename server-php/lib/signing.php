@@ -9,6 +9,7 @@
  * que debe estar protegida por un .htaccess deny-all (ver config/.htaccess).
  */
 require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/doctor.php';
 
 /**
  * Resuelve la ruta absoluta del certificado y su contraseña desde .env.
@@ -269,14 +270,14 @@ function drawQrVerificationBox(TCPDF $pdf, float $x, float $y, float $w, string 
     $innerW = $w - 2 * $pad;
     $cardH  = 55;
 
-    $pdf->SetFillColor(247, 250, 252);
-    $pdf->SetDrawColor(203, 213, 225);
+    $pdf->SetFillColor(244, 246, 248);
+    $pdf->SetDrawColor(30, 74, 92);
     $pdf->RoundedRect($x, $y, $w, $cardH, 2.5, '1111', 'DF');
 
     $curY = $y + $pad + 1.5;
     $pdf->SetFont('freesans', 'B', 7);
-    $pdf->SetTextColor(15, 76, 129);
-    $pdf->MultiCell($innerW, 0, 'Documento emitido por Juan Marcelo Cabello Merida (CRM 161792 SP)', 0, 'C', false, 1, $x + $pad, $curY);
+    $pdf->SetTextColor(30, 74, 92);
+    $pdf->MultiCell($innerW, 0, 'Documento emitido por ' . DOCTOR_NAME . ' (' . DOCTOR_CRM . ')', 0, 'C', false, 1, $x + $pad, $curY);
     $curY = $pdf->GetY() + 1;
 
     $pdf->SetFont('freesans', '', 5.8);
@@ -290,7 +291,7 @@ function drawQrVerificationBox(TCPDF $pdf, float $x, float $y, float $w, string 
     $curY += $qrSize + 2;
 
     $pdf->SetFont('freesans', 'B', 6.5);
-    $pdf->SetTextColor(15, 76, 129);
+    $pdf->SetTextColor(30, 74, 92);
     $pdf->MultiCell($innerW, 0, 'Código: ' . $token, 0, 'C', false, 1, $x + $pad, $curY);
     $curY = $pdf->GetY() + 1;
 
@@ -299,7 +300,7 @@ function drawQrVerificationBox(TCPDF $pdf, float $x, float $y, float $w, string 
     // igual abrir la vista del documento en la página de verificación.
     if ($accessCode !== null && trim($accessCode) !== '') {
         $pdf->SetFont('freesans', 'B', 6.5);
-        $pdf->SetTextColor(15, 76, 129);
+        $pdf->SetTextColor(30, 74, 92);
         $pdf->MultiCell($innerW, 0, 'Código de acesso: ' . $accessCode, 0, 'C', false, 1, $x + $pad, $curY);
     }
 
@@ -357,7 +358,7 @@ function drawSignatureFooter(TCPDF $pdf, string $signerName, ?string $signerDocu
     $html = '<p style="text-align:center;margin:0;font-size:' . $fontPt . 'pt;color:#6B7280;line-height:1.3;">'
           . 'Assinado digitalmente conforme ICP-Brasil (MP 2.200-2/2001) por ' . $signerLine
           . $dateSep . 'em ' . $stamp . '.<br/>'
-          . 'Verifique a autenticidade e integridade do documento em <b style="color:#0F4C81;">validar.iti.gov.br</b>.</p>';
+          . 'Verifique a autenticidade e integridade do documento em <b style="color:#1E4A5C;">validar.iti.gov.br</b>.</p>';
 
     $pdf->writeHTML($html, true, false, true, false, '');
     $pdf->SetTextColor(0, 0, 0);
@@ -524,7 +525,7 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
     register_shutdown_function(function () use ($tmpPath) { @unlink($tmpPath); });
 
     $pdf = new \setasign\Fpdi\Tcpdf\Fpdi('P', 'mm', 'A4', true, 'UTF-8', false);
-    $pdf->SetCreator('NeuroExamenes');
+    $pdf->SetCreator('NeuroExames');
     $pdf->SetAuthor($fallbackName);
     $pdf->setPrintHeader(false);
     $pdf->setPrintFooter(false);
@@ -598,3 +599,4 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
 
     signPdfOutput($pdf, $filename, $sig, $table, $id);
 }
+

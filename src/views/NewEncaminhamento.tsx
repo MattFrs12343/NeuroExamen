@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
+import type { Patient } from '../types';
 import {
   User, Search, Calendar, Check, ArrowLeft, X,
   PlusCircle, ClipboardList, CheckCircle2,
@@ -10,13 +11,13 @@ import { Input } from '../components/ui/input';
 import { ExpandableRichField } from '../components/ExpandableRichField';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { encUi } from '../data/encaminhamentoProfiles';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, findPatientsByExactName, getErrorMessage, hasIdentity, normalizeTitleCaseText } from '../lib/utils';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { findClinicProfile } from '../lib/clinic';
 import { isRichTextEmpty } from '../lib/richText';
 
 const PanelCard = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className={cn('bg-white rounded-2xl border border-slate-200/80 shadow-premium', className)}>
+  <div className={cn('bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40', className)}>
     {children}
   </div>
 );
@@ -56,6 +57,7 @@ export const NewEncaminhamento: React.FC = () => {
   const [patientId,   setPatientId]   = useState('');
   const [patQuery,    setPatQuery]    = useState('');
   const [showPatDrop, setShowPatDrop] = useState(false);
+  const [ambiguousMatches, setAmbiguousMatches] = useState<Patient[]>([]);
   const [encDate,     setEncDate]     = useState('');
   const [noDate,      setNoDate]      = useState(false);
   const [patientAge,  setPatientAge]  = useState('');
@@ -144,7 +146,7 @@ export const NewEncaminhamento: React.FC = () => {
   const selectedPatient = patients.find(p => p.id === patientId);
 
   const handleSelectPatient = (id: string, name: string) => {
-    setPatientId(id); setPatQuery(name); setShowPatDrop(false);
+    setPatientId(id); setPatQuery(name); setShowPatDrop(false); setAmbiguousMatches([]);
     setPatientPhone(prev => prev.trim() ? prev : getLastKnownPatientPhone(id));
   };
 
@@ -152,7 +154,7 @@ export const NewEncaminhamento: React.FC = () => {
     setSelectedSpecialists(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
   const handleCreateSpecialist = async () => {
-    const name = newSpecialistName.trim(); if (!name) return;
+    const name = normalizeTitleCaseText(newSpecialistName.trim()); if (!name) return;
     try {
       const created = await addSpecialist(name, activeEncProfile);
       setSelectedSpecialists(prev => [...prev, created.id]);
@@ -178,7 +180,7 @@ export const NewEncaminhamento: React.FC = () => {
         patients.filter(p => (p.origin ?? 'neuromobius') === activeEncProfile),
         patQuery,
       );
-      if (matches.length > 1) { alert(t('patient_ambiguous_match')); return; }
+      if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; }
       else {
         try {
@@ -223,6 +225,8 @@ export const NewEncaminhamento: React.FC = () => {
         } finally {
           setSigning(false);
         }
+      } else if (!isEdit && saved._syncStatus === 'pending') {
+        alert(t('pat_save_pending'));
       } else {
         alert(isEdit ? t('encaminhamento_success_edit') : t('encaminhamento_success'));
       }
@@ -328,14 +332,14 @@ export const NewEncaminhamento: React.FC = () => {
                       placeholder={t('new_order_pat_search')}
                       value={patQuery}
                       readOnly={isEdit}
-                      onChange={e => { setPatQuery(e.target.value); setPatientId(''); setShowPatDrop(true); }}
+                      onChange={e => { setPatQuery(e.target.value.toLocaleUpperCase()); setPatientId(''); setShowPatDrop(true); setAmbiguousMatches([]); }}
                       onFocus={() => { if (!isEdit && patQuery.trim()) setShowPatDrop(true); }}
                       onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                       autoComplete="off"
                     />
                     {patQuery && !isEdit && (
                       <button type="button"
-                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); }}
+                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); setAmbiguousMatches([]); }}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                         <X size={14} />
                       </button>
@@ -352,6 +356,30 @@ export const NewEncaminhamento: React.FC = () => {
                           onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
                           className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
                           <div className={`w-8 h-8 rounded-lg ${ui.avatar} flex items-center justify-center text-xs font-bold shrink-0`}>
+                            {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900">{p.name}</p>
+                            <p className="text-xs text-slate-400">
+                              {hasIdentity(p.identityCard) ? `DNI: ${p.identityCard}` : ''}
+                              {p.age ? ` · ${p.age} ${t('years')}` : ''}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {ambiguousMatches.length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 bg-amber-50 border border-amber-300 rounded-xl shadow-premium-lg z-50 overflow-hidden">
+                      <p className="px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-100 border-b border-amber-200">
+                        {t('patient_ambiguous_match')}
+                      </p>
+                      {ambiguousMatches.map(p => (
+                        <button key={p.id} type="button"
+                          onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
+                          className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-amber-100/60 transition-colors border-b border-amber-100 last:border-0">
+                          <div className="w-8 h-8 rounded-lg bg-amber-200/60 text-amber-800 flex items-center justify-center text-xs font-bold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -460,7 +488,7 @@ export const NewEncaminhamento: React.FC = () => {
                 onChange={setMotivo}
                 placeholder={t('encaminhamento_motivo_placeholder')}
                 modalTitle={t('encaminhamento_sec_motivo')}
-                className="border border-slate-200 bg-slate-50/50 hover:border-[#0F4C81] transition-colors"
+                className="border border-slate-200 bg-slate-50/50 hover:border-[#1E4A5C] transition-colors"
                 style={{ minHeight: '150px' }}
               />
             </div>
@@ -556,3 +584,4 @@ export const NewEncaminhamento: React.FC = () => {
     </div>
   );
 };
+

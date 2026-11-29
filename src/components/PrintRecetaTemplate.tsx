@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import { findClinicProfile } from '../lib/clinic';
 import { DOCTOR_CRM } from '../lib/doctor';
-import cerebroLogo from '../assets/cerebro.png';
+import cerebroLogo from '../assets/cerebro.svg';
 import { VerificationQrCard } from './VerificationQrCard';
 import { RichText } from './RichText';
 
-const BLUE = '#0066CC';
+const BLUE = '#1E4A5C';
 const GRAY = '#555555';
 const BLACK = '#000000';
 
@@ -93,7 +93,7 @@ export const PrintRecetaTemplate: React.FC = () => {
 
         {/* LOGO + TITLE */}
         <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-          <img src={cerebroLogo} alt="NeuroExÃ¡menes" style={{ width: '56px', height: '56px', objectFit: 'contain', display: 'inline-block' }} />
+          <img src={cerebroLogo} alt="NeuroExames" style={{ width: '56px', height: '56px', objectFit: 'contain', display: 'inline-block' }} />
         </div>
         <div style={{ textAlign: 'center', marginBottom: '6px' }}>
           <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', color: BLUE }}>
@@ -241,3 +241,4 @@ export const PrintRecetaTemplate: React.FC = () => {
     </div>
   );
 };
+

@@ -150,26 +150,26 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
     expect(screen.getByRole('radio', { name: ORIGENALES[0].label })).toBeInTheDocument();
   });
 
-  it('elimina una opcion previa confirmacion', async () => {
+  it('elimina una opcion sin confirmacion', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
 
     await user.click(within(filaDaOpcao(ORIGENALES[0].label)).getByTitle('laudo_conclusao_delete'));
 
-    expect(window.confirm).toHaveBeenCalled();
+    expect(window.confirm).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(mock.deleteLaudoConclusao).toHaveBeenCalledWith('apto');
     });
   });
 
-  it('no borra si el medico cancela la confirmacion', async () => {
+  it('elimina aunque el navegador no permita confirmaciones', async () => {
     window.confirm = vi.fn(() => false);
     const user = userEvent.setup();
     render(<NewLaudo />);
 
     await user.click(within(filaDaOpcao(ORIGENALES[0].label)).getByTitle('laudo_conclusao_delete'));
 
-    expect(mock.deleteLaudoConclusao).not.toHaveBeenCalled();
+    expect(mock.deleteLaudoConclusao).toHaveBeenCalledWith('apto');
   });
 
   it('desmarca la conclusion que se acaba de eliminar', async () => {

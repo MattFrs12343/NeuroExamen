@@ -90,6 +90,16 @@ if ($uri === '/recetas' || preg_match('#^/recetas/[^/]+$#', $uri)) {
     require __DIR__ . '/api/recetas/index.php'; exit;
 }
 
+// ── Receita de Controle Especial firmada digitalmente (antes que la ruta genérica) ──
+if (preg_match('#^/recetas-especiais/[^/]+/signed-pdf$#', $uri)) {
+    require __DIR__ . '/api/recetas-especiais/signed-pdf.php'; exit;
+}
+
+// ── Recetas de Controle Especial (recetas no controladas) ───────────────────
+if ($uri === '/recetas-especiais' || preg_match('#^/recetas-especiais/[^/]+$#', $uri)) {
+    require __DIR__ . '/api/recetas-especiais/index.php'; exit;
+}
+
 // ── Receituário firmado digitalmente (antes que la ruta genérica) ───────────
 if (preg_match('#^/receituarios/[^/]+/signed-pdf$#', $uri)) {
     require __DIR__ . '/api/receituarios/signed-pdf.php'; exit;
@@ -149,6 +159,14 @@ if (preg_match('#^/formula-leite/[^/]+/signed-pdf$#', $uri)) {
 if ($uri === '/formula-leite' || preg_match('#^/formula-leite/[^/]+$#', $uri)) {
     require __DIR__ . '/api/formula-leite/index.php'; exit;
 }
+
+// ── SNCR / ANVISA — callback OAuth (prueba de conectividad, sin auth propia) ──
+if ($uri === '/sncr/callback') { require __DIR__ . '/api/sncr/callback.php'; exit; }
+
+// ── SNCR / ANVISA — pool de numerações de produção (ver api/sncr/numeros/) ───
+if ($uri === '/sncr/numeros/iniciar') { require __DIR__ . '/api/sncr/numeros/iniciar.php'; exit; }
+if ($uri === '/sncr/numeros/callback') { require __DIR__ . '/api/sncr/numeros/callback.php'; exit; }
+if ($uri === '/sncr/numeros/status') { require __DIR__ . '/api/sncr/numeros/status.php'; exit; }
 
 // ── Verificação pública de documentos firmados (sin autenticación) ────────────
 // /verificar/{kind}/{token} — kind = atestados|recetas|orders|encaminhamentos|formula-leite

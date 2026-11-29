@@ -129,6 +129,10 @@ function laudo_logo_aliases(): array {
         'clinicamedicasaoluiz' => 'clinicamedicaparquesaoluiz',
         'docssuaclinicadesaude' => 'clinicadocsaude',
         'clinicahabibconsultasexames' => 'clinicahabib',
+        'clinicamedcenter' => 'medcenterguaianases',
+        'clinidadacidade' => 'clinicadacidade',
+        'eusouluz' => 'clinicaeusouluz',
+        'centrodeespecialidadeseusouluz' => 'clinicaeusouluz',
     ];
     return $map;
 }

@@ -1,14 +1,17 @@
+import { OrderPrintHeaderButtons, readOrderPrintHeader, rememberOrderPrintHeader } from './OrderPrintHeaderButtons';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, FileText, ClipboardList, Layers } from 'lucide-react';
-import type { OrderPrintMode } from '../types';
+import type { OrderPrintHeader, OrderPrintMode } from '../types';
 import { cn } from '../lib/utils';
 
 interface OrderPrintModeModalProps {
   initialMode?: OrderPrintMode;
+  showModes: boolean;
+  clinicName?: string;
   onClose: () => void;
-  onConfirm: (mode: OrderPrintMode) => void;
+  onConfirm: (mode: OrderPrintMode, header: OrderPrintHeader) => void;
 }
 
 /**
@@ -21,10 +24,13 @@ interface OrderPrintModeModalProps {
  */
 export const OrderPrintModeModal: React.FC<OrderPrintModeModalProps> = ({
   initialMode = 'both',
+  showModes,
+  clinicName,
   onClose,
   onConfirm,
 }) => {
   const { t } = useTranslation();
+  const [header, setHeader] = useState(readOrderPrintHeader);
   const [mode, setMode] = useState<OrderPrintMode>(initialMode);
 
   const options: { value: OrderPrintMode; label: string; desc: string; icon: React.FC<{ size?: number; className?: string }> }[] = [
@@ -50,7 +56,7 @@ export const OrderPrintModeModal: React.FC<OrderPrintModeModalProps> = ({
         <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-4">
           <div>
             <p id="order-print-mode-title" className="text-base font-bold text-slate-900">{t('order_print_mode_title')}</p>
-            <p className="text-xs text-slate-400 mt-1">{t('order_print_mode_subtitle')}</p>
+            {showModes && <p className="text-xs text-slate-400 mt-1">{t('order_print_mode_subtitle')}</p>}
           </div>
           <button
             type="button"
@@ -62,7 +68,11 @@ export const OrderPrintModeModal: React.FC<OrderPrintModeModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
-          {options.map(({ value, label, desc, icon: Icon }) => (
+          {mode !== 'justification' && <OrderPrintHeaderButtons header={header} clinicName={clinicName} onChange={value => {
+            setHeader(value);
+            rememberOrderPrintHeader(value);
+          }} />}
+          {showModes && options.map(({ value, label, desc, icon: Icon }) => (
             <button
               key={value}
               type="button"
@@ -70,20 +80,20 @@ export const OrderPrintModeModal: React.FC<OrderPrintModeModalProps> = ({
               className={cn(
                 'w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-all',
                 mode === value
-                  ? 'bg-[#0F4C81]/8 border-[#0F4C81]/30'
+                  ? 'bg-[#1E4A5C]/8 border-[#1E4A5C]/30'
                   : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
               )}
             >
               <span className={cn(
                 'p-2 rounded-lg border shrink-0',
                 mode === value
-                  ? 'bg-[#0F4C81]/10 border-[#0F4C81]/20 text-[#0F4C81]'
+                  ? 'bg-[#1E4A5C]/10 border-[#1E4A5C]/20 text-[#1E4A5C]'
                   : 'bg-slate-50 border-slate-200 text-slate-400'
               )}>
                 <Icon size={15} />
               </span>
               <span className="min-w-0">
-                <span className={cn('block text-sm font-semibold', mode === value ? 'text-[#0F4C81]' : 'text-slate-800')}>
+                <span className={cn('block text-sm font-semibold', mode === value ? 'text-[#1E4A5C]' : 'text-slate-800')}>
                   {label}
                 </span>
                 <span className="block text-xs text-slate-400 mt-0.5 leading-snug">{desc}</span>
@@ -102,8 +112,8 @@ export const OrderPrintModeModal: React.FC<OrderPrintModeModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(mode)}
-            className="flex-1 h-10 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-bold shadow-sm transition-all"
+            onClick={() => onConfirm(mode, clinicName?.trim() ? header : 'private')}
+            className="flex-1 h-10 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-bold shadow-sm transition-all"
           >
             {t('order_print_mode_confirm')}
           </button>
@@ -113,3 +123,4 @@ export const OrderPrintModeModal: React.FC<OrderPrintModeModalProps> = ({
     document.body
   );
 };
+

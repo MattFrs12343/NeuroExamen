@@ -5,7 +5,7 @@ import type { DocBlock, PaneBlock, PanePlan } from '../lib/printPagination';
 import type { Order } from '../types';
 import { SPECIALIZED_EXAM_DOCS } from '../data/specializedExamDocs';
 import type { Block } from '../data/specializedExamDocs';
-import cerebroLogo from '../assets/cerebro.png';
+import cerebroLogo from '../assets/cerebro.svg';
 
 // Documentos legales fijos (RELATÓRIO MÉDICO E JUSTIFICATIVA DE EXAME
 // ESPECIALIZADO) para Dinamômetro/Estesiômetro/Equilíbrio — reemplazan la

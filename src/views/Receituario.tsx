@@ -8,11 +8,11 @@ import { RichTextField } from '../components/ui/rich-text-field';
 import { findClinicProfile, normalizeClinicKey } from '../lib/clinic';
 import { getErrorMessage } from '../lib/utils';
 import { isRichTextEmpty } from '../lib/richText';
-import cerebroLogo from '../assets/cerebro.png';
+import { PrintBottomWave, RECEITUARIO_WAVE_STOPS } from '../components/PrintBottomWave';
+import cerebroLogo from '../assets/cerebro.svg';
 
-const DARK = '#0A3A63';
-const PRIMARY = '#0F4C81';
-const LIGHT = '#6BB3EC';
+const DARK = '#163848';
+const PRIMARY = '#1E4A5C';
 
 // Fecha local (no UTC) — toISOString() usa UTC y puede mostrar el día
 // anterior/siguiente cerca de la medianoche según el huso horario.
@@ -34,6 +34,8 @@ export const Receituario: React.FC = () => {
   const [clinicName, setClinicName] = useState(lastClinicName); // global shared
   const [content, setContent] = useState('');
   const [patientName, setPatientName] = useState('');
+  const [patientAge, setPatientAge] = useState('');
+  const [patientAddress, setPatientAddress] = useState('');
   const [patientPhone, setPatientPhone] = useState('');
   const [showPatDrop, setShowPatDrop] = useState(false);
   const [date, setDate] = useState(() => todayLocalStr());
@@ -49,6 +51,8 @@ export const Receituario: React.FC = () => {
     setClinicName(activeReceituarioForEdit.clinicName || '');
     setContent(activeReceituarioForEdit.content || '');
     setPatientName(activeReceituarioForEdit.patientName || '');
+    setPatientAge(activeReceituarioForEdit.patientAge || '');
+    setPatientAddress(activeReceituarioForEdit.patientAddress || '');
     setPatientPhone(activeReceituarioForEdit.patientPhone || '');
     setDate(activeReceituarioForEdit.date || todayLocalStr());
   }, [activeReceituarioForEdit]);
@@ -76,6 +80,8 @@ export const Receituario: React.FC = () => {
 
   const patientData = {
     patientName: patientName.trim() || undefined,
+    patientAge: patientAge.trim() || undefined,
+    patientAddress: patientAddress.trim() || undefined,
     patientPhone: patientPhone.trim() || undefined,
     date: date || undefined,
   };
@@ -91,6 +97,8 @@ export const Receituario: React.FC = () => {
 
     setContent('');
     setPatientName('');
+    setPatientAge('');
+    setPatientAddress('');
     setPatientPhone('');
     setShowPatDrop(false);
     setDate(todayLocalStr());
@@ -162,9 +170,9 @@ export const Receituario: React.FC = () => {
 
       {!clinicName ? (
         /* ── Paso 1: elegir clínica ────────────────────────────────────── */
-        <div className="max-w-xl mx-auto bg-white rounded-2xl border border-slate-200/80 shadow-premium p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-2xl bg-[#0F4C81]/8 border border-[#0F4C81]/15 flex items-center justify-center mx-auto">
-            <Building2 size={22} className="text-[#0F4C81]" strokeWidth={2} />
+        <div className="max-w-xl mx-auto bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 p-8 text-center space-y-5">
+          <div className="w-12 h-12 rounded-2xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15 flex items-center justify-center mx-auto">
+            <Building2 size={22} className="text-[#1E4A5C]" strokeWidth={2} />
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">{t('receituario_select_clinic_title')}</h2>
@@ -183,11 +191,11 @@ export const Receituario: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <Building2 size={15} className="text-[#0F4C81]" />
+              <Building2 size={15} className="text-[#1E4A5C]" />
               {clinicName}
             </div>
             <button type="button" onClick={handleChangeClinic}
-              className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#0F4C81] transition-colors">
+              className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#1E4A5C] transition-colors">
               <RefreshCw size={13} />
               {t('receituario_change_clinic_btn')}
             </button>
@@ -250,12 +258,12 @@ export const Receituario: React.FC = () => {
                       <input
                         type="text"
                         value={patientName}
-                        onChange={e => { setPatientName(e.target.value); setShowPatDrop(true); }}
+                        onChange={e => { setPatientName(e.target.value.toLocaleUpperCase()); setShowPatDrop(true); }}
                         onFocus={() => { if (patientName.trim()) setShowPatDrop(true); }}
                         onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                         placeholder={t('receituario_patient_name_placeholder')}
                         autoComplete="off"
-                        className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                        className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                         style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '20px' }}
                       />
                       {patientName && (
@@ -271,9 +279,15 @@ export const Receituario: React.FC = () => {
                       <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-premium-lg z-50 overflow-hidden">
                         {filteredPatients.map(p => (
                           <button key={p.id} type="button"
-                            onMouseDown={e => { e.preventDefault(); setPatientName(p.name); setShowPatDrop(false); }}
+                            onMouseDown={e => {
+                              e.preventDefault();
+                              setPatientName(p.name);
+                              if (p.age != null && p.age !== ('' as any)) setPatientAge(String(p.age));
+                              if (p.address) setPatientAddress(p.address);
+                              setShowPatDrop(false);
+                            }}
                             className="flex items-center gap-2.5 text-left w-full px-3.5 py-2.5 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                            <div className="w-7 h-7 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-[11px] font-bold shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-[11px] font-bold shrink-0">
                               {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                             </div>
                             <p className="text-sm font-semibold text-slate-900">{p.name}</p>
@@ -290,7 +304,32 @@ export const Receituario: React.FC = () => {
                       type="date"
                       value={date}
                       onChange={e => setDate(e.target.value)}
-                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors text-right"
+                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors text-right"
+                      style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4 relative" style={{ marginBottom: '18px' }}>
+                  <div style={{ width: '120px' }}>
+                    <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>Idade</label>
+                    <input
+                      type="text"
+                      value={patientAge}
+                      onChange={e => setPatientAge(e.target.value)}
+                      placeholder="—"
+                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
+                      style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>Endereço</label>
+                    <input
+                      type="text"
+                      value={patientAddress}
+                      onChange={e => setPatientAddress(e.target.value)}
+                      placeholder="—"
+                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                       style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
                     />
                   </div>
@@ -310,7 +349,7 @@ export const Receituario: React.FC = () => {
                       value={patientPhone}
                       onChange={e => setPatientPhone(e.target.value)}
                       placeholder={t('patient_phone_placeholder')}
-                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                       style={{ fontSize: '13px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '18px' }}
                     />
                   </div>
@@ -337,18 +376,12 @@ export const Receituario: React.FC = () => {
                 )}
               </div>
 
-              <div style={{ margin: '0 -32px' }}>
-                <svg viewBox="0 0 500 44" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: '64px' }}>
-                  <defs>
-                    <linearGradient id="onda-receituario-preview" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor={LIGHT} />
-                      <stop offset="55%" stopColor={PRIMARY} />
-                      <stop offset="100%" stopColor={DARK} />
-                    </linearGradient>
-                  </defs>
-                  <path d="M0,14 C70,36 170,4 270,18 C360,30 430,6 500,16 L500,44 L0,44 Z" fill="url(#onda-receituario-preview)" />
-                </svg>
-              </div>
+              <PrintBottomWave
+                gradientId="onda-receituario-preview"
+                stops={RECEITUARIO_WAVE_STOPS}
+                bleedMargin="0 -32px"
+                height="64px"
+              />
             </div>
           </div>
 
@@ -360,7 +393,7 @@ export const Receituario: React.FC = () => {
               {t('receituario_print_btn')}
             </button>
             <button type="button" onClick={handleSignPrint} disabled={signing}
-              className="flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
+              className="flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
               <FileSignature size={16} className={signing ? 'animate-pulse' : ''} />
               {signing ? t('sign_print_loading') : t('save_sign_print')}
             </button>
@@ -370,3 +403,4 @@ export const Receituario: React.FC = () => {
     </div>
   );
 };
+

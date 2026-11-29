@@ -207,6 +207,7 @@ export const PrintLaudoTemplate: React.FC = () => {
   const cids = doc?.cids?.trim() || '';
   const diagnostico = doc?.diagnostico?.trim() || '';
   const conclusaoOpcoes = doc?.conclusaoOpcoes?.length ? doc.conclusaoOpcoes : LEGACY_CONCLUSOES;
+  const conclusaoSelecionada = conclusaoOpcoes.some(opt => opt.id === doc?.conclusao) ? doc?.conclusao : '';
 
   const clinicName = doc?.clinicName || profile?.clinicNameFiscal;
   const clinicAddress = doc?.clinicAddress || profile?.clinicAddress;
@@ -362,12 +363,12 @@ export const PrintLaudoTemplate: React.FC = () => {
     // (y no en varios <p> sueltos) para que el plan de páginas trate
     // "Conclusão + opções" como un bloque único: nunca se parte entre dos
     // hojas.
-    doc.conclusao && conclusaoOpcoes.length > 0 ? (
+    conclusaoSelecionada && conclusaoOpcoes.length > 0 ? (
       <div key="conclusao">
         <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_conclusao_label')}</strong></p>
         {conclusaoOpcoes.map((opt, i) => (
           <p key={opt.id} style={{ margin: `0 0 ${i === conclusaoOpcoes.length - 1 ? 18 : 8}px 0`, fontSize: '12.5px', lineHeight: 1.7 }}>
-            {checkbox(doc.conclusao === opt.id)}{opt.label}
+            {checkbox(conclusaoSelecionada === opt.id)}{opt.label}
           </p>
         ))}
       </div>

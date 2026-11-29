@@ -91,8 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Sin lista de exámenes (llamador viejo), sin ningún especializado en
     // este pedido, o en modo "solo pedido": camino de siempre — todas las
     // páginas capturadas se importan tal cual (ver signUploadedPdf()).
+    // Nuevo layout (spec dessing): el pie/QR legal ya va en la plantilla.
     if (!$examIds || !$hasSpecialized || $printMode === 'order') {
-        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, true, 35.0, null, 7.0, 'right', 'orders', $orderId);
+        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId);
         exit;
     }
 
@@ -125,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $pdf = new OrderWatermarkFpdi('P', 'mm', 'A4', true, 'UTF-8', false);
     $pdf->wmBin = $wmBin;
-    $pdf->SetCreator('NeuroExamenes');
+    $pdf->SetCreator('NeuroExames');
     $pdf->SetAuthor(DOCTOR_NAME);
     $pdf->setPrintHeader(true);
     $pdf->setPrintFooter(false);
@@ -155,18 +156,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
                 $pdf->useTemplate($templateId);
 
-                $contentH = $contentHeightsMm[$capturedPageIdx - 1] ?? null;
-                $footerFromBottomMm = 35.0;
-                $fixedFooterY = $size['height'] - $footerFromBottomMm;
-                $footerY = ($contentH !== null && $contentH + 2 > $fixedFooterY)
-                    ? min($contentH + 2, $size['height'] - 25)
-                    : $fixedFooterY;
-
-                $pdf->SetAutoPageBreak(false);
-                $pdf->SetXY(0, $footerY);
-                $pdf->SetLeftMargin(18);
-                $pdf->SetRightMargin(18);
-                drawSignatureFooter($pdf, $sig['name'], $sig['document'], $sig['documentLabel'], 7.0);
+                // Nuevo layout (spec dessing): el pie legal/QR ya está renderizado
+                // en la plantilla capturada de la hoja de pedido. No sobreimprimir.
             }
         }
 
