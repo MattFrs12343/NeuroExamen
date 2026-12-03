@@ -20,7 +20,7 @@ const Field: React.FC<{ label: string; value?: string }> = ({ label, value }) =>
       fontSize: '11px', color: BLACK, fontWeight: value ? 600 : 400,
       borderBottom: '1px solid #D1D5DB', paddingBottom: '2px', display: 'inline-block', minWidth: '140px',
     }}>
-      {value || ' '}
+      {value?.toUpperCase() || ' '}
     </span>
   </div>
 );
@@ -112,15 +112,15 @@ export const PrintRecetaTemplate: React.FC = () => {
               {t('print_receta_emitter')}
             </p>
             {receta.clinicName && (
-              <p style={{ margin: '0 0 3px 0', fontSize: '12px', fontWeight: 800, color: BLACK }}>{receta.clinicName}</p>
+              <p style={{ margin: '0 0 3px 0', fontSize: '12px', fontWeight: 800, color: BLACK }}>{receta.clinicName.toUpperCase()}</p>
             )}
             {clinicSecretaria && (
-              <p style={{ margin: '0 0 2px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSecretaria}</p>
+              <p style={{ margin: '0 0 2px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSecretaria.toUpperCase()}</p>
             )}
             {clinicSistema && (
-              <p style={{ margin: '0 0 4px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSistema}</p>
+              <p style={{ margin: '0 0 4px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSistema.toUpperCase()}</p>
             )}
-            {clinicAddress && <p style={{ margin: '0 0 2px 0', fontSize: '10px', color: '#374151', whiteSpace: 'pre-line' }}>{clinicAddress}</p>}
+            {clinicAddress && <p style={{ margin: '0 0 2px 0', fontSize: '10px', color: '#374151', whiteSpace: 'pre-line' }}>{clinicAddress.toUpperCase()}</p>}
             <div style={{ display: 'flex', gap: '14px', marginTop: '4px' }}>
               {clinicPhone && (
                 <span style={{ fontSize: '10px', color: '#374151', whiteSpace: 'pre-line' }}>
@@ -160,7 +160,7 @@ export const PrintRecetaTemplate: React.FC = () => {
                 borderBottom: idx === receta.medications.length - 1 ? 'none' : '1px solid #E5E7EB',
               }}>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: BLUE, flexShrink: 0 }}>{idx + 1}.</span>
-                <RichText tag="p" style={{ margin: 0, fontSize: '11.5px', color: BLACK, lineHeight: '1.5', whiteSpace: 'pre-wrap' }} html={m.text} />
+                <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11.5px', color: BLACK, lineHeight: '1.5', whiteSpace: 'pre-wrap' }} html={m.text} />
               </div>
             ))}
           </div>
@@ -171,7 +171,7 @@ export const PrintRecetaTemplate: React.FC = () => {
             <p style={{ margin: '0 0 4px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               {t('print_additional_obs')}
             </p>
-            <RichText tag="p" style={{ margin: 0, fontSize: '11px', fontStyle: 'italic', color: '#111' }} html={receta.observations} />
+            <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11px', fontStyle: 'italic', color: '#111' }} html={receta.observations} />
           </div>
         )}
 

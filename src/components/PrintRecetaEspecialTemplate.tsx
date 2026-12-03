@@ -46,7 +46,7 @@ const Field: React.FC<{ label: string; value?: string | null; span?: number; str
       <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.2 }}>{label}</div>
       <div style={{ height: MM(1.3) }} />
       <div style={{ fontSize: strong ? '11.5pt' : '11.25pt', fontWeight: strong ? 600 : 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.25, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-        {isEmpty ? '—' : value}
+        {isEmpty ? '—' : value?.toUpperCase()}
       </div>
       <div style={{ height: MM(2.1) }} />
       <div style={{ borderBottom: `0.26mm solid ${COLORS.fieldLine}` }} />
@@ -114,13 +114,17 @@ export const PrintRecetaEspecialTemplate: React.FC = () => {
         {/* 1. Cabeçalho — membrete de la clínica (logo centrado + dirección)
             cuando la receta tiene una clínica con logo; si no, el bloque del
             médico. En ambos casos los datos del médico van en EMITENTE abajo. */}
-        {r.clinicLogo ? (
+        {r.clinicName || r.clinicLogo ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-            <img src={r.clinicLogo} alt="" style={{ maxWidth: MM(55), maxHeight: MM(20), width: 'auto', height: 'auto', objectFit: 'contain', display: 'block' }} />
+            {r.clinicLogo ? (
+              <img src={r.clinicLogo} alt={r.clinicName || ''} style={{ maxWidth: MM(55), maxHeight: MM(20), width: 'auto', height: 'auto', objectFit: 'contain', display: 'block' }} />
+            ) : (
+              <div style={{ fontSize: '12.75pt', fontWeight: 600, lineHeight: 1.2 }}>{r.clinicName?.toUpperCase()}</div>
+            )}
             {r.clinicAddress ? (
               <>
                 <div style={{ height: MM(1.8) }} />
-                <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{r.clinicAddress}</div>
+                <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{r.clinicAddress.toUpperCase()}</div>
               </>
             ) : null}
           </div>

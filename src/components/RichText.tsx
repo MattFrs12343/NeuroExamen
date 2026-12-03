@@ -10,16 +10,17 @@ export interface RichTextProps {
   html?: string | null;
   className?: string;
   style?: React.CSSProperties;
+  uppercase?: boolean;
   tag?: 'div' | 'p' | 'span';
 }
 
-export const RichText: React.FC<RichTextProps> = ({ html, className, style, tag = 'div' }) => {
+export const RichText: React.FC<RichTextProps> = ({ html, className, style, uppercase, tag = 'div' }) => {
   const Tag = tag;
   return (
     <Tag
       className={className}
       style={style}
-      dangerouslySetInnerHTML={{ __html: richTextToHtml(html) }}
+      dangerouslySetInnerHTML={{ __html: richTextToHtml(html, uppercase) }}
     />
   );
 };

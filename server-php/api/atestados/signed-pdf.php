@@ -86,7 +86,7 @@ resolveVerificationUrl($pdo, 'atestados', 'atestados', $atestadoId, $a, 'signed_
 // texto justificado y una tarjeta de verificación con pasos numerados,
 // mismo lenguaje visual que los PDFs de Mevo que ya conoce el médico).
 // ------------------------------------------------------------------
-$esc    = fn($v) => htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8');
+$esc    = fn($v) => htmlspecialchars(mb_strtoupper((string) ($v ?? ''), 'UTF-8'), ENT_QUOTES, 'UTF-8');
 $formatDate = function (?string $iso): ?string {
     if ($iso === null || trim($iso) === '') return null;
     $p = explode('-', $iso);
@@ -113,7 +113,7 @@ $htmlClinic = '';
 if ($hasClinic) {
     $htmlClinic .= '<p style="font-size:7pt;font-weight:bold;color:' . $FAINT . ';letter-spacing:0.03em;margin:0;">IDENTIFICAÇÃO DO EMISSOR</p>';
     if ($a['clinic_name']) {
-        $htmlClinic .= '<p style="font-size:13pt;font-weight:bold;color:' . $INK . ';margin:1mm 0 0 0;">' . strtoupper($esc($a['clinic_name'])) . '</p>';
+        $htmlClinic .= '<p style="font-size:13pt;font-weight:bold;color:' . $INK . ';margin:1mm 0 0 0;">' . $esc($a['clinic_name']) . '</p>';
     }
     $secSis = array_filter([$a['clinic_secretaria'], $a['clinic_sistema']]);
     if ($secSis) {
@@ -136,7 +136,7 @@ if ($hasClinic) {
 // acento entre ambos, igual que en PrintAtestadoTemplate.tsx.
 $issuedAt          = $formatDateTime($a['issued_at'] ?: $a['signed_at']);
 $htmlPatientName    = '<p style="font-size:7pt;font-weight:bold;color:' . $FAINT . ';margin-bottom:0;">PACIENTE</p>';
-$htmlPatientName   .= '<p style="font-size:15pt;font-weight:bold;color:' . $INK . ';margin-top:1mm;">' . strtoupper($esc($a['patient_name'])) . '</p>';
+$htmlPatientName   .= '<p style="font-size:15pt;font-weight:bold;color:' . $INK . ';margin-top:1mm;">' . $esc($a['patient_name']) . '</p>';
 
 $htmlPatientRest  = '<table cellpadding="1" style="font-size:8pt;"><tr>';
 $htmlPatientRest .= '<td width="34%"><span style="font-size:6.5pt;font-weight:bold;color:' . $FAINT . ';">CPF DO PACIENTE</span><br/>' . $esc($a['patient_identity_card'] ?: '—') . '</td>';
@@ -187,7 +187,7 @@ if ($restDays) {
 
 if (!isRichTextEmpty($a['observation'])) {
     $htmlBody .= '<p style="font-size:7pt;font-weight:bold;color:' . $FAINT . ';letter-spacing:0.03em;margin:4mm 0 0 0;">OBSERVAÇÃO</p>';
-    $htmlBody .= '<p style="font-size:11pt;line-height:1.35;margin:1mm 0 0 0;color:' . $INK . ';">' . richTextToHtml($a['observation']) . '</p>';
+    $htmlBody .= '<p style="font-size:11pt;line-height:1.35;margin:1mm 0 0 0;color:' . $INK . ';">' . richTextToHtml($a['observation'], true) . '</p>';
 }
 
 // Bloque del médico — sólo esto va en el pie (más la línea legal que

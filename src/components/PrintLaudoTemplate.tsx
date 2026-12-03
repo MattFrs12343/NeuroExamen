@@ -203,7 +203,7 @@ export const PrintLaudoTemplate: React.FC = () => {
     }
   })();
 
-  const patientLine = `${doc?.patientName || ''}${doc?.orgao ? ` (${doc.orgao})` : ''}`;
+  const patientLine = `${doc?.patientName || ''}${doc?.orgao ? ` (${doc.orgao})` : ''}`.toUpperCase();
   const cids = doc?.cids?.trim() || '';
   const diagnostico = doc?.diagnostico?.trim() || '';
   const conclusaoOpcoes = doc?.conclusaoOpcoes?.length ? doc.conclusaoOpcoes : LEGACY_CONCLUSOES;
@@ -327,13 +327,13 @@ export const PrintLaudoTemplate: React.FC = () => {
       </p>
       <p style={{ margin: 0, fontSize: '12.5px' }}>
         <strong style={{ color: '#111827' }}>{t('print_laudo_doc_label')} </strong>
-        {doc.patientIdentityCard || ' '}
+        {doc.patientIdentityCard?.toUpperCase() || ' '}
       </p>
     </div>,
 
     // Base de informações
     <p key="base-label" style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_base_info_label')}</strong></p>,
-    <RichText key="base" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.55 }} html={profile?.baseInfo || ''} />,
+    <RichText uppercase key="base" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.55 }} html={profile?.baseInfo || ''} />,
 
     // Declarante + fecha — la fecha va DEBAJO del nombre del paciente,
     // no a la derecha (así figura en el PDF emitido por la clínica).
@@ -348,12 +348,12 @@ export const PrintLaudoTemplate: React.FC = () => {
 
     // Narrativa
     <p key="perito" style={{ margin: '0 0 10px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_ao_perito')}</strong></p>,
-    <RichText key="narrative" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }} html={doc.narrative} />,
+    <RichText uppercase key="narrative" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }} html={doc.narrative} />,
     <p key="grato" style={{ margin: '0 0 18px 0', fontSize: '12.5px' }}>{t('print_laudo_grato')}</p>,
 
     <p key="diagnostico" style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: '#111827' }}>
       <strong>{t('print_laudo_diagnostico_label')} </strong>
-      <span>{cids ? `CID: ${cids}` : (diagnostico || ' ')}</span>
+      <span>{(cids ? `CID: ${cids}` : (diagnostico || ' ')).toUpperCase()}</span>
     </p>,
     // Conclusão Pericial — sección opcional: el médico puede dejarla sin
     // marcar en el formulario para que no salga en la impresión. Las opciones
@@ -368,7 +368,7 @@ export const PrintLaudoTemplate: React.FC = () => {
         <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_conclusao_label')}</strong></p>
         {conclusaoOpcoes.map((opt, i) => (
           <p key={opt.id} style={{ margin: `0 0 ${i === conclusaoOpcoes.length - 1 ? 18 : 8}px 0`, fontSize: '12.5px', lineHeight: 1.7 }}>
-            {checkbox(conclusaoSelecionada === opt.id)}{opt.label}
+            {checkbox(conclusaoSelecionada === opt.id)}{opt.label.toUpperCase()}
           </p>
         ))}
       </div>
@@ -392,7 +392,7 @@ export const PrintLaudoTemplate: React.FC = () => {
     <p key="obs-label" style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
       <strong>{t('print_laudo_observacoes_label')}</strong>
     </p>,
-    <RichText key="obs" tag="p" style={{ margin: '0 0 26px 0', fontSize: '12.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', minHeight: '40px' }} html={doc.observacoes || ' '} />,
+    <RichText uppercase key="obs" tag="p" style={{ margin: '0 0 26px 0', fontSize: '12.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', minHeight: '40px' }} html={doc.observacoes || ' '} />,
   ];
 
   // Un bloque (o tramo de bloque) asignado a una hoja, ya listo para imprimir.
@@ -442,16 +442,16 @@ export const PrintLaudoTemplate: React.FC = () => {
 
 
       <p style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
-        <strong>{t('print_laudo_local_data')}</strong> {doc.local || profile?.local}{formattedDate ? `, ${formattedDate}` : ''}
+        <strong>{t('print_laudo_local_data')}</strong> {(doc.local || profile?.local)?.toUpperCase()}{formattedDate ? `, ${formattedDate}` : ''}
       </p>
       <hr style={{ borderTop: `0.3mm solid ${LINE}`, margin: '3mm 0' }} />
-      <p style={{ margin: '0 0 1mm 0', fontSize: '9pt', fontWeight: 700, color: '#111827' }}>{clinicName}</p>
-      <p style={{ margin: '0 0 1mm 0', fontSize: '8pt', color: SECONDARY }}>{clinicAddress}</p>
+      <p style={{ margin: '0 0 1mm 0', fontSize: '9pt', fontWeight: 700, color: '#111827' }}>{clinicName?.toUpperCase()}</p>
+      <p style={{ margin: '0 0 1mm 0', fontSize: '8pt', color: SECONDARY }}>{clinicAddress?.toUpperCase()}</p>
       <p style={{ margin: '0 0 10mm 0', fontSize: '8pt', color: SECONDARY }}>{clinicPhone}</p>
       <div style={{ textAlign: 'center' }}>
         <p style={{ margin: '0 0 4px 0' }}>______________________________________</p>
-        <p style={{ margin: '0 0 2px 0', fontSize: '12.5px', color: '#111827', fontWeight: 700 }}>{doctorName}</p>
-        <p style={{ margin: 0, fontSize: '11.5px', color: '#111827' }}>{doctorCrm}</p>
+        <p style={{ margin: '0 0 2px 0', fontSize: '12.5px', color: '#111827', fontWeight: 700 }}>{doctorName?.toUpperCase()}</p>
+        <p style={{ margin: 0, fontSize: '11.5px', color: '#111827' }}>{doctorCrm?.toUpperCase()}</p>
       </div>
     </div>
   );

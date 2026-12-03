@@ -75,7 +75,7 @@ resolveVerificationUrl($pdo, 'laudos', 'laudos', $laudoId, $r);
 // ------------------------------------------------------------------
 // Datos formateados
 // ------------------------------------------------------------------
-$esc = fn($v) => htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8');
+$esc = fn($v) => htmlspecialchars(mb_strtoupper((string) ($v ?? ''), 'UTF-8'), ENT_QUOTES, 'UTF-8');
 
 $formatDate = function (?string $iso): ?string {
     if (!$iso) return null;
@@ -118,7 +118,7 @@ $htmlPatient .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0;"><b>Docu
 $baseInfo = getLaudoBaseInfo($pdo, $r['template_id'], $r['clinic_name']);
 $htmlBody  = '<p style="font-size:9.5pt;font-weight:bold;color:' . $INK . ';margin:0 0 1mm 0;">Base de informações:</p>';
 if ($baseInfo !== '') {
-    $htmlBody .= '<p style="font-size:9.5pt;line-height:1.5;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($baseInfo) . '</p>';
+    $htmlBody .= '<p style="font-size:9.5pt;line-height:1.5;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($baseInfo, true) . '</p>';
 } else {
     $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">&nbsp;</p>';
 }
@@ -129,7 +129,7 @@ $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;">' 
 $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">' . $esc($formattedDate ?: '') . '</p>';
 
 $htmlBody .= '<p style="font-size:9.5pt;font-weight:bold;color:' . $INK . ';margin:0 0 2mm 0;">Ao medico-perito</p>';
-$htmlBody .= '<p style="font-size:9.5pt;line-height:1.55;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($r['narrative']) . '</p>';
+$htmlBody .= '<p style="font-size:9.5pt;line-height:1.55;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($r['narrative'], true) . '</p>';
 $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">grato</p>';
 
 $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;"><b>Diagnóstico:</b> ' . $diagLine . '</p>';
@@ -156,7 +156,7 @@ $htmlAfastamento .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm
 
 $htmlAfastamento .= '<p style="font-size:9.5pt;font-weight:bold;color:' . $INK . ';margin:0 0 1mm 0;">Observações Adicionais:</p>';
 $obs = trim((string)($r['observacoes'] ?? ''));
-$htmlAfastamento .= '<p style="font-size:9.5pt;line-height:1.45;color:' . $INK . ';margin:0 0 3mm 0;">' . (isRichTextEmpty($obs) ? '&nbsp;' : richTextToHtml($obs)) . '</p>';
+$htmlAfastamento .= '<p style="font-size:9.5pt;line-height:1.45;color:' . $INK . ';margin:0 0 3mm 0;">' . (isRichTextEmpty($obs) ? '&nbsp;' : richTextToHtml($obs, true)) . '</p>';
 
 // La "decoración de la hoja de firma" (Local e Data + bloque institucional de
 // la clínica) va por SEPARADO del texto de las observações: cuando las OBS son
@@ -332,7 +332,7 @@ $footerFitMm = 88;    // alto real del pie (QR 55mm + médico + línea legal)
 if ($conclusao !== '') {
     foreach ($conclusaoOpcoes as $opt) {
         $pdf->SetX($leftMargin);
-        drawLaudoCheckbox($pdf, $conclusao === $opt['id'], $opt['label']);
+        drawLaudoCheckbox($pdf, $conclusao === $opt['id'], mb_strtoupper($opt['label'], 'UTF-8'));
     }
     $pdf->SetY($pdf->GetY() + 4);
 }
@@ -425,7 +425,7 @@ $cellW    = $availW - 30; // reserva ~30mm para el número de página a la derec
 // (nombre/CNPJ/CRM salen del certificado vía resolveSigner(), nunca de un
 // campo libre), en texto plano porque acá no hay writeHTML.
 $crmMini     = 'CRM 161792 SP';
-$signerMini  = (string) $sig['name'];
+$signerMini  = mb_strtoupper((string) $sig['name'], 'UTF-8');
 if (!empty($sig['document'])) {
     $signerMini .= ' (' . ($sig['documentLabel'] ?? 'Documento') . ' ' . $sig['document'];
 } else {
@@ -455,7 +455,7 @@ for ($p = 1; $p <= $numPages; $p++) {
         // lo interpreta, así que de ahí saldría literal "&amp;" en un nombre
         // con "&".
         $plainPatient = $r['patient_name'] . ($r['orgao'] ? ' (' . $r['orgao'] . ')' : '');
-        $fullText     = 'Paciente: ' . $plainPatient;
+        $fullText     = 'Paciente: ' . mb_strtoupper($plainPatient, 'UTF-8');
 
         // Truncado con "…" si no entra junto al número de página.
         $pdf->SetFont('freesans', '', 8);

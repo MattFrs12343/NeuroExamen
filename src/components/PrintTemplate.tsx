@@ -56,7 +56,7 @@ const Field: React.FC<{ label: string; value?: string | null; span?: number; rig
       <div style={{ height: MM(1.3) }} />
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: MM(2), minWidth: 0 }}>
         <div style={{ flex: 1, minWidth: 0, fontSize: '11.25pt', fontWeight: 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.2, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-          {isEmpty ? '—' : value}
+          {isEmpty ? '—' : value?.toUpperCase()}
         </div>
         {rightMeta ? <div style={{ flexShrink: 0 }}>{rightMeta}</div> : null}
       </div>
@@ -99,7 +99,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
   const clinicAddress = (order.clinicAddress || '').toString().trim();
   const clinicPhone = (order.clinicPhone || '').toString().trim();
   const clinicMeta = [
-    clinicAddress || null,
+    clinicAddress.toUpperCase() || null,
     clinicPhone ? `Tel. ${clinicPhone}` : null,
   ].filter(Boolean);
 
@@ -130,7 +130,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
       {order.printClinicLogo ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: MM(1.5), textAlign: 'center' }}>
           <img src={order.printClinicLogo} alt={clinicValue} style={{ width: 'auto', height: 'auto', maxWidth: MM(44), maxHeight: MM(19) }} />
-          <div style={{ fontSize: '9pt', color: COLORS.secondary, lineHeight: 1.3, whiteSpace: 'pre-line' }}>{clinicAddress}</div>
+          <div style={{ fontSize: '9pt', color: COLORS.secondary, lineHeight: 1.3, whiteSpace: 'pre-line' }}>{clinicAddress.toUpperCase()}</div>
         </div>
       ) : (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -197,7 +197,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
           <text x="14" y="14" textAnchor="middle" dominantBaseline="central" fill={COLORS.white} fontSize="13" fontWeight="600" fontFamily="Inter, Arial, sans-serif">{examIndex}</text>
         </svg>
         <div style={{ fontSize: '13.5pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.45 }}>
-          {MOTOR_SELECTION_LABELS[entry.id] ?? t(entry.name)}
+          {(MOTOR_SELECTION_LABELS[entry.id] ?? t(entry.name)).toUpperCase()}
         </div>
       </div>
 
@@ -209,7 +209,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
           <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.2 }}>Indicação clínica</div>
           <div style={{ height: MM(1.3) }} />
           <div style={{ fontSize: '11.25pt', fontWeight: 500, color: indication ? COLORS.text : COLORS.empty, lineHeight: 1.4, minHeight: MM(5) }}>
-            {indication ? <RichText tag="div" style={{ whiteSpace: 'pre-wrap' }} html={indication} /> : '—'}
+            {indication ? <RichText uppercase tag="div" style={{ whiteSpace: 'pre-wrap' }} html={indication} /> : '—'}
           </div>
           <div style={{ height: MM(2.1) }} />
           <div style={{ borderBottom: `0.26mm solid ${COLORS.fieldLine}` }} />

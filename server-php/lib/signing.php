@@ -341,7 +341,7 @@ function drawSignatureFooter(TCPDF $pdf, string $signerName, ?string $signerDocu
     $pdf->writeHTML('<hr style="border-top:0.3mm solid #CBD5E1;margin-bottom:' . $hrMarginBottomMm . 'mm;" />', true, false, true, false, '');
 
     $esc        = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-    $signerLine = '<b>' . $esc($signerName) . '</b>';
+    $signerLine = '<b>' . $esc(mb_strtoupper($signerName, 'UTF-8')) . '</b>';
     if ($signerDocument) {
         $signerLine .= ' (' . $esc($documentLabel ?? 'Documento') . ' ' . $esc($signerDocument);
     } else {

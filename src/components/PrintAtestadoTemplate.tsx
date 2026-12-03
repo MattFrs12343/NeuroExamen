@@ -17,7 +17,7 @@ const LINE    = '#E5E7EB';   // línea divisoria gris muy claro
 const InfoItem: React.FC<{ label: string; value?: string }> = ({ label, value }) => (
   <div style={{ minWidth: 0 }}>
     <p style={{ margin: 0, fontSize: '9px', fontWeight: 700, color: FAINT, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</p>
-    <p style={{ margin: '2px 0 0 0', fontSize: '12px', fontWeight: 600, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value || '\u00A0'}</p>
+    <p style={{ margin: '2px 0 0 0', fontSize: '12px', fontWeight: 600, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value?.toUpperCase() || '\u00A0'}</p>
   </div>
 );
 
@@ -84,12 +84,12 @@ export const PrintAtestadoTemplate: React.FC = () => {
             )}
             {(clinicSecretaria || clinicSistema) && (
               <p style={{ margin: '2px 0 0 0', fontSize: '12px', fontWeight: 600, color: MUTED }}>
-                {[clinicSecretaria, clinicSistema].filter(Boolean).join(' — ')}
+                {[clinicSecretaria, clinicSistema].filter(Boolean).join(' — ').toUpperCase()}
               </p>
             )}
             {clinicAddress && (
               <p style={{ margin: '4px 0 0 0', fontSize: '11px', color: MUTED, lineHeight: 1.2, whiteSpace: 'pre-line' }}>
-                {clinicAddress}
+                {clinicAddress.toUpperCase()}
               </p>
             )}
             {(clinicPhone || clinicCnpj) && (
@@ -126,7 +126,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
             <div style={{ marginTop: '16px', minWidth: 0 }}>
               <p style={{ margin: 0, fontSize: '9px', fontWeight: 700, color: FAINT, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Endereço</p>
               <p style={{ margin: '3px 0 0 0', fontSize: '12px', fontWeight: 500, color: INK, lineHeight: 1.2, overflowWrap: 'break-word' }}>
-                {a.patientAddress}
+                {a.patientAddress.toUpperCase()}
               </p>
             </div>
           )}
@@ -148,7 +148,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
               Emissão arriba y que la versión firmada — un dato más, no una
               oración con otro estilo. */}
           <p style={{ margin: 0, fontSize: '9px', fontWeight: 700, color: FAINT, letterSpacing: '0.05em', textTransform: 'uppercase' }}>CID</p>
-          <p style={{ margin: '3px 0 0 0', fontSize: '18px', fontWeight: 800, color: INK }}>{a.cid || ''}</p>
+          <p style={{ margin: '3px 0 0 0', fontSize: '18px', fontWeight: 800, color: INK }}>{a.cid?.toUpperCase() || ''}</p>
 
           {/* Dos oraciones independientes: si falta el horário (período) o
               los días de repouso, no queda un hueco vacío en medio de la
@@ -173,7 +173,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
             <p style={{ margin: 0, fontSize: '15px', color: INK, lineHeight: 1.3, textAlign: 'justify' }}>
               <span style={{ fontWeight: 700 }}>Observação:</span>
             </p>
-            <RichText
+            <RichText uppercase
               tag="p"
               style={{ margin: '6px 0 0 0', fontSize: '15px', color: INK, lineHeight: 1.3, textAlign: 'justify' }}
               html={a.observation}
@@ -187,7 +187,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
         {/* ══ 8. PIE DE PÁGINA ═════════════════════════════════════════════ */}
         <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: '18px' }}>
           <p style={{ margin: 0, textAlign: 'center', fontSize: '14px', fontWeight: 700, color: INK, lineHeight: 1.15 }}>
-            {DOCTOR_NAME}
+            {DOCTOR_NAME.toUpperCase()}
           </p>
           <p style={{ margin: '2px 0 0 0', textAlign: 'center', fontSize: '12px', fontWeight: 600, color: MUTED, lineHeight: 1.15 }}>
             {DOCTOR_CRM}
@@ -197,7 +197,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
               fija del médico, que quedaba igual sin importar qué clínica
               se eligió. */}
           <p style={{ margin: '2px 0 0 0', textAlign: 'center', fontSize: '11px', color: MUTED, lineHeight: 1.15 }}>
-            {clinicAddress || DOCTOR_ADDRESS}
+            {(clinicAddress || DOCTOR_ADDRESS).toUpperCase()}
           </p>
           <p style={{ margin: '8px 0 0 0', textAlign: 'center', fontSize: '9.5px', color: FAINT, lineHeight: 1.25 }}>
             A exibição do CID no atestado médico foi solicitada pelo paciente (ou representante legal), conforme Art. 5º CFM 1658/02.

@@ -30,7 +30,7 @@ const FieldLine: React.FC<{ label: string; value?: string; flex?: number; lineCo
       flex: 1, minWidth: 0, borderBottom: `1px solid ${lineColor}`,
       fontSize: '11.5px', fontWeight: 600, color: body, lineHeight: '1.5', paddingBottom: '1px',
     }}>
-      {value || '\u00A0'}
+      {value?.toUpperCase() || '\u00A0'}
     </span>
   </div>
 );
@@ -144,7 +144,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
                       </svg>
                     )}
                   </div>
-                  <span style={{ fontSize: '11px', color: BODY, fontWeight: 500, lineHeight: 1.35, overflowWrap: 'break-word' }}>{s.name}</span>
+                  <span style={{ fontSize: '11px', color: BODY, fontWeight: 500, lineHeight: 1.35, overflowWrap: 'break-word' }}>{s.name.toUpperCase()}</span>
                 </div>
               );
             })}
@@ -170,7 +170,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
         </p>
 
         <div style={{ border: `1px solid ${LINE}`, borderRadius: '8px', backgroundColor: '#fff', minHeight: '170px', padding: '14px 16px', marginBottom: '30px' }}>
-          <RichText tag="p" style={{ margin: 0, fontSize: '11.5px', color: BODY, lineHeight: 1.7, whiteSpace: 'pre-wrap' }} html={enc.motivo || ''} />
+          <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11.5px', color: BODY, lineHeight: 1.7, whiteSpace: 'pre-wrap' }} html={enc.motivo || ''} />
         </div>
 
         <div style={{ flex: 1 }} />
@@ -273,10 +273,10 @@ const Field: React.FC<{ label: string; value?: string | null; span?: number; sec
       <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.2 }}>{label}</div>
       <div style={{ height: MM(1.3) }} />
       <div style={{ fontSize: '11.25pt', fontWeight: 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.2, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-        {isEmpty ? '—' : value}
+        {isEmpty ? '—' : value?.toUpperCase()}
       </div>
       {secondary && secondary.trim() ? (
-        <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3, marginTop: MM(0.8) }}>{secondary}</div>
+        <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3, marginTop: MM(0.8) }}>{secondary.toUpperCase()}</div>
       ) : null}
       <div style={{ height: MM(2.1) }} />
       <div style={{ borderBottom: `0.26mm solid ${COLORS.fieldLine}` }} />
@@ -401,7 +401,7 @@ const NeuroisbeSpecTemplate: React.FC = () => {
                       <text x="14" y="14" textAnchor="middle" dominantBaseline="central" fill={COLORS.white} fontSize="13" fontWeight="600" fontFamily="Inter, Arial, sans-serif">{idx + 1}</text>
                     </svg>
                   </div>
-                  <div className="ni-spec-name" style={{ fontSize: '15pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.3 }}>{name}</div>
+                  <div className="ni-spec-name" style={{ fontSize: '15pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.3 }}>{name.toUpperCase()}</div>
                 </div>
               ))}
             </div>
@@ -416,7 +416,7 @@ const NeuroisbeSpecTemplate: React.FC = () => {
         <div style={{ height: MM(3.2) }} />
         <div style={{ fontSize: '11.25pt', fontWeight: 400, color: COLORS.text, lineHeight: 1.65 }}>
           <p style={{ margin: 0 }}>Encaminho o(a) paciente para avaliação e emissão de laudo pelo(a) profissional da especialidade indicada acima.</p>
-          {motivoText ? <RichText tag="div" style={{ marginTop: MM(2.5), whiteSpace: 'pre-wrap' }} html={enc.motivo || ''} /> : null}
+          {motivoText ? <RichText uppercase tag="div" style={{ marginTop: MM(2.5), whiteSpace: 'pre-wrap' }} html={enc.motivo || ''} /> : null}
         </div>
 
         <div style={{ flex: 1, minHeight: 0 }} />

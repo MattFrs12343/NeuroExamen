@@ -1248,7 +1248,7 @@ function renderSpecializedExamDocument(
     $cellW = $availW - 30;
 
     $crmMini = 'CRM-SP 161792';
-    $signerMini = (string) $sig['name'];
+    $signerMini = mb_strtoupper((string) $sig['name'], 'UTF-8');
     $signerMini .= $sig['document']
         ? ' (' . ($sig['documentLabel'] ?? 'Documento') . ' ' . $sig['document'] . ' - ' . $crmMini . ')'
         : ' (' . ' - ' . $crmMini . ')';

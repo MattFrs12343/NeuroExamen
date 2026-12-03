@@ -1610,13 +1610,18 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     // la plantilla lo pinte sincrónicamente (mismo criterio que el flujo de
     // firma, que pide info de verificación antes de capturar). Best-effort: si
     // no hay clínica o falla, imprime sin logo (cae al header del médico).
-    let toPrint = receta;
+    const profile = findClinicProfile(clinicProfiles, receta.clinicName);
+    let toPrint = {
+      ...receta,
+      clinicLogo: receta.clinicLogo || null,
+      clinicAddress: receta.clinicAddress || profile?.address,
+    };
     if (receta.clinicName) {
       try {
         const res = await fetch(`${API}/clinic-logo?name=${encodeURIComponent(receta.clinicName)}`, { headers: authHeaders() });
         if (res.ok) {
           const data = await res.json();
-          toPrint = { ...receta, clinicLogo: data.logo ?? null };
+          toPrint = { ...toPrint, clinicLogo: data.logo || toPrint.clinicLogo };
         }
       } catch { /* sin logo: header del médico */ }
     }

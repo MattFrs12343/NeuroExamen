@@ -143,13 +143,13 @@ function drawCompactQrBox(TCPDF $pdf, float $x, float $y, float $w, string $veri
 }
 
 // ------------------------------------------------------------------
-$esc   = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+$esc   = fn($v) => htmlspecialchars(mb_strtoupper((string) ($v ?? ''), 'UTF-8'), ENT_QUOTES, 'UTF-8');
 $formatDate = function (?string $iso): ?string {
     if ($iso === null || trim($iso) === '') return null;
     $p = explode('-', $iso);
     return count($p) === 3 ? "{$p[2]}/{$p[1]}/{$p[0]}" : $iso;
 };
-$box   = fn($checked, $label) => '(' . ($checked ? 'X' : '&nbsp;') . ') ' . $esc($label);
+$box   = fn($checked, string $escapedLabel) => '(' . ($checked ? 'X' : '&nbsp;') . ') ' . $escapedLabel;
 $INK   = '#111111';
 $MUTED = '#6B7280';
 $FAINT = '#9CA3AF';
@@ -167,7 +167,7 @@ $htmlMasthead = '<table cellpadding="4" style="width:100%;border:0.4mm solid bla
 
 // ── Seção A) Identificação — coluna esquerda ao lado do QR ────────────────
 $htmlPatientName  = '<p style="font-size:7pt;font-weight:bold;color:' . $FAINT . ';margin-bottom:0;">PACIENTE</p>';
-$htmlPatientName .= '<p style="font-size:15pt;font-weight:bold;color:' . $INK . ';margin-top:1mm;">' . strtoupper($esc($f['patient_name'])) . '</p>';
+$htmlPatientName .= '<p style="font-size:15pt;font-weight:bold;color:' . $INK . ';margin-top:1mm;">' . $esc($f['patient_name']) . '</p>';
 
 $htmlSectionA  = '<p style="font-size:7pt;font-weight:bold;color:' . $FAINT . ';letter-spacing:0.03em;margin:2mm 0 0 0;">DATA DA PRIMEIRA CONSULTA</p>';
 $htmlSectionA .= '<p style="font-size:10pt;font-weight:bold;color:' . $INK . ';margin:0.5mm 0 0 0;">' . $esc($formatDate($f['first_consult_date']) ?: '—') . '</p>';
@@ -213,10 +213,10 @@ $htmlB .= '<tr>'
     . '<td width="11%" style="font-weight:bold;background-color:#F1F5F9;text-align:center;">Tratamento</td>'
     . '</tr>';
 foreach ($symptomGroups as $cat => $items) {
-    $htmlB .= '<tr><td colspan="7" style="font-weight:bold;background-color:#E2E8F0;">' . $esc(SYMPTOM_CATEGORY_LABELS[$cat]) . '</td></tr>';
+    $htmlB .= '<tr><td colspan="7" style="font-weight:bold;background-color:#E2E8F0;">' . htmlspecialchars(SYMPTOM_CATEGORY_LABELS[$cat], ENT_QUOTES, 'UTF-8') . '</td></tr>';
     foreach ($items as $s) {
         $htmlB .= '<tr>'
-            . '<td>' . $box(!empty($s['checked']), $s['label'] ?? '') . '</td>'
+            . '<td>' . $box(!empty($s['checked']), $esc($s['label'] ?? '')) . '</td>'
             . '<td>' . $esc($s['idadeInicial'] ?? '') . '</td>'
             . '<td>' . $esc($s['tempoLatencia'] ?? '') . '</td>'
             . '<td>' . $esc($s['duracao'] ?? '') . '</td>'
@@ -230,7 +230,7 @@ $htmlB .= '</table>';
 $htmlB .= '<p style="font-size:6.5pt;color:' . $MUTED . ';margin:1mm 0 0 0;">* Tempo necessário entre a ingestão do alimento e o aparecimento dos sintomas</p>';
 
 $htmlSymptomsNotes  = '<p style="font-size:8pt;font-weight:bold;margin:3mm 0 1mm 0;">Especifique os sintomas mais exacerbados</p>';
-$htmlSymptomsNotes .= '<table border="1" cellpadding="3" style="width:100%;font-size:8pt;border-color:#94A3B8;"><tr><td style="min-height:12mm;">' . richTextToHtml($f['symptoms_notes']) . '</td></tr></table>';
+$htmlSymptomsNotes .= '<table border="1" cellpadding="3" style="width:100%;font-size:8pt;border-color:#94A3B8;"><tr><td style="min-height:12mm;">' . richTextToHtml($f['symptoms_notes'], true) . '</td></tr></table>';
 
 // ── Seção C) Exames subsidiários — página 2 ───────────────────────────────
 $examGroups = groupByCategory($exams, EXAM_CATEGORY_ORDER);
@@ -241,7 +241,7 @@ $htmlC .= '<tr>'
     . '<td width="18%" style="font-weight:bold;background-color:#F1F5F9;text-align:center;">Resultado</td>'
     . '</tr>';
 foreach ($examGroups as $cat => $items) {
-    $htmlC .= '<tr><td colspan="3" style="font-weight:bold;background-color:#E2E8F0;">' . $esc(EXAM_CATEGORY_LABELS[$cat]) . '</td></tr>';
+    $htmlC .= '<tr><td colspan="3" style="font-weight:bold;background-color:#E2E8F0;">' . htmlspecialchars(EXAM_CATEGORY_LABELS[$cat], ENT_QUOTES, 'UTF-8') . '</td></tr>';
     foreach ($items as $e) {
         $label = $cat === 'outros'
             ? $esc($e['label'] ?? '')
@@ -271,7 +271,7 @@ $histRows = $nutritionHistory ?: [[], [], []];
 $htmlD .= '<table border="1" cellpadding="2" style="width:55%;font-size:8pt;border-color:#94A3B8;">';
 foreach ($histRows as $i => $h) {
     $htmlD .= '<tr><td width="50%">' . ($i + 1) . '. Data: ' . $esc($h['data'] ?? '') . '</td>'
-        . '<td width="50%">Peso: ' . $esc(!empty($h['peso']) ? $h['peso'] . ' kg' : '') . '</td></tr>';
+        . '<td width="50%">Peso: ' . (!empty($h['peso']) ? $esc($h['peso']) . ' kg' : '') . '</td></tr>';
 }
 $htmlD .= '</table>';
 
@@ -280,7 +280,7 @@ $htmlF  = '<p style="font-size:9pt;margin:2mm 0;">a. ' . $box($f['conduta_option
 $htmlF .= '<p style="font-size:9pt;margin:2mm 0;">b. ' . $box($f['conduta_option'] === 'liberado', 'Liberado o fornecimento de fórmula especial de')
     . ' ' . $esc($f['formula_latas'] ?: '____') . ' latas, por ' . $esc($f['formula_meses'] ?: '____') . ' (meses):</p>';
 foreach (['Proteína isolada de soja', 'Fórmula extensamente hidrolisada', 'Fórmula de aminoácidos'] as $opt) {
-    $htmlF .= '<p style="font-size:9pt;margin:1mm 0 1mm 6mm;">' . $box(in_array($opt, $formulaTypes ?: [], true), $opt) . '</p>';
+    $htmlF .= '<p style="font-size:9pt;margin:1mm 0 1mm 6mm;">' . $box(in_array($opt, $formulaTypes ?: [], true), $esc($opt)) . '</p>';
 }
 $htmlF .= '<p style="font-size:9pt;margin:3mm 0 0 0;">c. Data do retorno: ' . $esc($formatDate($f['data_retorno']) ?: '—')
 

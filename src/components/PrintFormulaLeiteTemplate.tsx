@@ -59,7 +59,7 @@ const FieldLine = ({ label, value, flex = 1 }: { label: string; value?: string; 
       fontSize: '10.5px', fontWeight: 600, color: INK,
       paddingBottom: '2px', overflowWrap: 'break-word',
     }}>
-      {value || ' '}
+      {value?.toUpperCase() || ' '}
     </span>
   </div>
 );
@@ -169,13 +169,13 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
                 <CategoryRow label={SYMPTOM_CATEGORY_LABELS[group.cat]} colSpan={7} />
                 {group.items.map(s => (
                   <tr key={s.id}>
-                    <td style={CELL}><Box checked={s.checked} label={s.label} /></td>
-                    <td style={CELL}>{s.idadeInicial || ''}</td>
-                    <td style={CELL}>{s.tempoLatencia || ''}</td>
-                    <td style={CELL}>{s.duracao || ''}</td>
-                    <td style={CELL}>{s.frequencia || ''}</td>
-                    <td style={CELL}>{s.ultimoEpisodio || ''}</td>
-                    <td style={CELL}>{s.tratamento || ''}</td>
+                    <td style={CELL}><Box checked={s.checked} label={s.label?.toUpperCase() || ''} /></td>
+                    <td style={CELL}>{s.idadeInicial?.toUpperCase() || ''}</td>
+                    <td style={CELL}>{s.tempoLatencia?.toUpperCase() || ''}</td>
+                    <td style={CELL}>{s.duracao?.toUpperCase() || ''}</td>
+                    <td style={CELL}>{s.frequencia?.toUpperCase() || ''}</td>
+                    <td style={CELL}>{s.ultimoEpisodio?.toUpperCase() || ''}</td>
+                    <td style={CELL}>{s.tratamento?.toUpperCase() || ''}</td>
                   </tr>
                 ))}
               </React.Fragment>
@@ -188,7 +188,7 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
 
         <p style={{ fontSize: '9.5px', fontWeight: 700, margin: '10px 0 3px 0' }}>Especifique os sintomas mais exacerbados</p>
         <div style={{ border: `1px solid ${BORDER}`, minHeight: '38px', padding: '5px 7px', fontSize: '9.5px', whiteSpace: 'pre-wrap', lineHeight: 1.4 }}>
-          <RichText tag="span" html={f.symptomsNotes || ' '} />
+          <RichText uppercase tag="span" html={f.symptomsNotes || ' '} />
         </div>
       </div>
 
@@ -220,10 +220,10 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
                 {group.items.map(e => (
                   <tr key={e.id}>
                     <td style={CELL}>
-                      {group.cat === 'outros' ? (e.label || ' ') : <SimNaoBox sim={e.sim} label={e.label} />}
+                      {group.cat === 'outros' ? (e.label?.toUpperCase() || ' ') : <SimNaoBox sim={e.sim} label={e.label?.toUpperCase() || ''} />}
                     </td>
-                    <td style={CELL}>{e.data || ''}</td>
-                    <td style={CELL}>{e.resultado || ''}</td>
+                    <td style={CELL}>{e.data?.toUpperCase() || ''}</td>
+                    <td style={CELL}>{e.resultado?.toUpperCase() || ''}</td>
                   </tr>
                 ))}
               </React.Fragment>
@@ -246,7 +246,7 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
           d. Desaceleração da curva de peso:&nbsp;
           <Box checked={f.weightDeceleration === 'nao'} label="Não" />&nbsp;&nbsp;
           <Box checked={f.weightDeceleration === 'sim'} label="Sim" />.
-          &nbsp;Há quanto tempo? {f.weightDecelerationTime || '_______'}
+          &nbsp;Há quanto tempo? {f.weightDecelerationTime?.toUpperCase() || '_______'}
         </p>
 
         <p style={{ fontSize: '9.5px', margin: '5px 0 4px 0' }}>Caso SIM anote os últimos pesos e datas:</p>
@@ -254,7 +254,7 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
           <tbody>
             {(f.nutritionHistory?.length ? f.nutritionHistory : [{}, {}, {}]).map((h, i) => (
               <tr key={i}>
-                <td style={CELL}>{i + 1}. Data: {h.data || ''}</td>
+                <td style={CELL}>{i + 1}. Data: {h.data?.toUpperCase() || ''}</td>
                 <td style={CELL}>Peso: {h.peso ? `${h.peso} kg` : ''}</td>
               </tr>
             ))}
@@ -289,7 +289,7 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
         </p>
         <div style={{ marginLeft: '20px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
           {['Proteína isolada de soja', 'Fórmula extensamente hidrolisada', 'Fórmula de aminoácidos'].map(opt => (
-            <p key={opt} style={{ margin: 0, fontSize: '9.5px' }}><Box checked={f.formulaTypes?.includes(opt)} label={opt} /></p>
+            <p key={opt} style={{ margin: 0, fontSize: '9.5px' }}><Box checked={f.formulaTypes?.includes(opt)} label={opt.toUpperCase()} /></p>
           ))}
         </div>
         <p style={{ fontSize: '9.5px', margin: '8px 0 0 0' }}>
@@ -299,7 +299,7 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
         <div style={{ flex: 1, minHeight: '18px' }} />
 
         <div style={{ textAlign: 'center', paddingBottom: '6mm' }}>
-          <p style={{ fontSize: '9.5px', margin: 0 }}>{f.avaliador || ' '}</p>
+          <p style={{ fontSize: '9.5px', margin: 0 }}>{f.avaliador?.toUpperCase() || ' '}</p>
           <div style={{ borderTop: `1px solid ${BORDER}`, width: '220px', margin: '4px auto 0' }} />
           <p style={{ fontSize: '8.5px', margin: '3px 0 0 0', color: MUTED }}>Avaliador — Assinatura e carimbo</p>
         </div>

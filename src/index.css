@@ -179,6 +179,17 @@
 .rich-text-input u { text-decoration: underline; }
 
 /* ── Print isolation ───────────────────────────────────────────────────── */
+/* Presentación de los valores en formularios, incluidos los editores en modales. */
+.uppercase-form-values :is(input:not([type]), input[type="text"], textarea, select),
+.rich-text-input {
+  text-transform: uppercase;
+}
+
+.uppercase-form-values :is(input, textarea)::placeholder,
+.rich-text-input::before {
+  text-transform: none;
+}
+
 .print-area { display: none; }
 
 @media print {

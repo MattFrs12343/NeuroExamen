@@ -43,6 +43,19 @@ describe('PrintRecetaEspecialTemplate — vías de impresión', () => {
     expect(screen.getAllByText('RECEITA DE CONTROLE ESPECIAL').length).toBe(2);
   });
 
+  it('conserva el membrete y la dirección en las dos vías si el logo no está disponible', () => {
+    mock.copies = 2;
+    mock.receta = { ...mock.baseReceta, clinicName: 'Clínica de Teste', clinicAddress: 'Rua São José' };
+    try {
+      renderPrint();
+      expect(screen.getAllByText('CLÍNICA DE TESTE')).toHaveLength(2);
+      expect(screen.getAllByText('RUA SÃO JOSÉ')).toHaveLength(2);
+      expect(screen.getAllByText('RITALINA')).toHaveLength(2);
+    } finally {
+      mock.receta = { ...mock.baseReceta };
+    }
+  });
+
   it('no renderiza nada si no hay receita seleccionada', () => {
     mock.receta = null;
     const { container } = renderPrint();

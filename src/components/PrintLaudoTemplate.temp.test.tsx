@@ -107,7 +107,7 @@ describe('PrintLaudoTemplate repro', () => {
   it('renderiza con laudo corto (1 hoja)', () => {
     store.laudo = shortLaudo();
     const { container } = render(<PrintLaudoTemplate />);
-    expect(container.textContent).toContain('Corto.');
+    expect(container.textContent).toContain('CORTO.');
     store.laudo = null;
   });
   it('cada hoja lleva su contenido y la firma está en la última', () => {
@@ -117,7 +117,7 @@ describe('PrintLaudoTemplate repro', () => {
     // sola hoja, con el contenido y la firma dentro de ella.
     const sheets = container.querySelectorAll('.print-area-laudo > div');
     expect(sheets.length).toBe(1);
-    expect(sheets[0].textContent).toContain('Corto.');
+    expect(sheets[0].textContent).toContain('CORTO.');
     expect(sheets[0].textContent).toContain('DR. FULANO');
     store.laudo = null;
   });

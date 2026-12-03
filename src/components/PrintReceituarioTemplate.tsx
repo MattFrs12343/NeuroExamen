@@ -50,10 +50,10 @@ const Field: React.FC<{ label: string; value?: string | null; span?: number; sec
       <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.2 }}>{label}</div>
       <div style={{ height: MM(1.3) }} />
       <div style={{ fontSize: '11.25pt', fontWeight: 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.2, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-        {isEmpty ? '—' : value}
+        {isEmpty ? '—' : value?.toUpperCase()}
       </div>
       {secondary && secondary.trim() ? (
-        <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3, marginTop: MM(0.8) }}>{secondary}</div>
+        <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3, marginTop: MM(0.8) }}>{secondary.toUpperCase()}</div>
       ) : null}
       <div style={{ height: MM(2.1) }} />
       <div style={{ borderBottom: `0.26mm solid ${COLORS.fieldLine}` }} />
@@ -148,7 +148,7 @@ export const PrintReceituarioTemplate: React.FC = () => {
         <div style={{ height: MM(3.2) }} />
         <div style={{ backgroundColor: COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.3)} ${MM(6.3)}`, minHeight: MM(20) }}>
           {hasContent ? (
-            <RichText
+            <RichText uppercase
               tag="div"
               style={{ fontSize: '11.25pt', fontWeight: 400, color: COLORS.text, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
               html={doc.content || ''}
