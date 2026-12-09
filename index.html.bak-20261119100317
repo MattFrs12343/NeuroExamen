@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/cerebro.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Sistema de gestão rápida de pedidos médicos neurológicos. Crie, consulte, imprima e administre pedidos médicos de exames de forma intuitiva." />
+    <title>NeuroExames - Sistema de Pedidos Médicos</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="/assets/index-DgY07800.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-QTnfLwEv.js">
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-CCIEwYL0.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-CnEUD8cK.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-BnvH32Kx.css">
+  </head>
+  <body class="bg-[#F8FAFC] text-[#1E293B]">
+    <div id="root"></div>
+  </body>
+</html>

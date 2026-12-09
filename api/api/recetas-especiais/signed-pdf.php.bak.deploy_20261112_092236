@@ -1,0 +1,327 @@
+<?php
+/**
+ * GET /api/recetas-especiais/{id}/signed-pdf
+ * Genera el PDF de la Receita de Controle Especial (mismo layout de cajas
+ * que RECEITA DE CONTROLE ESPECIAL.pdf de referencia: título+Nº, EMITENTE +
+ * PACIENTE lado a lado, PRESCRIÇÃO) y lo firma digitalmente (PAdES) con el
+ * certificado del médico — mismo patrón de un solo paso que
+ * api/atestados/signed-pdf.php (TCPDF desde cero, sin captura del navegador).
+ *
+ * El pie legal (ICP-Brasil + QR de verificación) usa el mismo texto y
+ * verificación propios de la app (drawSignatureFooter/drawQrVerificationBox)
+ * en vez de las referencias a la plataforma Mevo / registro ANVISA-SNCR que
+ * trae el PDF de origen — esta app no forma parte de esos sistemas.
+ */
+require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../middleware/cors.php';
+require_once __DIR__ . '/../../middleware/auth.php';
+require_once __DIR__ . '/../../lib/signing.php';
+require_once __DIR__ . '/../../lib/doctor.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
+require_once __DIR__ . '/../../lib/textCase.php';
+
+setCorsHeaders();
+
+header_register_callback(function () {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+});
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    header('Content-Type: application/json');
+    http_response_code(405);
+    echo json_encode(['error' => 'Método no permitido.']);
+    exit;
+}
+
+requireAuth();
+
+$path     = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
+$parts    = explode('/', $path);
+$idx      = array_search('recetas-especiais', $parts);
+$recetaId = ($idx !== false && isset($parts[$idx + 1])) ? $parts[$idx + 1] : null;
+
+if (!$recetaId) {
+    header('Content-Type: application/json');
+    http_response_code(400);
+    echo json_encode(['error' => 'ID de receita no especificado.']);
+    exit;
+}
+
+$pdo  = getDB();
+$stmt = $pdo->prepare('
+    SELECT r.*, p.name AS patient_name, p.identity_card AS patient_identity_card
+    FROM recetas_especiais r
+    JOIN patients p ON p.id = r.patient_id
+    WHERE r.id = ?
+');
+$stmt->execute([$recetaId]);
+$r = $stmt->fetch();
+
+if (!$r) {
+    header('Content-Type: application/json');
+    http_response_code(404);
+    echo json_encode(['error' => 'Receita não encontrada.']);
+    exit;
+}
+
+resolveVerificationUrl($pdo, 'recetas_especiais', 'recetas-especiais', $recetaId, $r, 'signed_at');
+
+$esc = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+
+$INK       = [20, 26, 34];
+$SECONDARY = [79, 90, 104];
+$ACCENT    = [30, 74, 92];   // #1E4A5C
+$HEADER_BG = [244, 246, 248];
+$BORDER    = [213, 218, 225];
+
+// ------------------------------------------------------------------
+// PDF con TCPDF + firma digital
+// ------------------------------------------------------------------
+$pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->SetCreator('NeuroExames');
+$pdf->SetAuthor(DOCTOR_NAME);
+$pdf->SetTitle('Receita de Controle Especial - ' . $r['patient_name']);
+$pdf->setPrintHeader(false);
+$pdf->setPrintFooter(false);
+$leftMargin  = 18;
+$rightMargin = 18;
+$pdf->SetMargins($leftMargin, 16, $rightMargin);
+$pdf->SetAutoPageBreak(true, 14);
+$pdf->AddPage();
+$pdf->SetFont('freesans', '', 10);
+
+$pageWidth = $pdf->getPageWidth();
+$contentW  = $pageWidth - $leftMargin - $rightMargin;
+
+// Logo de la clínica (membrete): se resuelve una sola vez y se usa tanto para
+// la marca de agua de fondo como para el encabezado. Archivos de disco
+// assets/logo-*.png resueltos por nombre de clínica (ver getOrderClinicLogoDataUri).
+$clinicLogoData = getOrderClinicLogoDataUri($pdo, $r['clinic_name'] ?? null);
+
+// Marca de agua: logo de la clínica centrado y tenue en TODA la hoja, debajo
+// del contenido (se dibuja antes que nada; el texto/cajas se pintan encima).
+// Misma idea que el membrete de los laudos (logo 140mm, opacidad baja).
+if ($clinicLogoData) {
+    $wmBin = base64_decode(substr($clinicLogoData, strpos($clinicLogoData, ',') + 1));
+    $wmDim = @getimagesizefromstring($wmBin);
+    if ($wmDim !== false && $wmDim[0] > 0 && $wmDim[1] > 0) {
+        $wmW = 140;
+        $wmH = $wmDim[1] * ($wmW / $wmDim[0]);
+        $pdf->SetAlpha(0.06);
+        $pdf->Image('@' . $wmBin, ($pageWidth - $wmW) / 2, ($pdf->getPageHeight() - $wmH) / 2, $wmW, 0, 'PNG');
+        $pdf->SetAlpha(1.0);
+    }
+}
+
+// Dibuja una caja con borde + título chico en gris + contenido.
+function drawBoxField(TCPDF $pdf, float $innerX, float &$curY, float $innerW, string $label, ?string $value, float $labelSize = 6.3, float $valueSize = 9.5): void {
+    if ($value === null || trim($value) === '') { return; }
+    $pdf->SetFont('freesans', '', $labelSize);
+    $pdf->SetTextColor(79, 90, 104);
+    $pdf->MultiCell($innerW, 0, $label, 0, 'L', false, 1, $innerX, $curY);
+    $curY = $pdf->GetY() + 0.3;
+    $pdf->SetFont('freesans', 'B', $valueSize);
+    $pdf->SetTextColor(20, 26, 34);
+    $pdf->MultiCell($innerW, 0, $value, 0, 'L', false, 1, $innerX, $curY);
+    $curY = $pdf->GetY() + 2.8;
+}
+
+// Dibuja el fondo + título del encabezado de un recuadro.
+function drawBoxHeader(TCPDF $pdf, float $x, float $y, float $w, float $h, string $title, array $bg): void {
+    $pdf->SetFillColorArray($bg);
+    $pdf->Rect($x, $y, $w, $h, 'F');
+    $pdf->SetFont('freesans', 'B', 8);
+    $pdf->SetTextColor(79, 90, 104);
+    $pdf->MultiCell($w, 0, strtoupper($title), 0, 'C', false, 1, $x, $y + ($h - 3.2) / 2);
+}
+
+// ── Cabeçalho ────────────────────────────────────────────────────────────
+// Si la receta tiene una clínica con logo (membrete), el encabezado muestra
+// ese logo centrado + la dirección de la clínica — igual que los laudos. Si
+// no, cae al encabezado con los datos del médico. En ambos casos los datos
+// del médico siguen apareciendo en la caja EMITENTE de abajo.
+// ($clinicLogoData ya resuelto arriba, junto a la marca de agua.)
+$rowTopY = $pdf->GetY();
+
+if ($clinicLogoData) {
+    // Logo de la clínica centrado, acotado a 55×20mm PRESERVANDO proporción
+    // (mismo criterio que el membrete de los laudos).
+    $bin   = base64_decode(substr($clinicLogoData, strpos($clinicLogoData, ',') + 1));
+    $logoH = 0;
+    $imgDim = @getimagesizefromstring($bin);
+    if ($imgDim !== false && $imgDim[0] > 0 && $imgDim[1] > 0) {
+        $scale = min(55 / $imgDim[0], 20 / $imgDim[1]);
+        $logoW = $imgDim[0] * $scale;
+        $logoH = $imgDim[1] * $scale;
+        $pdf->Image('@' . $bin, ($pageWidth - $logoW) / 2, $rowTopY, $logoW, $logoH, 'PNG');
+    }
+    $curY = $rowTopY + max(16, $logoH + 1.5);
+    if (!empty($r['clinic_address'])) {
+        $pdf->SetFont('freesans', '', 8.5);
+        $pdf->SetTextColor(...$SECONDARY);
+        $pdf->MultiCell($contentW, 0, $r['clinic_address'], 0, 'C', false, 1, $leftMargin, $curY);
+        $curY = $pdf->GetY();
+    }
+    $headerBottom = $curY + 3;
+} else {
+    $logoW0 = 16.4;
+    $logoH0 = 14.8;
+    $textX  = $leftMargin + $logoW0 + 3.7;
+    $rightW = 45;
+    $leftW  = $contentW - $rightW - ($logoW0 + 3.7);
+
+    $logoPath = realpath(__DIR__ . '/../../assets/cerebro.svg');
+    if ($logoPath && file_exists($logoPath)) {
+        // @ antes de ImageSVG: alguns renders de SVG podem emitir avisos em TCPDF.
+        @$pdf->ImageSVG($logoPath, $leftMargin, $rowTopY, $logoW0, $logoH0, '', '', '', 0, false);
+    }
+
+    $pdf->SetFont('freesans', 'B', 12.5);
+    $pdf->SetTextColor(...$INK);
+    $pdf->MultiCell($leftW, 0, DOCTOR_NAME, 0, 'L', false, 1, $textX, $rowTopY);
+    $pdf->SetFont('freesans', '', 8.5);
+    $pdf->SetTextColor(...$SECONDARY);
+    $pdf->MultiCell($leftW, 0, 'Neurologia · Psiquiatria · Neuropediatria · Psiquiatria da Infância e Adolescência', 0, 'L', false, 1, $textX, $pdf->GetY() + 0.8);
+    $leftBottom = max($pdf->GetY(), $rowTopY + $logoH0);
+    $pdf->SetFont('freesans', 'B', 8.5);
+    $pdf->SetTextColor(...$INK);
+    $pdf->MultiCell($rightW, 0, DOCTOR_CRM, 0, 'R', false, 1, $leftMargin + $contentW - $rightW, $rowTopY);
+    $pdf->SetFont('freesans', '', 8.5);
+    $pdf->SetTextColor(...$SECONDARY);
+    $pdf->MultiCell($rightW, 0, 'CNPJ 23.420.313/0001-02', 0, 'R', false, 1, $leftMargin + $contentW - $rightW, $pdf->GetY() + 0.5);
+    $headerBottom = max($leftBottom, $pdf->GetY()) + 3;
+}
+
+$pdf->SetDrawColor(...$ACCENT);
+$pdf->SetLineWidth(0.5);
+$pdf->Line($leftMargin, $headerBottom, $leftMargin + $contentW, $headerBottom);
+$pdf->SetY($headerBottom + 6);
+
+// ── Título + Nº ──────────────────────────────────────────────────────────
+$titleTopY = $pdf->GetY();
+$pdf->SetFont('freesans', 'B', 8.5);
+$pdf->SetTextColor(...$ACCENT);
+$pdf->MultiCell($contentW - 60, 0, 'RECEITA DE CONTROLE ESPECIAL', 0, 'L', false, 1, $leftMargin, $titleTopY);
+$pdf->SetFont('freesans', 'B', 16);
+$pdf->SetTextColor(...$INK);
+$pdf->MultiCell($contentW - 60, 0, 'ELETRÔNICA', 0, 'L', false, 1, $leftMargin, $pdf->GetY() + 1.2);
+$titleBottomY = $pdf->GetY();
+
+$numBoxW = 54;
+$numBoxX = $leftMargin + $contentW - $numBoxW;
+$pdf->SetFont('freesans', '', 8.5);
+$pdf->SetTextColor(...$SECONDARY);
+$pdf->MultiCell($numBoxW, 0, 'Nº', 0, 'R', false, 1, $numBoxX, $titleTopY);
+$pdf->SetFont('freesans', 'B', 11);
+$pdf->SetTextColor(...$INK);
+$pdf->MultiCell($numBoxW, 0, (string)($r['anvisa_numero'] ?: $r['id']), 0, 'R', false, 1, $numBoxX, $pdf->GetY() + 0.8);
+
+$pdf->SetY(max($titleBottomY, $pdf->GetY()) + 6);
+
+// ── Fila 2: EMITENTE + PACIENTE ──────────────────────────────────────────
+$gapCol  = 8;
+$colW    = ($contentW - $gapCol) / 2;
+$emitX   = $leftMargin;
+$patX    = $leftMargin + $colW + $gapCol;
+$boxTopY = $pdf->GetY();
+$pad     = 5;
+$headerH = 6.5;
+
+$emitCurY = $boxTopY + $headerH + $pad;
+$pdf->SetFont('freesans', 'B', 10.5);
+$pdf->SetTextColor(...$INK);
+$pdf->MultiCell($colW - 2 * $pad, 0, DOCTOR_NAME, 0, 'L', false, 1, $emitX + $pad, $emitCurY);
+$emitCurY = $pdf->GetY() + 2.6;
+drawBoxField($pdf, $emitX + $pad, $emitCurY, $colW - 2 * $pad, 'CPF/Passaporte', DOCTOR_CPF);
+drawBoxField($pdf, $emitX + $pad, $emitCurY, $colW - 2 * $pad, 'CRM', preg_replace('/^CRM\s*/i', '', DOCTOR_CRM));
+drawBoxField($pdf, $emitX + $pad, $emitCurY, $colW - 2 * $pad, 'Endereço', DOCTOR_ADDRESS);
+$emitBottomY = $emitCurY;
+
+$patCurY = $boxTopY + $headerH + $pad;
+$pdf->SetFont('freesans', 'B', 10.5);
+$pdf->SetTextColor(...$INK);
+$pdf->MultiCell($colW - 2 * $pad, 0, strtoupper($r['patient_name']), 0, 'L', false, 1, $patX + $pad, $patCurY);
+$patCurY = $pdf->GetY() + 2.6;
+drawBoxField($pdf, $patX + $pad, $patCurY, $colW - 2 * $pad, 'CPF/Passaporte', $r['patient_identity_card']);
+drawBoxField($pdf, $patX + $pad, $patCurY, $colW - 2 * $pad, 'Endereço', $r['patient_address']);
+$patBottomY = $patCurY;
+
+$boxBottomY = max($emitBottomY, $patBottomY) + $pad - 2.6;
+
+drawBoxHeader($pdf, $emitX, $boxTopY, $colW, $headerH, 'Emitente', $HEADER_BG);
+drawBoxHeader($pdf, $patX, $boxTopY, $colW, $headerH, 'Paciente', $HEADER_BG);
+$pdf->SetDrawColorArray($BORDER);
+$pdf->SetLineWidth(0.3);
+$pdf->Rect($emitX, $boxTopY, $colW, $boxBottomY - $boxTopY, 'D');
+$pdf->Rect($patX, $boxTopY, $colW, $boxBottomY - $boxTopY, 'D');
+$pdf->SetDrawColorArray($ACCENT);
+$pdf->SetLineWidth(0.4);
+$pdf->Line($emitX, $boxTopY + $headerH, $emitX + $colW, $boxTopY + $headerH);
+$pdf->Line($patX, $boxTopY + $headerH, $patX + $colW, $boxTopY + $headerH);
+
+$pdf->SetY($boxBottomY + 8);
+
+// ── Fila 3: PRESCRIÇÃO ───────────────────────────────────────────────────
+// Prescrição en Mayúscula+minúscula, nunca todo en caja alta — solo convierte
+// texto que esté TODO en mayúsculas (registros ya mixtos quedan intactos),
+// mismo criterio que especialistas/conclusões de laudo (ver lib/textCase.php).
+$rxMedicationName         = normalizeTitleCaseText($r['medication_name'] ?? null);
+$rxMedicationConcentration = normalizeTitleCaseText($r['medication_concentration'] ?? null);
+$rxMedicationForm         = normalizeTitleCaseText($r['medication_form'] ?? null);
+$rxMedicationQuantity     = normalizeTitleCaseText($r['medication_quantity'] ?? null);
+$rxMedicationPosology     = normalizeMixedCaseText($r['medication_posology'] ?? null);
+
+$rxTopY = $pdf->GetY();
+$rxCurY = $rxTopY + $headerH + $pad;
+drawBoxField($pdf, $leftMargin + $pad, $rxCurY, $contentW - 2 * $pad, 'Nome do medicamento ou substância', $rxMedicationName ?: '—', 6.3, 10.5);
+drawBoxField($pdf, $leftMargin + $pad, $rxCurY, $contentW - 2 * $pad, 'Concentração', $rxMedicationConcentration);
+drawBoxField($pdf, $leftMargin + $pad, $rxCurY, $contentW - 2 * $pad, 'Forma farmacêutica', $rxMedicationForm);
+drawBoxField($pdf, $leftMargin + $pad, $rxCurY, $contentW - 2 * $pad, 'Quantidade', $rxMedicationQuantity);
+drawBoxField($pdf, $leftMargin + $pad, $rxCurY, $contentW - 2 * $pad, 'Posologia', $rxMedicationPosology);
+$rxBottomY = $rxCurY + $pad - 2.6;
+
+drawBoxHeader($pdf, $leftMargin, $rxTopY, $contentW, $headerH, 'Prescrição', $HEADER_BG);
+$pdf->SetDrawColorArray($BORDER);
+$pdf->SetLineWidth(0.3);
+$pdf->Rect($leftMargin, $rxTopY, $contentW, $rxBottomY - $rxTopY, 'D');
+$pdf->SetDrawColorArray($ACCENT);
+$pdf->SetLineWidth(0.4);
+$pdf->Line($leftMargin, $rxTopY + $headerH, $leftMargin + $contentW, $rxTopY + $headerH);
+
+// ── Pie: QR de verificação + firma digital ICP-Brasil ───────────────────
+// Ancla el QR cerca del fondo real de la página (no pegado al final de la
+// caja de PRESCRIÇÃO) para que el aire en blanco quede igual sin importar
+// cuán larga sea la posologia — mismo criterio que usa Atestado con su pie.
+//
+// Guarda contra derrames — misma técnica de transacción que usan Laudos,
+// los exámenes especializados y Atestado (ver api/atestados/signed-pdf.php):
+// QR + firma se dibujan como UN SOLO bloque especulativamente; si eso cruzó
+// a una página nueva o pisó el margen inferior automático, se descarta
+// entero y se redibuja junto en una hoja limpia — nunca separado (antes el
+// texto legal podía partirse a la mitad entre hoja 1 y hoja 2, confirmado
+// con un caso real: paciente "Juan Marcelo Cabello Merida", clínica
+// seleccionada + endereço largo). En la hoja nueva no hay caja de
+// PRESCRIÇÃO arriba de la cual "ceder", así que el piso de 200mm ya es el
+// ancla correcta por sí solo.
+$qrW = 50;
+$qrX = $leftMargin + $contentW - $qrW;
+$sig = resolveSigner(DOCTOR_NAME);
+
+$drawFooterBlock = function (float $qrMinY) use ($pdf, $qrX, $qrW, $r, $sig) {
+    $qrY = max($qrMinY, 200);
+    drawQrVerificationBox($pdf, $qrX, $qrY, $qrW, $r['qr_content'], $r['token'], $r['access_code'] ?? null);
+    $pdf->SetY($qrY + 55 + 4);
+    drawSignatureFooter($pdf, $sig['name'], $sig['document'], $sig['documentLabel']);
+};
+
+$blockStartPage = $pdf->getPage();
+$pdf->startTransaction();
+$drawFooterBlock($rxBottomY + 6);
+if ($pdf->getPage() !== $blockStartPage || $pdf->GetY() > $pdf->getPageHeight() - 14) {
+    $pdf->rollbackTransaction(true);
+    $pdf->AddPage();
+    $drawFooterBlock(200);
+}
+
+signPdfOutput($pdf, 'receita_especial_' . $recetaId . '_assinada.pdf', $sig, 'recetas_especiais', $recetaId);
