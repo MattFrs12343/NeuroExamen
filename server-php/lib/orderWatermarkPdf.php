@@ -62,3 +62,10 @@ function getOrderClinicLogoDataUri(PDO $pdo, ?string $clinicName): ?string {
     }
     return null;
 }
+
+/** The browser can confirm that each captured page already includes its logo. */
+function getUncapturedClinicWatermark(PDO $pdo, ?string $clinicName): ?string {
+    if (($_GET['clinicWatermark'] ?? null) === 'embedded') return null;
+    $logo = getOrderClinicLogoDataUri($pdo, $clinicName);
+    return $logo ? (base64_decode(substr($logo, strpos($logo, ',') + 1), true) ?: null) : null;
+}

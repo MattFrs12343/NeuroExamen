@@ -299,7 +299,7 @@ export const PrintLaudoTemplate: React.FC = () => {
     // título. display:block + margin:auto centran el logo por su cuenta.
     profile?.logo ? (
       <div key="logo" style={{ textAlign: 'center', marginBottom: '18px' }}>
-        <img src={profile.logo} alt="" style={{ maxWidth: '45mm', maxHeight: '29mm', width: 'auto', height: 'auto', display: 'block', margin: '0 auto' }} />
+        <img src={doc.printWatermark || profile?.logo || undefined} alt="" style={{ maxWidth: '45mm', maxHeight: '29mm', width: 'auto', height: 'auto', display: 'block', margin: '0 auto' }} />
       </div>
     ) : null,
     <p key="title" style={{
@@ -518,7 +518,7 @@ export const PrintLaudoTemplate: React.FC = () => {
               {/* Marca de agua: logo de la clínica al fondo de CADA hoja,
                   centrado. Solo cuando la clínica tiene logo (hoy únicamente
                   CLINICA SAUDE CAMPINAS). */}
-              {profile?.logo && (
+              {(doc.printWatermark || profile?.logo) && (
                 <div
                   aria-hidden
                   style={{
@@ -535,7 +535,7 @@ export const PrintLaudoTemplate: React.FC = () => {
                   }}
                 >
                   <img
-                    src={profile.logo}
+                    src={doc.printWatermark || profile?.logo || undefined}
                     alt=""
                     style={{ width: '140mm', height: 'auto', opacity: 0.07 }}
                   />

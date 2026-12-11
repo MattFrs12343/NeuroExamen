@@ -27,6 +27,23 @@ const authHeaders = () => ({
 
 const newTempId = () => `temp-${crypto.randomUUID()}`;
 
+const listRevisions = new Map<OfflineEntity, number>();
+const activeListMutations = new Map<OfflineEntity, Set<Promise<unknown>>>();
+
+async function withListMutation<T>(entity: OfflineEntity, run: () => Promise<T>): Promise<T> {
+  listRevisions.set(entity, (listRevisions.get(entity) ?? 0) + 1);
+  const pending = activeListMutations.get(entity) ?? new Set<Promise<unknown>>();
+  const mutation = run();
+  pending.add(mutation);
+  activeListMutations.set(entity, pending);
+  try {
+    return await mutation;
+  } finally {
+    pending.delete(mutation);
+    if (!pending.size) activeListMutations.delete(entity);
+  }
+}
+
 /**
  * Patrón cache-first para las 8 entidades offline-capable (todas menos
  * Recetas de Controle Especial, que necesita numeração ANVISA en vivo):
@@ -41,19 +58,31 @@ async function fetchListCacheFirst<T extends { id: string }>(
   setState: (data: T[]) => void,
   handleAuthError: (status: number) => boolean,
 ): Promise<void> {
+  const token = getToken();
+  while (activeListMutations.has(entity)) {
+    await Promise.allSettled(activeListMutations.get(entity)!);
+  }
+  if (token !== getToken()) return;
+  const revision = (listRevisions.get(entity) ?? 0) + 1;
+  listRevisions.set(entity, revision);
+  const isCurrent = () => revision === listRevisions.get(entity) && token === getToken();
+
   try {
-    const res = await fetch(url, { headers: authHeaders() });
-    if (res.ok) {
-      const data = await res.json();
-      const normalized = Array.isArray(data) ? normalize(data) : (data as T[]);
-      setState(normalized);
-      void cacheList(entity, normalized);
-    } else {
+    const res = await fetch(url, { headers: authHeaders(), cache: 'no-store' });
+    if (!isCurrent()) return;
+    if (!res.ok) {
       handleAuthError(res.status);
+      return;
     }
+    const data = await res.json();
+    if (!isCurrent() || !Array.isArray(data)) return;
+    const normalized = normalize(data);
+    const merged = await cacheList(entity, normalized).catch(() => normalized);
+    if (isCurrent()) setState(merged);
   } catch {
-    const cached = await getCachedList<T>(entity);
-    if (cached.length) setState(cached);
+    if (!isCurrent()) return;
+    const cached = await getCachedList<T>(entity).catch(() => []);
+    if (isCurrent() && cached.length) setState(cached);
   }
 }
 
@@ -95,24 +124,26 @@ async function createWithOptimism<T extends { id: string; _syncStatus?: 'pending
   finalize: (serverData: any) => T;
   errorFallback: string;
 }): Promise<T> {
-  const pendingOptimistic = { ...opts.optimistic, _syncStatus: 'pending' as const };
-  opts.setState((prev) => [...prev, pendingOptimistic]);
-  await putCachedRecord(opts.entity, opts.optimistic, 'pending');
+  return withListMutation(opts.entity, async () => {
+    const pendingOptimistic = { ...opts.optimistic, _syncStatus: 'pending' as const };
+    opts.setState((prev) => [...prev, pendingOptimistic]);
+    await putCachedRecord(opts.entity, opts.optimistic, 'pending');
 
-  const res = await mutateOrQueue({ entity: opts.entity, method: 'POST', url: opts.url, body: opts.body, recordId: opts.tempId, tempId: opts.tempId });
-  if (res === 'queued') return pendingOptimistic;
+    const res = await mutateOrQueue({ entity: opts.entity, method: 'POST', url: opts.url, body: opts.body, recordId: opts.tempId, tempId: opts.tempId });
+    if (res === 'queued') return pendingOptimistic;
 
-  if (!res.ok) {
-    const data = await readJson<{ error?: string }>(res, opts.errorFallback).catch(() => ({ error: opts.errorFallback }));
-    opts.setState((prev) => prev.filter((r) => r.id !== opts.tempId));
-    await deleteCachedRecord(opts.entity, opts.tempId);
-    throw new Error(data.error || opts.errorFallback);
-  }
-  const data = await readJson<any>(res, opts.errorFallback);
-  const final = opts.finalize(data);
-  opts.setState((prev) => prev.map((r) => (r.id === opts.tempId ? final : r)));
-  await renameCachedRecordId(opts.entity, opts.tempId, final);
-  return final;
+    if (!res.ok) {
+      const data = await readJson<{ error?: string }>(res, opts.errorFallback).catch(() => ({ error: opts.errorFallback }));
+      opts.setState((prev) => prev.filter((r) => r.id !== opts.tempId));
+      await deleteCachedRecord(opts.entity, opts.tempId);
+      throw new Error(data.error || opts.errorFallback);
+    }
+    const data = await readJson<any>(res, opts.errorFallback);
+    const final = opts.finalize(data);
+    opts.setState((prev) => [...prev.filter((r) => r.id !== opts.tempId && r.id !== final.id), final]);
+    await renameCachedRecordId(opts.entity, opts.tempId, final);
+    return final;
+  });
 }
 
 /** Edita un registro con UI optimista; si el servidor rechaza la edición (no un problema de red), revierte al valor anterior. */
@@ -125,34 +156,36 @@ async function mutateWithOptimism<T extends { id: string; _syncStatus?: 'pending
   setState: (updater: (prev: T[]) => T[]) => void;
   errorFallback: string;
 }): Promise<'synced' | 'queued'> {
-  let previous: T | undefined;
-  const pendingOptimistic = { ...opts.optimistic, _syncStatus: 'pending' as const };
-  opts.setState((prev) => {
-    previous = prev.find((r) => r.id === opts.recordId);
-    return prev.map((r) => (r.id === opts.recordId ? pendingOptimistic : r));
-  });
-  await putCachedRecord(opts.entity, opts.optimistic, 'pending');
+  return withListMutation(opts.entity, async () => {
+    let previous: T | undefined;
+    const pendingOptimistic = { ...opts.optimistic, _syncStatus: 'pending' as const };
+    opts.setState((prev) => {
+      previous = prev.find((r) => r.id === opts.recordId);
+      return prev.map((r) => (r.id === opts.recordId ? pendingOptimistic : r));
+    });
+    await putCachedRecord(opts.entity, opts.optimistic, 'pending');
 
-  const res = await mutateOrQueue({ entity: opts.entity, method: 'PUT', url: opts.url, body: opts.body, recordId: opts.recordId });
-  if (res === 'queued') return 'queued';
+    const res = await mutateOrQueue({ entity: opts.entity, method: 'PUT', url: opts.url, body: opts.body, recordId: opts.recordId });
+    if (res === 'queued') return 'queued';
 
-  if (!res.ok) {
-    const data = await readJson<{ error?: string }>(res, opts.errorFallback).catch(() => ({ error: opts.errorFallback }));
-    if (previous) {
-      const prevRecord = previous;
-      opts.setState((prev) => prev.map((r) => (r.id === opts.recordId ? prevRecord : r)));
-      await putCachedRecord(opts.entity, prevRecord, 'synced');
+    if (!res.ok) {
+      const data = await readJson<{ error?: string }>(res, opts.errorFallback).catch(() => ({ error: opts.errorFallback }));
+      if (previous) {
+        const prevRecord = previous;
+        opts.setState((prev) => prev.map((r) => (r.id === opts.recordId ? prevRecord : r)));
+        await putCachedRecord(opts.entity, prevRecord, 'synced');
+      }
+      throw new Error(data.error || opts.errorFallback);
     }
-    throw new Error(data.error || opts.errorFallback);
-  }
-  // `opts.optimistic` puede venir de un registro que ya estaba `pending` de
-  // una edición offline anterior — limpiar explícito en vez de confiar en
-  // que no lo traiga, o quedaría marcado "pendiente" para siempre aunque
-  // esta sincronización sí haya funcionado.
-  const synced: T = { ...opts.optimistic, _syncStatus: undefined };
-  opts.setState((prev) => prev.map((r) => (r.id === opts.recordId ? synced : r)));
-  await putCachedRecord(opts.entity, synced, 'synced');
-  return 'synced';
+    // `opts.optimistic` puede venir de un registro que ya estaba `pending` de
+    // una edición offline anterior — limpiar explícito en vez de confiar en
+    // que no lo traiga, o quedaría marcado "pendiente" para siempre aunque
+    // esta sincronización sí haya funcionado.
+    const synced: T = { ...opts.optimistic, _syncStatus: undefined };
+    opts.setState((prev) => prev.map((r) => (r.id === opts.recordId ? synced : r)));
+    await putCachedRecord(opts.entity, synced, 'synced');
+    return 'synced';
+  });
 }
 
 /** Borra un registro con UI optimista; si el servidor rechaza la baja (no un problema de red), lo restaura. */
@@ -163,26 +196,28 @@ async function deleteWithOptimism<T extends { id: string }>(opts: {
   setState: (updater: (prev: T[]) => T[]) => void;
   errorFallback: string;
 }): Promise<void> {
-  let previous: T | undefined;
-  opts.setState((prev) => {
-    previous = prev.find((r) => r.id === opts.recordId);
-    return prev.filter((r) => r.id !== opts.recordId);
-  });
+  return withListMutation(opts.entity, async () => {
+    let previous: T | undefined;
+    opts.setState((prev) => {
+      previous = prev.find((r) => r.id === opts.recordId);
+      return prev.filter((r) => r.id !== opts.recordId);
+    });
 
-  const res = await mutateOrQueue({ entity: opts.entity, method: 'DELETE', url: opts.url, recordId: opts.recordId });
-  if (res === 'queued') {
-    await deleteCachedRecord(opts.entity, opts.recordId);
-    return;
-  }
-  if (!res.ok) {
-    const data = await readJson<{ error?: string }>(res, opts.errorFallback).catch(() => ({ error: opts.errorFallback }));
-    if (previous) {
-      const prevRecord = previous;
-      opts.setState((prev) => [...prev, prevRecord]);
+    const res = await mutateOrQueue({ entity: opts.entity, method: 'DELETE', url: opts.url, recordId: opts.recordId });
+    if (res === 'queued') {
+      await deleteCachedRecord(opts.entity, opts.recordId);
+      return;
     }
-    throw new Error(data.error || opts.errorFallback);
-  }
-  await deleteCachedRecord(opts.entity, opts.recordId);
+    if (!res.ok) {
+      const data = await readJson<{ error?: string }>(res, opts.errorFallback).catch(() => ({ error: opts.errorFallback }));
+      if (previous) {
+        const prevRecord = previous;
+        opts.setState((prev) => [...prev, prevRecord]);
+      }
+      throw new Error(data.error || opts.errorFallback);
+    }
+    await deleteCachedRecord(opts.entity, opts.recordId);
+  });
 }
 
 /**
@@ -214,6 +249,8 @@ async function readJson<T>(res: Response, what: string): Promise<T> {
     );
   }
 }
+
+type PrintRecord<T> = T & { printWatermark?: string };
 
 interface AppContextProps {
   currentView: ViewType;
@@ -248,7 +285,7 @@ interface AppContextProps {
   isSyncing: boolean;
   /** Cantidad de creaciones/ediciones/bajas hechas offline que todavía no se subieron. */
   pendingSyncCount: number;
-  selectedOrderForPrint: Order | null;
+  selectedOrderForPrint: PrintRecord<Order> | null;
   setSelectedOrderForPrint: (order: Order | null) => void;
   orderPendingPrintSelection: Order | null;
   confirmPrintSelection: (examIds: string[], printMode?: OrderPrintMode, header?: OrderPrintHeader) => Promise<void>;
@@ -257,17 +294,17 @@ interface AppContextProps {
   setActiveOrderForEdit: (order: Order | null) => void;
   activeRecetaForEdit: Receta | null;
   setActiveRecetaForEdit: (receta: Receta | null) => void;
-  selectedRecetaForPrint: Receta | null;
+  selectedRecetaForPrint: PrintRecord<Receta> | null;
   triggerDirectPrintReceta: (receta: Receta) => void;
   recetaPrintCopies: number;
   setRecetaPrintCopies: (n: number) => void;
   activeEncaminhamentoForEdit: Encaminhamento | null;
   setActiveEncaminhamentoForEdit: (encaminhamento: Encaminhamento | null) => void;
-  selectedEncaminhamentoForPrint: Encaminhamento | null;
+  selectedEncaminhamentoForPrint: PrintRecord<Encaminhamento> | null;
   triggerDirectPrintEncaminhamento: (encaminhamento: Encaminhamento) => void;
   activeAtestadoForEdit: Atestado | null;
   setActiveAtestadoForEdit: (atestado: Atestado | null) => void;
-  selectedAtestadoForPrint: Atestado | null;
+  selectedAtestadoForPrint: PrintRecord<Atestado> | null;
   triggerDirectPrintAtestado: (atestado: Atestado) => void;
   activeRecetaEspecialForEdit: RecetaEspecial | null;
   setActiveRecetaEspecialForEdit: (receta: RecetaEspecial | null) => void;
@@ -280,13 +317,13 @@ interface AppContextProps {
   triggerDirectPrintRecetaEspecial: (receta: RecetaEspecial) => void;
   activeFormulaLeiteForEdit: FormulaLeite | null;
   setActiveFormulaLeiteForEdit: (formulaLeite: FormulaLeite | null) => void;
-  selectedFormulaLeiteForPrint: FormulaLeite | null;
+  selectedFormulaLeiteForPrint: PrintRecord<FormulaLeite> | null;
   triggerDirectPrintFormulaLeite: (formulaLeite: FormulaLeite) => void;
-  selectedReceituarioForPrint: Receituario | null;
+  selectedReceituarioForPrint: PrintRecord<Receituario> | null;
   triggerDirectPrintReceituario: (receituario: Receituario) => void;
   activeReceituarioForEdit: Receituario | null;
   setActiveReceituarioForEdit: (receituario: Receituario | null) => void;
-  selectedLaudoForPrint: Laudo | null;
+  selectedLaudoForPrint: PrintRecord<Laudo> | null;
   triggerDirectPrintLaudo: (laudo: Laudo) => void;
   activeLaudoForEdit: Laudo | null;
   setActiveLaudoForEdit: (laudo: Laudo | null) => void;
@@ -439,25 +476,24 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [medicationsCatalog, setMedicationsCatalog] = useState<{ id: string; name: string }[]>([]);
   const [specialistsCatalog, setSpecialistsCatalog] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(false);
-  const { isOnline, isSyncing, pendingCount: pendingSyncCount } = useOnlineStatus(API);
-  const [selectedOrderForPrint, setSelectedOrderForPrint] = useState<Order | null>(null);
+  const [selectedOrderForPrint, setSelectedOrderForPrint] = useState<PrintRecord<Order> | null>(null);
   const [orderPendingPrintSelection, setOrderPendingPrintSelection] = useState<Order | null>(null);
   const [activeOrderForEdit, setActiveOrderForEdit] = useState<Order | null>(null);
   const [activeRecetaForEdit, setActiveRecetaForEdit] = useState<Receta | null>(null);
-  const [selectedRecetaForPrint, setSelectedRecetaForPrint] = useState<Receta | null>(null);
+  const [selectedRecetaForPrint, setSelectedRecetaForPrint] = useState<PrintRecord<Receta> | null>(null);
   const [recetaPrintCopies, setRecetaPrintCopies] = useState<number>(1);
   const [activeEncaminhamentoForEdit, setActiveEncaminhamentoForEdit] = useState<Encaminhamento | null>(null);
-  const [selectedEncaminhamentoForPrint, setSelectedEncaminhamentoForPrint] = useState<Encaminhamento | null>(null);
+  const [selectedEncaminhamentoForPrint, setSelectedEncaminhamentoForPrint] = useState<PrintRecord<Encaminhamento> | null>(null);
   const [activeAtestadoForEdit, setActiveAtestadoForEdit] = useState<Atestado | null>(null);
-  const [selectedAtestadoForPrint, setSelectedAtestadoForPrint] = useState<Atestado | null>(null);
+  const [selectedAtestadoForPrint, setSelectedAtestadoForPrint] = useState<PrintRecord<Atestado> | null>(null);
   const [activeRecetaEspecialForEdit, setActiveRecetaEspecialForEdit] = useState<RecetaEspecial | null>(null);
   const [recetaEspecialTemplate, setRecetaEspecialTemplate] = useState<RecetaEspecial | null>(null);
   const [selectedRecetaEspecialForPrint, setSelectedRecetaEspecialForPrint] = useState<RecetaEspecial | null>(null);
   const [activeFormulaLeiteForEdit, setActiveFormulaLeiteForEdit] = useState<FormulaLeite | null>(null);
-  const [selectedFormulaLeiteForPrint, setSelectedFormulaLeiteForPrint] = useState<FormulaLeite | null>(null);
-  const [selectedReceituarioForPrint, setSelectedReceituarioForPrint] = useState<Receituario | null>(null);
+  const [selectedFormulaLeiteForPrint, setSelectedFormulaLeiteForPrint] = useState<PrintRecord<FormulaLeite> | null>(null);
+  const [selectedReceituarioForPrint, setSelectedReceituarioForPrint] = useState<PrintRecord<Receituario> | null>(null);
   const [activeReceituarioForEdit, setActiveReceituarioForEdit] = useState<Receituario | null>(null);
-  const [selectedLaudoForPrint, setSelectedLaudoForPrint] = useState<Laudo | null>(null);
+  const [selectedLaudoForPrint, setSelectedLaudoForPrint] = useState<PrintRecord<Laudo> | null>(null);
   const [activeLaudoForEdit, setActiveLaudoForEdit] = useState<Laudo | null>(null);
   const [captureTarget, setCaptureTarget] = useState<'order' | 'receta' | 'encaminhamento' | 'receituario' | null>(null);
   const [verificationQr, setVerificationQr] = useState<string | null>(null);
@@ -503,6 +539,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const refreshPatients = useCallback(async () => {
     await fetchListCacheFirst('patients', `${API}/patients`, (d) => d.map(normalizePatientNameFields), setPatients, handleAuthError);
   }, [handleAuthError]);
+  const { isOnline, isSyncing, pendingCount: pendingSyncCount } = useOnlineStatus(API, refreshPatients);
 
   const refreshOrders = useCallback(async () => {
     await fetchListCacheFirst('orders', `${API}/orders`, (d) => d.map(normalizePatientNameFields), setOrders, handleAuthError);
@@ -1557,7 +1594,26 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     return () => window.removeEventListener('afterprint', clearPrintState);
   }, []);
 
-  const triggerDirectPrintReceta = (receta: Receta) => {
+  const withClinicWatermark = async <T extends object>(
+    record: T,
+    clinicName?: string | null,
+  ): Promise<PrintRecord<T>> => {
+    if (!clinicName?.trim()) return record;
+    try {
+      const res = await fetch(`${API}/clinic-logo?name=${encodeURIComponent(clinicName)}`, {
+        headers: authHeaders(),
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) return record;
+      const { logo } = await res.json();
+      return typeof logo === 'string' && logo ? { ...record, printWatermark: logo } : record;
+    } catch {
+      // La impresión puede continuar cuando el logo no está disponible.
+      return record;
+    }
+  };
+
+  const triggerDirectPrintReceta = async (receta: Receta) => {
     setSelectedOrderForPrint(null);
     setSelectedEncaminhamentoForPrint(null);
     setSelectedAtestadoForPrint(null);
@@ -1565,12 +1621,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setSelectedFormulaLeiteForPrint(null);
     setSelectedReceituarioForPrint(null);
     setOrderPendingPrintSelection(null);
-    setSelectedRecetaForPrint(receta);
+    setSelectedRecetaForPrint(await withClinicWatermark(receta, receta.clinicName));
     setActivePrintTarget('receta');
     printAfterRender();
   };
 
-  const triggerDirectPrintEncaminhamento = (encaminhamento: Encaminhamento) => {
+  const triggerDirectPrintEncaminhamento = async (encaminhamento: Encaminhamento) => {
     setSelectedOrderForPrint(null);
     setSelectedRecetaForPrint(null);
     setSelectedAtestadoForPrint(null);
@@ -1578,12 +1634,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setSelectedFormulaLeiteForPrint(null);
     setSelectedReceituarioForPrint(null);
     setOrderPendingPrintSelection(null);
-    setSelectedEncaminhamentoForPrint(encaminhamento);
+    setSelectedEncaminhamentoForPrint(await withClinicWatermark(encaminhamento, encaminhamento.clinicName));
     setActivePrintTarget('encaminhamento');
     printAfterRender();
   };
 
-  const triggerDirectPrintAtestado = (atestado: Atestado) => {
+  const triggerDirectPrintAtestado = async (atestado: Atestado) => {
     setSelectedOrderForPrint(null);
     setSelectedRecetaForPrint(null);
     setSelectedEncaminhamentoForPrint(null);
@@ -1591,7 +1647,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setSelectedFormulaLeiteForPrint(null);
     setSelectedReceituarioForPrint(null);
     setOrderPendingPrintSelection(null);
-    setSelectedAtestadoForPrint(atestado);
+    setSelectedAtestadoForPrint(await withClinicWatermark(atestado, atestado.clinicName));
     setActivePrintTarget('atestado');
     printAfterRender();
   };
@@ -1631,7 +1687,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     printAfterRender();
   };
 
-  const triggerDirectPrintFormulaLeite = (formulaLeite: FormulaLeite) => {
+  const triggerDirectPrintFormulaLeite = async (formulaLeite: FormulaLeite) => {
     setSelectedOrderForPrint(null);
     setSelectedRecetaForPrint(null);
     setSelectedEncaminhamentoForPrint(null);
@@ -1639,12 +1695,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setSelectedRecetaEspecialForPrint(null);
     setSelectedReceituarioForPrint(null);
     setOrderPendingPrintSelection(null);
-    setSelectedFormulaLeiteForPrint(formulaLeite);
+    setSelectedFormulaLeiteForPrint(await withClinicWatermark(formulaLeite, formulaLeite.institutionName));
     setActivePrintTarget('formula-leite');
     printAfterRender();
   };
 
-  const triggerDirectPrintReceituario = (receituario: Receituario) => {
+  const triggerDirectPrintReceituario = async (receituario: Receituario) => {
     setSelectedOrderForPrint(null);
     setSelectedRecetaForPrint(null);
     setSelectedEncaminhamentoForPrint(null);
@@ -1653,12 +1709,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setSelectedFormulaLeiteForPrint(null);
     setSelectedLaudoForPrint(null);
     setOrderPendingPrintSelection(null);
-    setSelectedReceituarioForPrint(receituario);
+    setSelectedReceituarioForPrint(await withClinicWatermark(receituario, receituario.clinicName));
     setActivePrintTarget('receituario');
     printAfterRender();
   };
 
-  const triggerDirectPrintLaudo = (laudo: Laudo) => {
+  const triggerDirectPrintLaudo = async (laudo: Laudo) => {
     setSelectedOrderForPrint(null);
     setSelectedRecetaForPrint(null);
     setSelectedEncaminhamentoForPrint(null);
@@ -1667,7 +1723,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setSelectedFormulaLeiteForPrint(null);
     setSelectedReceituarioForPrint(null);
     setOrderPendingPrintSelection(null);
-    setSelectedLaudoForPrint(laudo);
+    setSelectedLaudoForPrint(await withClinicWatermark(laudo, laudo.clinicName || laudo.templateId));
     setActivePrintTarget('laudo');
     printAfterRender();
   };
@@ -1683,7 +1739,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setOrderPendingPrintSelection(order);
   };
 
-  const resolveOrderPrintHeader = async (order: Order, printMode: OrderPrintMode, header?: OrderPrintHeader): Promise<Order> => {
+  const resolveOrderPrintHeader = async (order: Order, printMode: OrderPrintMode, header?: OrderPrintHeader): Promise<PrintRecord<Order>> => {
     let printClinicLogo: string | undefined;
     let clinicAddress = order.clinicAddress;
     const clinicName = order.clinicName?.trim();
@@ -1697,7 +1753,10 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         printClinicLogo = logo;
       }
     }
-    return { ...order, clinicAddress, printClinicLogo };
+    const printOrder = { ...order, clinicAddress, printClinicLogo };
+    if (printClinicLogo) return { ...printOrder, printWatermark: printClinicLogo };
+    if (printMode === 'justification') return printOrder;
+    return withClinicWatermark(printOrder, clinicName);
   };
 
   const confirmPrintSelection = async (examIds: string[], printMode?: OrderPrintMode, header?: OrderPrintHeader) => {
@@ -1751,16 +1810,16 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setOrderPendingPrintSelection(null);
 
     if (kind === 'order') {
-      setSelectedOrderForPrint(record as Order);
+      setSelectedOrderForPrint(await withClinicWatermark(record as Order, (record as Order).clinicName));
     } else if (kind === 'receta') {
       setRecetaPrintCopies(1);
-      setSelectedRecetaForPrint(record as Receta);
+      setSelectedRecetaForPrint(await withClinicWatermark(record as Receta, (record as Receta).clinicName));
     } else if (kind === 'encaminhamento') {
-      setSelectedEncaminhamentoForPrint(record as Encaminhamento);
+      setSelectedEncaminhamentoForPrint(await withClinicWatermark(record as Encaminhamento, (record as Encaminhamento).clinicName));
     } else if (kind === 'atestado') {
-      setSelectedAtestadoForPrint(record as Atestado);
+      setSelectedAtestadoForPrint(await withClinicWatermark(record as Atestado, (record as Atestado).clinicName));
     } else {
-      setSelectedFormulaLeiteForPrint(record as FormulaLeite);
+      setSelectedFormulaLeiteForPrint(await withClinicWatermark(record as FormulaLeite, (record as FormulaLeite).institutionName));
     }
 
     document.body.classList.add(`capturing-${kind}`);
@@ -1833,17 +1892,17 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         // llamador (el checkbox "imprimir 2 vías" de NewReceta.tsx antes de
         // llamar a esta función, o el valor por defecto 1 si viene del
         // listado, que no expone ese checkbox).
-        setSelectedRecetaForPrint(record as Receta);
+        setSelectedRecetaForPrint(await withClinicWatermark(record as Receta, (record as Receta).clinicName));
       } else if (kind === 'encaminhamento') {
         setSelectedOrderForPrint(null);
         setSelectedRecetaForPrint(null);
         setSelectedReceituarioForPrint(null);
-        setSelectedEncaminhamentoForPrint(record as Encaminhamento);
+        setSelectedEncaminhamentoForPrint(await withClinicWatermark(record as Encaminhamento, (record as Encaminhamento).clinicName));
       } else {
         setSelectedOrderForPrint(null);
         setSelectedRecetaForPrint(null);
         setSelectedEncaminhamentoForPrint(null);
-        setSelectedReceituarioForPrint(record as Receituario);
+        setSelectedReceituarioForPrint(await withClinicWatermark(record as Receituario, (record as Receituario).clinicName));
       }
       setCaptureTarget(kind);
 
@@ -1864,6 +1923,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         await waitForPrintAreaReady();
 
         const { capturePrintAreaToPdf } = await pdfCaptureModule;
+        const pages = Array.from(document.querySelectorAll(`.print-area-${kind} > div`));
+        const clinicWatermarkEmbedded = pages.length > 0 && pages.every((page) => {
+          const image = page.querySelector<HTMLImageElement>('.print-clinic-watermark img');
+          return !!image && image.complete && image.naturalWidth > 0;
+        });
+
         let captured: { blob: Blob; pageHeightsMm: number[] };
         try {
           captured = await capturePrintAreaToPdf(kind);
@@ -1877,6 +1942,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         const signQuery: Record<string, string> = {
           contentHeights: captured.pageHeightsMm.map(h => h.toFixed(1)).join(','),
         };
+        if (clinicWatermarkEmbedded) signQuery.clinicWatermark = 'embedded';
         // El servidor necesita la lista ORDENADA de exámenes del pedido para
         // saber dónde intercalar los documentos especiales (Dinamômetro/
         // Estesiômetro/Equilíbrio, generados de cero con TCPDF) entre las

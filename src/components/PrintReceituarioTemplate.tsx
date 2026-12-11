@@ -1,3 +1,4 @@
+import { ClinicWatermark } from './ClinicWatermark';
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { QrCodeGrid } from './QrCodeGrid';
@@ -82,7 +83,7 @@ export const PrintReceituarioTemplate: React.FC = () => {
   return (
     <div className="print-area print-area-receituario" style={{ display: 'none', backgroundColor: COLORS.white }}>
       <div
-        className="spec-a4-page"
+        className="spec-a4-page print-clinic-page"
         style={{
           width: MM(210),
           height: MM(297),
@@ -96,6 +97,7 @@ export const PrintReceituarioTemplate: React.FC = () => {
           overflow: 'hidden',
         }}
       >
+        <ClinicWatermark logo={doc.printWatermark} />
         {/* 1. Cabeçalho */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
@@ -146,7 +148,7 @@ export const PrintReceituarioTemplate: React.FC = () => {
           <div style={{ fontSize: '9pt', fontWeight: 600, color: COLORS.secondary, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Uso oral</div>
         </div>
         <div style={{ height: MM(3.2) }} />
-        <div style={{ backgroundColor: COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.3)} ${MM(6.3)}`, minHeight: MM(20) }}>
+        <div style={{ backgroundColor: doc.printWatermark ? 'rgba(244, 246, 248, 0.45)' : COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.3)} ${MM(6.3)}`, minHeight: MM(20) }}>
           {hasContent ? (
             <RichText uppercase
               tag="div"

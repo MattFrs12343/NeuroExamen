@@ -1,3 +1,4 @@
+import { ClinicWatermark } from './ClinicWatermark';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -74,7 +75,7 @@ interface PrintExamEntry {
 }
 
 interface PrintPageProps {
-  order: Order;
+  order: Order & { printWatermark?: string };
   formattedDate: string;
   entry: PrintExamEntry;
   examIndex: number;
@@ -110,7 +111,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
 
   return (
     <div
-      className="spec-a4-page"
+      className="spec-a4-page print-clinic-page"
       style={{
         width: MM(210),
         height: MM(297),
@@ -126,6 +127,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
         breakAfter: isLast ? 'auto' : 'page',
       }}
     >
+      <ClinicWatermark logo={order.printWatermark} />
       {/* 1. Cabeçalho */}
       {order.printClinicLogo ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: MM(1.5), textAlign: 'center' }}>
@@ -191,7 +193,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
         <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary }}>{examIndex} de {examTotal}</div>
       </div>
       <div style={{ height: MM(3.2) }} />
-      <div style={{ backgroundColor: COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.8)} ${MM(6.3)}`, display: 'flex', alignItems: 'center', gap: MM(4.2) }}>
+      <div style={{ backgroundColor: order.printWatermark ? 'rgba(244, 246, 248, 0.45)' : COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.8)} ${MM(6.3)}`, display: 'flex', alignItems: 'center', gap: MM(4.2) }}>
         <svg width={MM(7.4)} height={MM(7.4)} viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" style={{ display: 'block', flexShrink: 0 }} aria-hidden="true">
           <rect x="0" y="0" width="28" height="28" rx="6" ry="6" fill={COLORS.accent} />
           <text x="14" y="14" textAnchor="middle" dominantBaseline="central" fill={COLORS.white} fontSize="13" fontWeight="600" fontFamily="Inter, Arial, sans-serif">{examIndex}</text>

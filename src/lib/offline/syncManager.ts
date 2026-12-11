@@ -34,9 +34,10 @@ let draining = false;
  * rechaza (id de paciente inexistente) y, antes de este fix, quedaba
  * perdida. Confirmado en vivo: reproducía un 500 real al reconectar.
  */
-export async function drainOutbox(): Promise<void> {
+export async function drainOutbox(onPatientsChanged?: () => void): Promise<void> {
   if (draining) return;
   draining = true;
+  let patientsChanged = false;
   try {
     for (;;) {
       const pending = await getAllPending();
@@ -74,9 +75,11 @@ export async function drainOutbox(): Promise<void> {
         await deleteCachedRecord(entry.entity, entry.recordId);
       }
       await removeEntry(entry.seq!);
+      if (entry.entity === 'patients') patientsChanged = true;
     }
   } finally {
     draining = false;
+    if (patientsChanged) onPatientsChanged?.();
   }
 }
 
@@ -99,12 +102,12 @@ async function probeServerReachable(apiBase: string): Promise<boolean> {
   }
 }
 
-export function startSyncManager(apiBase: string, onSyncingChange?: (syncing: boolean) => void): () => void {
+export function startSyncManager(apiBase: string, onSyncingChange?: (syncing: boolean) => void, onPatientsChanged?: () => void): () => void {
   const tick = async () => {
     if (!(await probeServerReachable(apiBase))) return;
     onSyncingChange?.(true);
     try {
-      await drainOutbox();
+      await drainOutbox(onPatientsChanged);
     } finally {
       onSyncingChange?.(false);
     }

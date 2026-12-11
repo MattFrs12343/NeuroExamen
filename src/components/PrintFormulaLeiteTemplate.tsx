@@ -1,3 +1,4 @@
+import { ClinicWatermark } from './ClinicWatermark';
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import {
@@ -102,7 +103,8 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
     <div className="print-area print-area-formula-leite" style={{ display: 'none', backgroundColor: '#fff' }}>
 
       {/* ══════════════════════════ PÁGINA 1 ══════════════════════════ */}
-      <div style={{ ...PAGE_STYLE, pageBreakAfter: 'always', breakAfter: 'page' }}>
+      <div className="print-clinic-page" style={{ ...PAGE_STYLE, pageBreakAfter: 'always', breakAfter: 'page' }}>
+        <ClinicWatermark logo={f.printWatermark} />
 
         {/* ── Masthead ─────────────────────────────────────────────── */}
         <div style={{ border: `1.5px solid ${BORDER}`, marginBottom: '10px' }}>
@@ -193,7 +195,8 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
       </div>
 
       {/* ══════════════════════════ PÁGINA 2 ══════════════════════════ */}
-      <div style={{ ...PAGE_STYLE, display: 'flex', flexDirection: 'column' }}>
+      <div className="print-clinic-page" style={{ ...PAGE_STYLE, display: 'flex', flexDirection: 'column' }}>
+        <ClinicWatermark logo={f.printWatermark} />
 
         {/* ── C) Exames subsidiários ───────────────────────────────── */}
         <SectionTitle>C) Exames subsidiários realizados (mais recentes):</SectionTitle>

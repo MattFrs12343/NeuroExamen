@@ -60,11 +60,12 @@ export function getOfflineDb(): Promise<IDBPDatabase> {
  * pisaría la edición offline con la versión vieja que todavía tiene el
  * servidor.
  */
-export async function cacheList<T extends { id: string }>(entity: OfflineEntity, records: T[]): Promise<void> {
+export async function cacheList<T extends { id: string }>(entity: OfflineEntity, records: T[]): Promise<T[]> {
   const db = await getOfflineDb();
   const tx = db.transaction(entity, 'readwrite');
   const existing = (await tx.store.getAll()) as CachedRecord[];
-  const pendingIds = new Set(existing.filter((r) => r._syncStatus === 'pending').map((r) => r.id));
+  const pending = existing.filter((r) => r._syncStatus === 'pending');
+  const pendingIds = new Set(pending.map((r) => r.id));
   for (const row of existing) {
     if (!pendingIds.has(row.id)) await tx.store.delete(row.id);
   }
@@ -74,6 +75,7 @@ export async function cacheList<T extends { id: string }>(entity: OfflineEntity,
     }
   }
   await tx.done;
+  return [...records.filter((record) => !pendingIds.has(record.id)), ...(pending as unknown as T[])];
 }
 
 export async function getCachedList<T>(entity: OfflineEntity): Promise<T[]> {

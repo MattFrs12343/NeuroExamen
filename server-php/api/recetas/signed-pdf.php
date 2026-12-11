@@ -17,6 +17,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/doctor.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -64,6 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $clinicWatermark = getUncapturedClinicWatermark($pdo, $r['clinic_name'] ?? null);
     // drawFooterText:true — mismo texto legal ICP-Brasil que Atestados/
     // Encaminhamentos/Fórmulas Infantis ("Assinado digitalmente conforme
     // ICP-Brasil (MP 2.200-2/2001) por NOME (CNPJ/CPF) em DD/MM/YYYY
@@ -104,7 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         footerFontPt: 6.0,
         footerBoxAlign: 'right',
         table: 'recetas',
-        id: $recetaId
+        id: $recetaId,
+        clinicWatermark: $clinicWatermark
     );
     exit;
 }

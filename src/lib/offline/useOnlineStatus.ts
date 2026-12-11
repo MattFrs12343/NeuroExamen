@@ -16,7 +16,7 @@ export interface OnlineStatus {
  * por este hook, así que no hay un evento al que suscribirse — y contar
  * filas de un object store es barato.
  */
-export function useOnlineStatus(apiBase: string): OnlineStatus {
+export function useOnlineStatus(apiBase: string, onPatientsChanged: () => void): OnlineStatus {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -30,7 +30,7 @@ export function useOnlineStatus(apiBase: string): OnlineStatus {
     const stopSync = startSyncManager(apiBase, (syncing) => {
       setIsSyncing(syncing);
       void countPending().then(setPendingCount);
-    });
+    }, onPatientsChanged);
 
     void countPending().then(setPendingCount);
     const pollId = window.setInterval(() => {
@@ -43,7 +43,7 @@ export function useOnlineStatus(apiBase: string): OnlineStatus {
       stopSync();
       window.clearInterval(pollId);
     };
-  }, [apiBase]);
+  }, [apiBase, onPatientsChanged]);
 
   return { isOnline, isSyncing, pendingCount };
 }

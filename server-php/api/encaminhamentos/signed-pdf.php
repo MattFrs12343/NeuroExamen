@@ -26,6 +26,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/doctor.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -73,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $clinicWatermark = getUncapturedClinicWatermark($pdo, $e['clinic_name'] ?? null);
     // NeuroMobius: mantiene el comportamiento de producción (la plantilla
     // oculta el pie decorativo al firmar y el backend dibuja el texto/QR legal
     // con el mismo posicionamiento que en producción).
@@ -93,7 +95,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             footerFontPt: 6.5,
             footerBoxAlign: 'left',
             table: 'encaminhamentos',
-            id: $encId
+            id: $encId,
+            clinicWatermark: $clinicWatermark
         );
     } else {
         // NO se pasa contentHeightsMm acá (a diferencia de Pedidos): el
@@ -125,7 +128,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             footerFontPt: 6.5,
             footerBoxAlign: 'left',
             table: 'encaminhamentos',
-            id: $encId
+            id: $encId,
+            clinicWatermark: $clinicWatermark
         );
     }
     exit;

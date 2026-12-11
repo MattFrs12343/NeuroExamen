@@ -88,12 +88,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $printMode = 'both';
     }
 
+    $clinicWatermark = $printMode !== 'justification'
+        ? getUncapturedClinicWatermark($pdo, $o['clinic_name'] ?? null) : null;
+
     // Sin lista de exámenes (llamador viejo), sin ningún especializado en
     // este pedido, o en modo "solo pedido": camino de siempre — todas las
     // páginas capturadas se importan tal cual (ver signUploadedPdf()).
     // Nuevo layout (spec dessing): el pie/QR legal ya va en la plantilla.
     if (!$examIds || !$hasSpecialized || $printMode === 'order') {
-        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId);
+        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId, $clinicWatermark);
         exit;
     }
 
@@ -155,6 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $size = $pdf->getTemplateSize($templateId);
                 $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
                 $pdf->useTemplate($templateId);
+                drawImportedClinicWatermark($pdf, $clinicWatermark);
 
                 // Nuevo layout (spec dessing): el pie legal/QR ya está renderizado
                 // en la plantilla capturada de la hoja de pedido. No sobreimprimir.

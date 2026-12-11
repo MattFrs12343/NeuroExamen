@@ -23,6 +23,8 @@ require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/doctor.php';
 require_once __DIR__ . '/../../lib/richText.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
+require_once __DIR__ . '/../../lib/laudoWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -300,11 +302,13 @@ $htmlAvaliador = '<p style="text-align:center;font-size:9pt;margin:8mm 0 0 0;">'
     . '<p style="text-align:center;font-size:8pt;color:' . $MUTED . ';margin:1mm 0 0 0;border-top:0.3mm solid ' . $LINE . ';padding-top:1mm;">Avaliador — Assinatura e carimbo</p>';
 
 // ------------------------------------------------------------------
-$pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+$logoData = getOrderClinicLogoDataUri($pdo, $f['institution_name'] ?? null);
+$pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->wmBin = $logoData ? (base64_decode(substr($logoData, strpos($logoData, ',') + 1), true) ?: null) : null;
 $pdf->SetCreator('NeuroExames');
 $pdf->SetAuthor(DOCTOR_NAME);
 $pdf->SetTitle('Fórmulas Infantis Especiais - ' . $f['patient_name']);
-$pdf->setPrintHeader(false);
+$pdf->setPrintHeader(true);
 $pdf->setPrintFooter(false);
 $leftMargin  = 14;
 $rightMargin = 14;

@@ -477,6 +477,28 @@ function respondVerificationInfo(array $row): void {
     exit;
 }
 
+/** Adds the clinic logo to an imported page when it was absent from the browser capture. */
+function drawImportedClinicWatermark(TCPDF $pdf, ?string $logoBytes): void {
+    if ($logoBytes === null) return;
+    $size = @getimagesizefromstring($logoBytes);
+    if (!$size || !$size[0] || !$size[1]) return;
+    $type = match ($size[2]) {
+        IMAGETYPE_PNG => 'PNG',
+        IMAGETYPE_JPEG => 'JPEG',
+        default => null,
+    };
+    if ($type === null) return;
+
+    $pageWidth = $pdf->getPageWidth();
+    $pageHeight = $pdf->getPageHeight();
+    $scale = min(min(140, $pageWidth * 0.9) / $size[0], ($pageHeight * 0.52) / $size[1]);
+    $width = $size[0] * $scale;
+    $height = $size[1] * $scale;
+    $pdf->SetAlpha(0.06);
+    $pdf->Image('@' . $logoBytes, ($pageWidth - $width) / 2, ($pageHeight - $height) / 2, $width, $height, $type);
+    $pdf->SetAlpha(1.0);
+}
+
 /**
  * Firma un PDF que el NAVEGADOR ya armó (capturando la plantilla real de
  * impresión con html2canvas+jsPDF — ver src/lib/pdfCapture.ts) en vez de
@@ -511,7 +533,7 @@ function respondVerificationInfo(array $row): void {
  * navegador, ya viene adentro de la imagen capturada) — sólo omite el texto
  * de aviso legal impreso en la página.
  */
-function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPages, ?array $contentHeightsMm = null, bool $drawFooterText = true, float $footerFromBottomMm = 35.0, ?float $footerBoxWidthMm = null, float $footerFontPt = 7.0, string $footerBoxAlign = 'right', ?string $table = null, ?string $id = null): void {
+function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPages, ?array $contentHeightsMm = null, bool $drawFooterText = true, float $footerFromBottomMm = 35.0, ?float $footerBoxWidthMm = null, float $footerFontPt = 7.0, string $footerBoxAlign = 'right', ?string $table = null, ?string $id = null, ?string $clinicWatermark = null): void {
     $bytes = file_get_contents('php://input');
     if (!$bytes) {
         header('Content-Type: application/json');
@@ -553,6 +575,7 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
         $size       = $pdf->getTemplateSize($templateId);
         $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
         $pdf->useTemplate($templateId);
+        drawImportedClinicWatermark($pdf, $clinicWatermark);
 
         if ($drawFooterText && ($signAllPages || $i === $pageCount)) {
             $contentH     = $contentHeightsMm[$i - 1] ?? null;

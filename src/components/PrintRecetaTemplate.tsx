@@ -1,3 +1,4 @@
+import { ClinicWatermark } from './ClinicWatermark';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -65,7 +66,7 @@ export const PrintRecetaTemplate: React.FC = () => {
   return (
     <div className="print-area print-area-receta" style={{ display: 'none', backgroundColor: '#fff' }}>
       {Array.from({ length: recetaPrintCopies }).map((_, pageIdx) => (
-      <div key={pageIdx} style={{
+      <div key={pageIdx} className="print-clinic-page" style={{
         fontFamily: 'Arial, sans-serif',
         backgroundColor: '#fff',
         color: BLACK,
@@ -90,6 +91,8 @@ export const PrintRecetaTemplate: React.FC = () => {
         display: 'flex',
         flexDirection: 'column',
       }}>
+
+        <ClinicWatermark logo={receta.printWatermark} />
 
         {/* LOGO + TITLE */}
         <div style={{ textAlign: 'center', marginBottom: '10px' }}>

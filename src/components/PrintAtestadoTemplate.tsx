@@ -1,3 +1,4 @@
+import { ClinicWatermark } from './ClinicWatermark';
 import React, { useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { DOCTOR_NAME, DOCTOR_CRM, DOCTOR_ADDRESS } from '../lib/doctor';
@@ -53,7 +54,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
 
   return (
     <div className="print-area print-area-atestado" style={{ display: 'none', backgroundColor: '#fff' }}>
-      <div style={{
+      <div className="print-clinic-page" style={{
         fontFamily: 'Arial, sans-serif',
         backgroundColor: '#fff',
         color: INK,
@@ -70,6 +71,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
         display: 'flex',
         flexDirection: 'column',
       }}>
+        <ClinicWatermark logo={a.printWatermark} />
 
         {/* ══ 1. EMISOR — CLÍNICA ════════════════════════════════════════ */}
         {hasClinic && (

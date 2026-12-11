@@ -1,3 +1,4 @@
+import { ClinicWatermark } from './ClinicWatermark';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -66,7 +67,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
 
   return (
     <div className="print-area print-area-encaminhamento" style={{ display: 'none', backgroundColor: '#fff' }}>
-      <div style={{
+      <div className="print-clinic-page" style={{
         fontFamily: 'Arial, sans-serif',
         backgroundColor: '#fff',
         color: BODY,
@@ -77,6 +78,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
         flexDirection: 'column',
       }}>
 
+        <ClinicWatermark logo={selectedEncaminhamentoForPrint.printWatermark} />
         {/* Header institucional */}
         {p.printHeaderVariant === 'gradient' ? (
           <div style={{
@@ -169,7 +171,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
           {t('print_encaminhamento_intro')}
         </p>
 
-        <div style={{ border: `1px solid ${LINE}`, borderRadius: '8px', backgroundColor: '#fff', minHeight: '170px', padding: '14px 16px', marginBottom: '30px' }}>
+        <div style={{ border: `1px solid ${LINE}`, borderRadius: '8px', backgroundColor: selectedEncaminhamentoForPrint.printWatermark ? 'rgba(255, 255, 255, 0.3)' : '#fff', minHeight: '170px', padding: '14px 16px', marginBottom: '30px' }}>
           <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11.5px', color: BODY, lineHeight: 1.7, whiteSpace: 'pre-wrap' }} html={enc.motivo || ''} />
         </div>
 
@@ -319,7 +321,7 @@ const NeuroisbeSpecTemplate: React.FC = () => {
   return (
     <div className="print-area print-area-encaminhamento" style={{ display: 'none', backgroundColor: COLORS.white }}>
       <div
-        className="spec-a4-page"
+        className="spec-a4-page print-clinic-page"
         style={{
           width: MM(210),
           height: MM(297),
@@ -333,6 +335,7 @@ const NeuroisbeSpecTemplate: React.FC = () => {
           overflow: 'hidden',
         }}
       >
+        <ClinicWatermark logo={selectedEncaminhamentoForPrint.printWatermark} />
         {/* 1. Cabeçalho */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
@@ -378,7 +381,7 @@ const NeuroisbeSpecTemplate: React.FC = () => {
 
         {/* 4. Especialidade(s) solicitada(s) */}
         <div style={{ height: MM(8.5) }} />
-        <div style={{ backgroundColor: COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.3)} ${MM(6.3)}` }}>
+        <div style={{ backgroundColor: selectedEncaminhamentoForPrint.printWatermark ? 'rgba(244, 246, 248, 0.45)' : COLORS.highlightBg, border: `0.26mm solid ${COLORS.border}`, borderRadius: MM(2.6), padding: `${MM(5.3)} ${MM(6.3)}` }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: MM(4) }}>
             <SectionTitle>Especialidade solicitada</SectionTitle>
             <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, flexShrink: 0 }}>Avaliação com laudo</div>

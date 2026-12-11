@@ -15,6 +15,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/doctor.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -62,6 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $clinicWatermark = getUncapturedClinicWatermark($pdo, $r['clinic_name'] ?? null);
     // Novo layout spec (Receita Médica): o rodapé de assinatura digital/QR já
     // está na plantilla capturada. Não desenhar footer por cima para evitar
     // duplicação/sobreposição.
@@ -76,7 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         footerFontPt: 6.5,
         footerBoxAlign: 'left',
         table: 'receituarios',
-        id: $id
+        id: $id,
+        clinicWatermark: $clinicWatermark
     );
     exit;
 }

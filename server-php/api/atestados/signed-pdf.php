@@ -12,6 +12,8 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/richText.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
+require_once __DIR__ . '/../../lib/laudoWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -209,11 +211,13 @@ $htmlDoctor .= '<p style="text-align:center;font-size:7pt;color:' . $FAINT . ';m
 // ------------------------------------------------------------------
 // PDF con TCPDF + firma digital
 // ------------------------------------------------------------------
-$pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+$logoData = getOrderClinicLogoDataUri($pdo, $a['clinic_name'] ?? null);
+$pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->wmBin = $logoData ? (base64_decode(substr($logoData, strpos($logoData, ',') + 1), true) ?: null) : null;
 $pdf->SetCreator('NeuroExames');
 $pdf->SetAuthor($a['doctor_name'] ?: 'NeuroExames');
 $pdf->SetTitle('Atestado Médico - ' . $a['patient_name']);
-$pdf->setPrintHeader(false);
+$pdf->setPrintHeader(true);
 $pdf->setPrintFooter(false);
 // Márgenes generosos a propósito — es lo que hace que la plantilla se lea
 // minimalista en vez de apretada, más que cualquier ajuste de colores/cajas.
