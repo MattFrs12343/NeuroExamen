@@ -162,3 +162,14 @@ Authorization: Bearer <token>
 - Consultas con PDO + prepared statements (seguro contra SQL injection)
 - Campos JSON (`customExams`, `examDescriptions`) almacenados como JSON en MySQL 5.7+
 - El `.htaccess` requiere que Apache tenga `mod_rewrite` activado (estándar en cPanel)
+
+## Registro del despliegue de recetas del 14 de diciembre de 2026
+
+- **Rama:** `codex/mejoras-panel-pedidos-laudos`. **Commit que reproduce el código publicado:** `ff32667882a27835e61af311a5d900fa4cf1d311`. Incluye el ajuste de firma digital que ya estaba activo y la corrección de dos vías, orden y búsqueda de recetas. Este registro se agregó después.
+- **Compilación:** dependencias del lockfile, TypeScript y Vite con la API de producción. El bundle publicado es `assets/index-C-vIf09c.js`.
+- **Pruebas:** pasaron 17 pruebas de formulario y plantillas de recetas. Se comprobó por SHA-256 la coincidencia del HTML, el service worker y los recursos compilados (152 archivos en total), además de los siete PHP de recetas y de firma reconciliados. También se verificaron por HTTPS el HTML, el service worker y el bundle. Las rutas de recetas y firma respondieron HTTP 401 sin sesión.
+- **Migración:** `sql/migration_receta_especial_via2.sql`. Se verificó que ambas tablas de recetas tienen `via2` con valor predeterminado `0`. Las recetas antiguas requieren guardar la preferencia si se desean dos vías. El cambio de esquema agrega una columna y conserva los campos existentes.
+- **Respaldo de archivos:** `~/neuro-vias.MrNfnX/backup/` en el servidor. Contiene `index.html`, `sw.js`, `api/recetas/index.php` y `api/recetas-especiais/{index,signed-pdf}.php`. Se comprobó que los cinco archivos existen y son legibles. El SHA-256 del `index.html` previo es `5976ef91705805a0b1bca3d94791db042050b56a9ddfa2dd16cd79d12ae0a755`.
+- **Recuperación:** restaurar `index.html` y `sw.js` en `public_html/` y los tres PHP, con sus rutas relativas, en `public_html/api/`. Conservar la columna adicional `via2` para preservar las preferencias que ya se hayan guardado. Después de restaurar, verificar la versión servida y comprobar guardado y reimpresión con una sesión autorizada.
+- **Prueba en Chrome con API simulada:** con una sesión ficticia, el formulario no controlado envió el primer guardado y mostró el error HTTP 422 simulado. El reintento inmediato no envió un segundo POST. El efecto de inicialización del formulario vuelve a limpiar la prescripción cuando cambian sus dependencias de pacientes y recetas durante la actualización de la lista. Queda pendiente corregir y repetir el reintento, y probar el mismo flujo con sesión real autorizada.
+- **Pendiente:** no quedó evidencia de un respaldo de base de datos anterior a la migración. Tampoco se emitieron recetas reales ni se verificó una firma con el certificado del médico para esta auditoría.
