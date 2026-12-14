@@ -185,13 +185,17 @@ export const NewReceta: React.FC = () => {
     setLastClinicName(name); // global shared
   };
 
-  // Prefill en modo edición
+  // Inicializa al cambiar de receta, sin pisar el borrador al refrescar las listas.
+  const initializedRecetaId = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    const recetaId = activeRecetaForEdit?.id ?? null;
+    if (initializedRecetaId.current === recetaId) return;
+    initializedRecetaId.current = recetaId;
     if (activeRecetaForEdit) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- prefills the whole form from the edit target; too many fields to safely move to render-phase
       setPatientId(activeRecetaForEdit.patientId);
       const p = patients.find(p => p.id === activeRecetaForEdit.patientId);
-      if (p) setPatQuery(p.name);
+      setPatQuery(p?.name || activeRecetaForEdit.patientName || '');
       setRecetaDate(activeRecetaForEdit.date || '');
       setNoDate(!activeRecetaForEdit.date);
       setPatientAddress(activeRecetaForEdit.patientAddress || p?.address || getLastKnownPatientAddress(activeRecetaForEdit.patientId));
@@ -242,11 +246,25 @@ export const NewReceta: React.FC = () => {
   const handleUpdateLine = (id: string, text: string) => setMedications(prev => prev.map(m => m.id === id ? { ...m, text } : m));
 
   const [signing, setSigning] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const saveInProgress = useRef(false);
 
   const handleSave = async (action: 'save' | 'print' | 'sign-print') => {
+    if (saveInProgress.current) return;
     if (!patQuery.trim())     { alert(t('new_order_validation_pat'));  return; }
     if (!medications.length)  { alert(t('receta_validation_meds'));    return; }
 
+    saveInProgress.current = true;
+    setSaving(true);
+    try {
+      await saveReceta(action);
+    } finally {
+      saveInProgress.current = false;
+      setSaving(false);
+    }
+  };
+
+  const saveReceta = async (action: 'save' | 'print' | 'sign-print') => {
     let fPid = patientId;
     let fPatient = selectedPatient;
     const trimmedAddress = patientAddress.trim();
@@ -259,6 +277,7 @@ export const NewReceta: React.FC = () => {
         try {
           const created = await addPatient({ name: cleanName(patQuery), address: trimmedAddress || undefined, identityCard: trimmedCpf || undefined });
           fPid = created.id; fPatient = created;
+          setPatientId(created.id);
         } catch (e) { alert(t('save_error_msg', { message: getErrorMessage(e) })); return; }
       }
     }
@@ -686,16 +705,16 @@ export const NewReceta: React.FC = () => {
           </PanelCard>
 
           <div className="space-y-2">
-            <button type="button" onClick={() => handleSave('save')}
+            <button type="button" onClick={() => handleSave('save')} disabled={saving}
               className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-bold shadow-sm hover:shadow-md transition-all">
               <Check size={17} strokeWidth={2.5} />
               {t('save')}
             </button>
-            <button type="button" onClick={() => handleSave('print')}
+            <button type="button" onClick={() => handleSave('print')} disabled={saving}
               className="flex items-center justify-center gap-2 w-full h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-sm font-semibold transition-all">
               {t('save_and_print')}
             </button>
-            <button type="button" onClick={() => handleSave('sign-print')} disabled={signing}
+            <button type="button" onClick={() => handleSave('sign-print')} disabled={saving}
               className="flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
               <FileSignature size={16} className={signing ? 'animate-pulse' : ''} />
               {signing ? t('sign_print_loading') : t('save_sign_print')}
