@@ -96,7 +96,11 @@ export const PrintRecetaTemplate: React.FC = () => {
 
         {/* LOGO + TITLE */}
         <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-          <img src={cerebroLogo} alt="NeuroExames" style={{ width: '56px', height: '56px', objectFit: 'contain', display: 'inline-block' }} />
+          {receta.printWatermark ? (
+            <img src={receta.printWatermark} alt={receta.clinicName || ''} style={{ maxWidth: '55mm', maxHeight: '20mm', width: 'auto', height: 'auto', objectFit: 'contain', display: 'inline-block' }} />
+          ) : (
+            <img src={cerebroLogo} alt="NeuroExames" style={{ width: '56px', height: '56px', objectFit: 'contain', display: 'inline-block' }} />
+          )}
         </div>
         <div style={{ textAlign: 'center', marginBottom: '6px' }}>
           <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', color: BLUE }}>
