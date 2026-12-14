@@ -139,6 +139,7 @@ export interface MedicationLine {
 }
 
 export interface Receta extends OfflineSyncable {
+  via2?: boolean;
   id: string;
   patientId: string;
   patientName: string;
@@ -174,6 +175,7 @@ export interface Receta extends OfflineSyncable {
  * (PRESCRIÇÃO). Ver RecetasEspeciaisList.tsx / NewRecetaEspecial.tsx.
  */
 export interface RecetaEspecial {
+  via2?: boolean;
   id: string;
   /** Número oficial ANVISA (pool SNCR/RCE-RET) — null hasta que haya stock. */
   anvisaNumero?: string | null;

@@ -1132,6 +1132,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     clinicCnpj?: string;
     patientAddress?: string;
     patientCpf?: string;
+    via2?: boolean;
     patientPhone?: string;
     observations?: string;
     medications: MedicationLine[];
@@ -1167,6 +1168,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       patientAddress: updated.patientAddress || null,
       patientCpf: updated.patientCpf || null,
       observations: updated.observations || null,
+      via2: updated.via2,
       medications: updated.medications,
       patientPhone: updated.patientPhone || null,
     };
@@ -1314,8 +1316,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     });
     const resData = await res.json();
     if (!res.ok) throw new Error(resData.error || 'Error al registrar receita.');
-    await refreshRecetasEspeciais();
-    return resData as RecetaEspecial;
+    const saved = normalizeRecetaEspecialMedicationFields(normalizePatientNameFields(resData)) as RecetaEspecial;
+    setRecetasEspeciais(prev => [saved, ...prev.filter(record => record.id !== saved.id)]);
+    return saved;
   };
 
   const updateRecetaEspecial = async (updated: RecetaEspecial): Promise<void> => {
@@ -1329,7 +1332,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Error al actualizar receita.');
-    await refreshRecetasEspeciais();
+    const saved = normalizeRecetaEspecialMedicationFields(normalizePatientNameFields(data)) as RecetaEspecial;
+    setRecetasEspeciais(prev => prev.map(record => record.id === saved.id ? saved : record));
   };
 
   const deleteRecetaEspecial = async (id: string): Promise<void> => {
@@ -1621,7 +1625,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setSelectedFormulaLeiteForPrint(null);
     setSelectedReceituarioForPrint(null);
     setOrderPendingPrintSelection(null);
-    setSelectedRecetaForPrint(await withClinicWatermark(receta, receta.clinicName));
+    const branded = await withClinicWatermark(receta, receta.clinicName);
+    setRecetaPrintCopies(receta.via2 ? 2 : 1);
+    setSelectedRecetaForPrint(branded);
     setActivePrintTarget('receta');
     printAfterRender();
   };
@@ -1682,6 +1688,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       } catch { /* sin logo: header del médico */ }
     }
 
+    setRecetaPrintCopies(receta.via2 ? 2 : 1);
     setSelectedRecetaEspecialForPrint(toPrint);
     setActivePrintTarget('receta-especial');
     printAfterRender();
@@ -1888,11 +1895,10 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         setSelectedOrderForPrint(null);
         setSelectedEncaminhamentoForPrint(null);
         setSelectedReceituarioForPrint(null);
-        // recetaPrintCopies NO se toca acá: respeta lo que haya puesto el
-        // llamador (el checkbox "imprimir 2 vías" de NewReceta.tsx antes de
-        // llamar a esta función, o el valor por defecto 1 si viene del
-        // listado, que no expone ese checkbox).
-        setSelectedRecetaForPrint(await withClinicWatermark(record as Receta, (record as Receta).clinicName));
+        const receta = record as Receta;
+        const branded = await withClinicWatermark(receta, receta.clinicName);
+        setRecetaPrintCopies(receta.via2 ? 2 : 1);
+        setSelectedRecetaForPrint(branded);
       } else if (kind === 'encaminhamento') {
         setSelectedOrderForPrint(null);
         setSelectedRecetaForPrint(null);
@@ -1929,7 +1935,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
           return !!image && image.complete && image.naturalWidth > 0;
         });
 
-        let captured: { blob: Blob; pageHeightsMm: number[] };
+        let captured: Awaited<ReturnType<typeof capturePrintAreaToPdf>>;
         try {
           captured = await capturePrintAreaToPdf(kind);
         } finally {
@@ -1943,6 +1949,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
           contentHeights: captured.pageHeightsMm.map(h => h.toFixed(1)).join(','),
         };
         if (clinicWatermarkEmbedded) signQuery.clinicWatermark = 'embedded';
+        if (captured.signaturePanels?.some(Boolean)) {
+          signQuery.signaturePanels = JSON.stringify(captured.signaturePanels);
+        }
         // El servidor necesita la lista ORDENADA de exámenes del pedido para
         // saber dónde intercalar los documentos especiales (Dinamômetro/
         // Estesiômetro/Equilíbrio, generados de cero con TCPDF) entre las

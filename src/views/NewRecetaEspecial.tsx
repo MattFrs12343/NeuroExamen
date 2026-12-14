@@ -48,7 +48,7 @@ export const NewRecetaEspecial: React.FC = () => {
     recetaEspecialTemplate, setRecetaEspecialTemplate,
     triggerDirectPrintRecetaEspecial, addRecetaEspecial, updateRecetaEspecial,
     getLastKnownPatientPhone, getLastKnownPatientAddress,
-    lastClinicName, setLastClinicName, setRecetaPrintCopies,
+    lastClinicName, setLastClinicName,
   } = useApp();
 
   const isEdit = !!activeRecetaEspecialForEdit;
@@ -67,7 +67,7 @@ export const NewRecetaEspecial: React.FC = () => {
   //    prévia local; o PDF oficial assinado pela ANVISA não é tocado). ──────
   const [printDate,      setPrintDate]      = useState('');
   const [noDate,          setNoDate]         = useState(false);
-  const [printTwoCopies, setPrintTwoCopies] = useState(false);
+  const [printTwoCopies, setPrintTwoCopies] = useState(!!activeRecetaEspecialForEdit?.via2);
 
   const [medName,          setMedName]          = useState('');
   const [medConcentration, setMedConcentration] = useState('');
@@ -247,7 +247,7 @@ export const NewRecetaEspecial: React.FC = () => {
     const clinicProfile = selectedClinicProfile;
 
     const payload: Omit<RecetaEspecial, 'id' | 'createdBy'> = {
-      patientId: fPid,
+      patientId: fPid, via2: printTwoCopies,
       patientName: patQuery.trim(),
       patientIdentityCard: trimmedCpf || undefined,
       patientAddress: trimmedAddress || undefined,
@@ -288,7 +288,6 @@ export const NewRecetaEspecial: React.FC = () => {
           setSigning(false);
         }
       } else if (action === 'print') {
-        setRecetaPrintCopies(printTwoCopies ? 2 : 1);
         triggerDirectPrintRecetaEspecial({ ...saved, printDate: noDate ? null : (printDate || null) });
       } else {
         alert(isEdit ? t('receta_especial_success_edit') : t('receta_especial_success'));

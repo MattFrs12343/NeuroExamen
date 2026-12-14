@@ -64,9 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $clinicWatermark = getUncapturedClinicWatermark($pdo, $r['clinic_name'] ?? null);
-    // Novo layout spec (Receita Médica): o rodapé de assinatura digital/QR já
-    // está na plantilla capturada. Não desenhar footer por cima para evitar
-    // duplicação/sobreposição.
+    // O QR fica na captura; o servidor completa os dados no bloco reservado.
     signUploadedPdf(
         'receituario_' . $id . '_assinado.pdf',
         DOCTOR_NAME,
@@ -79,7 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         footerBoxAlign: 'left',
         table: 'receituarios',
         id: $id,
-        clinicWatermark: $clinicWatermark
+        clinicWatermark: $clinicWatermark,
+        verification: capturedSignatureDetails($r)
     );
     exit;
 }

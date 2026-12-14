@@ -72,7 +72,7 @@ export const NewReceta: React.FC = () => {
     patients, recetas, clinicProfiles, addPatient, updatePatient,
     setCurrentView, activeRecetaForEdit, setActiveRecetaForEdit,
     triggerDirectPrintReceta, triggerSignAndPrint, addReceta, updateReceta,
-    setLastClinicName, lastClinicName, setRecetaPrintCopies,
+    setLastClinicName, lastClinicName,
     getLastKnownPatientPhone, getLastKnownPatientAddress,
   } = useApp();
 
@@ -104,7 +104,7 @@ export const NewReceta: React.FC = () => {
   const [patientAddress, setPatientAddress] = useState(''); // Endereço
   const [patientCpf, setPatientCpf] = useState(''); // CPF — texto libre
   const [patientPhone, setPatientPhone] = useState(''); // Teléfono — texto libre
-  const [printTwoCopies, setPrintTwoCopies] = useState(false); // Imprimir 2 vias
+  const [printTwoCopies, setPrintTwoCopies] = useState(!!activeRecetaForEdit?.via2); // Imprimir 2 vias
 
   // ── Prescrição ──────────────────────────────────────────────────────────
   const [observations,   setObservations]   = useState('');
@@ -280,7 +280,7 @@ export const NewReceta: React.FC = () => {
     }
 
     const payload = {
-      patientId: fPid, date: noDate ? undefined : (recetaDate.trim() || undefined),
+      patientId: fPid, via2: printTwoCopies, date: noDate ? undefined : (recetaDate.trim() || undefined),
       clinicName: clinicName.trim() || undefined,
       clinicSecretaria: clinicSecretaria.trim() || undefined,
       clinicSistema: clinicSistema.trim() || undefined,
@@ -303,14 +303,12 @@ export const NewReceta: React.FC = () => {
         saved = await addReceta(payload);
       }
       if (action === 'print') {
-        setRecetaPrintCopies(printTwoCopies ? 2 : 1);
         triggerDirectPrintReceta(saved);
       } else if (action === 'sign-print') {
         // Captura la plantilla real de impresión y la sube para firmar —
         // ver triggerSignAndPrint() en AppContext.tsx. Respeta la misma
         // preferencia de vías que "Imprimir" (antes se forzaba a 1 dentro
         // de triggerSignAndPrint sin importar este checkbox).
-        setRecetaPrintCopies(printTwoCopies ? 2 : 1);
         setSigning(true);
         try {
           await triggerSignAndPrint('receta', saved);

@@ -1,3 +1,4 @@
+import { SignatureVerificationDetails } from './SignatureVerificationDetails';
 import { ClinicWatermark } from './ClinicWatermark';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -254,7 +255,6 @@ const DOCTOR_NAME_DISPLAY = 'Dr. Juan Marcelo Cabello Merida';
 const DOCTOR_SPECIALTIES_LINE = 'Neurologia · Psiquiatria · Neuropediatria · Psiquiatria da Infância e Adolescência';
 const DOCTOR_CRM_DISPLAY = 'CRM-SP 161792';
 const DOCTOR_CNPJ_DISPLAY = 'CNPJ 23.420.313/0001-02';
-const SIGNER_LEGAL_NAME = 'Juan Marcelo Cabello Merida Ltda';
 
 const MM = (mm: number) => `${mm}mm`;
 
@@ -452,18 +452,7 @@ const NeuroisbeSpecTemplate: React.FC = () => {
             )}
           </div>
           <div style={{ width: MM(5.3), flexShrink: 0 }} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '9.75pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.3 }}>Documento assinado digitalmente</div>
-            <div style={{ height: MM(1.3) }} />
-            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.5 }}>
-              Conforme ICP-Brasil (MP 2.200-2/2001) por {SIGNER_LEGAL_NAME}. Verifique a autenticidade e a integridade em <span style={{ fontWeight: 500, color: COLORS.text }}>validar.iti.gov.br</span>.
-            </div>
-            <div style={{ height: MM(1.3) }} />
-            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.5 }}>
-              Código <span style={{ fontWeight: 500, color: COLORS.text }}>{isSigning && verificationToken ? verificationToken : (enc.code || '—')}</span>
-              {' · '}Acesso <span style={{ fontWeight: 500, color: COLORS.text }}>{isSigning && accessCode ? accessCode : (accessCode || '—')}</span>
-            </div>
-          </div>
+          <SignatureVerificationDetails signing={isSigning} code={enc.code} accessCode={accessCode} textColor={COLORS.text} secondaryColor={COLORS.secondary} />
         </div>
         <div style={{ height: MM(3), flexShrink: 0 }} />
       </div>

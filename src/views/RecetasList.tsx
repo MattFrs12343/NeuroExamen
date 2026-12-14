@@ -49,12 +49,17 @@ export const RecetasList: React.FC = () => {
   const filtered = useMemo(() => recetas.filter(r => {
     if (appliedPatient.trim()) {
       const q = normalizeSearchText(appliedPatient);
-      if (!normalizeSearchText(r.patientName).includes(q) && !normalizeSearchText(r.patientIdentityCard).includes(q)) return false;
+      const documentQuery = q.replace(/[^a-z0-9]/g, '');
+      const matchesDocument = documentQuery && [r.patientCpf, r.patientIdentityCard].some(
+        (value) => normalizeSearchText(value).replace(/[^a-z0-9]/g, '').includes(documentQuery),
+      );
+      if (!normalizeSearchText(r.patientName).includes(q) && !matchesDocument) return false;
     }
     if (appliedStart && (!r.date || r.date < appliedStart)) return false;
     if (appliedEnd   && (!r.date || r.date > appliedEnd))   return false;
     return true;
-  }), [recetas, appliedPatient, appliedStart, appliedEnd]);
+  }).sort((a, b) => Number(b.id.startsWith('temp-')) - Number(a.id.startsWith('temp-'))
+    || b.id.localeCompare(a.id, undefined, { numeric: true })), [recetas, appliedPatient, appliedStart, appliedEnd]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage   = Math.min(currentPage, totalPages);

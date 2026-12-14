@@ -499,6 +499,51 @@ function drawImportedClinicWatermark(TCPDF $pdf, ?string $logoBytes): void {
     $pdf->SetAlpha(1.0);
 }
 
+/** Reads the reserved footer positions and takes the actual verification codes from the DB row. */
+function capturedSignatureDetails(array $row): array {
+    $raw = $_GET['signaturePanels'] ?? '';
+    $panels = is_string($raw) ? json_decode($raw, true) : null;
+    return [
+        'panels' => is_array($panels) ? $panels : [],
+        'token' => (string) ($row['token'] ?? '—'),
+        'accessCode' => (string) ($row['access_code'] ?? '—'),
+    ];
+}
+
+/** Completes the text column beside the QR without rasterizing the signature details. */
+function drawCapturedSignaturePanel(TCPDF $pdf, array $verification, int $index, array $signer, string $signedAt): void {
+    $panel = $verification['panels'][$index] ?? null;
+    if (!is_array($panel) || !is_numeric($panel['x'] ?? null) || !is_numeric($panel['y'] ?? null)
+        || !is_numeric($panel['width'] ?? null)) return;
+
+    $x = max(0, (float) $panel['x']);
+    $y = max(0, min((float) $panel['y'], $pdf->getPageHeight() - 23));
+    $width = min((float) $panel['width'], $pdf->getPageWidth() - $x - 2);
+    if ($width < 40) return;
+
+    $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+    $autoBreak = $pdf->getAutoPageBreak();
+    $breakMargin = $pdf->getBreakMargin();
+    $padding = $pdf->getCellPaddings();
+    $pdf->SetAutoPageBreak(false);
+    $pdf->SetCellPaddings(0, 0, 0, 0);
+    $pdf->SetFont('freesans', 'B', 9.75);
+    $pdf->SetTextColor(20, 26, 34);
+    $pdf->MultiCell($width, 0, 'Documento assinado digitalmente', 0, 'L', false, 1, $x, $y);
+    $pdf->SetFont('freesans', '', 9);
+    $pdf->SetTextColor(79, 90, 104);
+    $description = 'Conforme ICP-Brasil (MP 2.200-2/2001) por <b>' . $escape($signer['name'])
+        . '</b> em ' . $escape($signedAt)
+        . '. Verifique a autenticidade e a integridade em <b>validar.iti.gov.br</b>.';
+    $pdf->writeHTMLCell($width, 0, $x, $pdf->GetY() + 1.3, $description, 0, 1, false, true, 'L');
+    $codes = 'Código <b>' . $escape($verification['token']) . '</b> · Acesso <b>'
+        . $escape($verification['accessCode']) . '</b>';
+    $pdf->writeHTMLCell($width, 0, $x, $pdf->GetY() + 1.3, $codes, 0, 1, false, true, 'L');
+    $pdf->SetCellPaddings($padding['L'], $padding['T'], $padding['R'], $padding['B']);
+    $pdf->SetTextColor(0, 0, 0);
+    $pdf->SetAutoPageBreak($autoBreak, $breakMargin);
+}
+
 /**
  * Firma un PDF que el NAVEGADOR ya armó (capturando la plantilla real de
  * impresión con html2canvas+jsPDF — ver src/lib/pdfCapture.ts) en vez de
@@ -533,7 +578,7 @@ function drawImportedClinicWatermark(TCPDF $pdf, ?string $logoBytes): void {
  * navegador, ya viene adentro de la imagen capturada) — sólo omite el texto
  * de aviso legal impreso en la página.
  */
-function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPages, ?array $contentHeightsMm = null, bool $drawFooterText = true, float $footerFromBottomMm = 35.0, ?float $footerBoxWidthMm = null, float $footerFontPt = 7.0, string $footerBoxAlign = 'right', ?string $table = null, ?string $id = null, ?string $clinicWatermark = null): void {
+function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPages, ?array $contentHeightsMm = null, bool $drawFooterText = true, float $footerFromBottomMm = 35.0, ?float $footerBoxWidthMm = null, float $footerFontPt = 7.0, string $footerBoxAlign = 'right', ?string $table = null, ?string $id = null, ?string $clinicWatermark = null, array $verification = []): void {
     $bytes = file_get_contents('php://input');
     if (!$bytes) {
         header('Content-Type: application/json');
@@ -569,6 +614,7 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
     }
 
     $sig = resolveSigner($fallbackName);
+    $signedAt = date('d/m/Y H:i:s');
 
     for ($i = 1; $i <= $pageCount; $i++) {
         $templateId = $pdf->importPage($i);
@@ -576,6 +622,7 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
         $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
         $pdf->useTemplate($templateId);
         drawImportedClinicWatermark($pdf, $clinicWatermark);
+        drawCapturedSignaturePanel($pdf, $verification, $i - 1, $sig, $signedAt);
 
         if ($drawFooterText && ($signAllPages || $i === $pageCount)) {
             $contentH     = $contentHeightsMm[$i - 1] ?? null;

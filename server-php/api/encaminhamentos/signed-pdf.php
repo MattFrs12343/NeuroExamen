@@ -78,9 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // NeuroMobius: mantiene el comportamiento de producción (la plantilla
     // oculta el pie decorativo al firmar y el backend dibuja el texto/QR legal
     // con el mismo posicionamiento que en producción).
-    // NeuroIsbe: usa el nuevo diseño (especificación), que ya renderiza el
-    // rodapé de firma digital dentro de la plantilla capturada; no dibujamos
-    // el pie por encima para evitar duplicados/sobrantes.
+    // NeuroIsbe: el QR queda en la captura y TCPDF completa el bloque reservado.
     $isNeuroIsbe = (($e['template_id'] ?? '') === 'neuroisbe');
 
     if ($isNeuroIsbe) {
@@ -96,7 +94,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             footerBoxAlign: 'left',
             table: 'encaminhamentos',
             id: $encId,
-            clinicWatermark: $clinicWatermark
+            clinicWatermark: $clinicWatermark,
+            verification: capturedSignatureDetails($e)
         );
     } else {
         // NO se pasa contentHeightsMm acá (a diferencia de Pedidos): el

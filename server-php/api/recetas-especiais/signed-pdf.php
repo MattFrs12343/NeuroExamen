@@ -70,7 +70,9 @@ resolveVerificationUrl($pdo, 'recetas_especiais', 'recetas-especiais', $recetaId
 // do usuário para Receita de Controle Especial. Allow-list estricta (1 o 2):
 // es la misma opción del checkbox "Imprimir 2 vias" del formulário, nunca
 // debería llegar otro valor, pero no hay que confiar en el query string.
-$vias = (isset($_GET['vias']) && (int) $_GET['vias'] === 2) ? 2 : 1;
+$vias = isset($_GET['vias'])
+    ? ((int) $_GET['vias'] === 2 ? 2 : 1)
+    : (!empty($r['via2']) ? 2 : 1);
 
 $INK       = [20, 26, 34];
 $SECONDARY = [79, 90, 104];

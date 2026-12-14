@@ -145,6 +145,17 @@ const fillMedAndSave = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 describe('NewReceta — Endereço do Paciente + CPF', () => {
+  it('guarda dos vías para las próximas impresiones de la receta', async () => {
+    const user = userEvent.setup();
+    render(<NewReceta />);
+    await user.type(screen.getByPlaceholderText('Buscar paciente...'), 'PACIENTE DE TESTE');
+    await user.click(screen.getByRole('checkbox', { name: 'receta_print_two_copies' }));
+    await fillMedAndSave(user);
+    await waitFor(() => {
+      expect(mock.addReceta).toHaveBeenCalledWith(expect.objectContaining({ via2: true }));
+    });
+  });
+
   it('guarda dirección y CPF cuando se crea un paciente NUEVO', async () => {
     const user = userEvent.setup();
     mock.addPatient.mockResolvedValue({

@@ -83,7 +83,7 @@ export const RecetasEspeciaisList: React.FC = () => {
   const handleSignPrint = async (receta: RecetaEspecial) => {
     setSigningId(receta.id);
     try {
-      await printSignedPdf('recetas-especiais', receta.id);
+      await printSignedPdf('recetas-especiais', receta.id, { vias: receta.via2 ? '2' : '1' });
     } catch (err) { alert(t('sign_pdf_error', { message: getErrorMessage(err) })); }
     finally { setSigningId(null); }
   };
