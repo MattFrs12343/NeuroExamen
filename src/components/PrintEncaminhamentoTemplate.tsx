@@ -101,7 +101,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
             {p.headerRightLogo && <img src={p.logo} alt={p.logoAlt} style={{ height: '34px', width: 'auto', objectFit: 'contain', display: 'block' }} />}
           </div>
         ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{ width: '50px', height: '50px', borderRadius: '50%', flexShrink: 0, overflow: 'hidden', backgroundColor: '#fff' }}>
                 <img src={p.mainLogo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -109,27 +109,25 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
               <div style={{ width: '1px', height: '42px', backgroundColor: SURFACE_BORDER }} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                 {p.headerSpecialties.map(s => (
-                  <span key={s} style={{ fontSize: '6.8px', fontWeight: 600, letterSpacing: '0.06em', color: SECONDARY, whiteSpace: 'nowrap' }}>{s}</span>
+                  <span key={s} style={{ fontSize: '8px', fontWeight: 600, letterSpacing: '0.06em', color: SECONDARY, whiteSpace: 'nowrap' }}>{s}</span>
                 ))}
               </div>
             </div>
             {p.headerRightLogo && (
-              <div style={{ paddingTop: '4px' }}>
-                <img src={p.logo} alt={p.logoAlt} style={{ height: '36px', width: 'auto', objectFit: 'contain', display: 'block' }} />
-              </div>
+              <img src={p.logo} alt={p.logoAlt} style={{ width: 'auto', height: '42px', maxWidth: '36%', objectFit: 'contain', display: 'block' }} />
             )}
           </div>
         )}
 
         {/* Título */}
-        <div style={{ textAlign: 'center', marginTop: '36px', marginBottom: '30px' }}>
+        <div style={{ textAlign: 'center', marginTop: '28px', marginBottom: '24px' }}>
           <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.14em', textTransform: 'uppercase', color: DARK }}>
             {t('print_encaminhamento_title')}
           </span>
         </div>
 
         {/* Especialistas */}
-        <div style={{ backgroundColor: SURFACE, border: `1px solid ${SURFACE_BORDER}`, borderRadius: '10px', padding: '18px 24px', marginBottom: '34px' }}>
+        <div style={{ backgroundColor: SURFACE, border: `1px solid ${SURFACE_BORDER}`, borderRadius: '10px', padding: '18px 24px', marginBottom: '24px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '28px', rowGap: '12px', alignItems: 'start' }}>
             {specialistsCatalog.map((s: any) => {
               const checked = Array.isArray(enc.specialists) && enc.specialists.includes(s.id);
@@ -168,11 +166,11 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
           <FieldLine label={t('print_encaminhamento_hd_label')} value={enc.hd} lineColor={LINE} secondary={SECONDARY} body={BODY} />
         </div>
 
-        <p style={{ margin: '30px 0 14px 0', fontSize: '11.5px', color: '#3B3B46', lineHeight: 1.6 }}>
+        <p style={{ margin: '24px 0 12px 0', fontSize: '11.5px', color: '#3B3B46', lineHeight: 1.6 }}>
           {t('print_encaminhamento_intro')}
         </p>
 
-        <div style={{ border: `1px solid ${LINE}`, borderRadius: '8px', backgroundColor: selectedEncaminhamentoForPrint.printWatermark ? 'rgba(255, 255, 255, 0.3)' : '#fff', minHeight: '170px', padding: '14px 16px', marginBottom: '30px' }}>
+        <div style={{ border: `1px solid ${LINE}`, borderRadius: '8px', backgroundColor: selectedEncaminhamentoForPrint.printWatermark ? 'rgba(255, 255, 255, 0.3)' : '#fff', minHeight: '150px', padding: '14px 16px', marginBottom: '24px' }}>
           <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11.5px', color: BODY, lineHeight: 1.7, whiteSpace: 'pre-wrap' }} html={enc.motivo || ''} />
         </div>
 
@@ -189,7 +187,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ marginTop: '34px' }}>
+        <div style={{ marginTop: '24px' }}>
           {p.footerContacts && !isSigning && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', paddingBottom: '18px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -216,7 +214,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
           )}
 
           {isSigning && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingBottom: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingBottom: '14px' }}>
               <VerificationQrCard qrContent={verificationQr!} token={verificationToken!} accessCode={enc?.accessCode} size="compact" dark={p.printQrDark} surface={SURFACE} surfaceBorder={SURFACE_BORDER} accent={PRIMARY} />
             </div>
           )}
