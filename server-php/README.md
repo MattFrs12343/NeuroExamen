@@ -212,3 +212,9 @@ Authorization: Bearer <token>
 - **Versión publicada.** Commit `6221171` de `codex/mejoras-panel-pedidos-laudos`, bundle `assets/index-DwItE-x6.js`. Se verificaron los archivos por SHA-256 y se cotejaron el HTML, el service worker y el bundle por HTTPS.
 - **Pruebas.** TypeScript y 13 pruebas de recetas. En Chrome con API simulada, la impresión y el PDF enviado a firma ocuparon dos páginas A4 para dos vías. Se comprobó el blanco de los márgenes laterales en ambas páginas de la captura de firma. Falta verificar la salida con un certificado real.
 - **Respaldo.** `/home1/juanma88/neuro-margin.y41SDf/backup/` contiene `index.html` y `sw.js`. Para recuperar la versión anterior, restaurar ambos en `public_html/` y verificar que el HTML sirva `assets/index-D-d5aZCF.js`.
+
+## Limpieza del marco en la captura para firma del 15 de diciembre de 2026
+
+- **Versión publicada.** Commit `22f0f79`, bundle `assets/index-CFoeXYeA.js`. Se verificaron los archivos por SHA-256 y por HTTPS.
+- **Pruebas.** TypeScript y 13 pruebas de recetas. En Chrome, en local y sobre producción, el PDF de dos vías se generó sin el marco gris reproducido en una captura de más de 297 mm. Se usaron datos ficticios, un marco de prueba y un servicio de firma simulado. Queda pendiente verificar con el certificado real.
+- **Respaldo y recuperación.** Restaurar `index.html` y `sw.js` desde `/home1/juanma88/neuro-frame.fBZlM3/backup/` a `public_html/`. La versión anterior usa `assets/index-DwItE-x6.js`.
