@@ -51,11 +51,21 @@ function removePrescriptionFrame(canvas: HTMLCanvasElement, page: HTMLElement) {
     const minimumShade = vertical ? 195 : 145;
     for (let line = Math.max(0, position - inset); line < Math.min(limit, position + inset + 1); line++) {
       const matches: number[] = [];
+      let consecutive = 0;
+      let longestRun = 0;
       for (let along = inset; along < inset + length; along++) {
         const offset = 4 * (vertical ? along * frame.width + line : line * frame.width + along);
-        if (isGray(offset, minimumShade)) matches.push(offset);
+        if (isGray(offset, minimumShade)) {
+          matches.push(offset);
+          consecutive++;
+          longestRun = Math.max(longestRun, consecutive);
+        } else {
+          consecutive = 0;
+        }
       }
-      if (matches.length >= length * minimum) lines.push(matches);
+      // The form boxes and QR can cover portions of a vertical frame edge.
+      const hasLongVerticalRun = vertical && longestRun >= length * 0.10;
+      if (hasLongVerticalRun || matches.length >= length * minimum) lines.push(matches);
     }
     return lines;
   };
