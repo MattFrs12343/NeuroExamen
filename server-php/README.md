@@ -218,3 +218,9 @@ Authorization: Bearer <token>
 - **Versión publicada.** Commit `22f0f79`, bundle `assets/index-CFoeXYeA.js`. Se verificaron los archivos por SHA-256 y por HTTPS.
 - **Pruebas.** TypeScript y 13 pruebas de recetas. En Chrome, en local y sobre producción, el PDF de dos vías se generó sin el marco gris reproducido en una captura de más de 297 mm. Se usaron datos ficticios, un marco de prueba y un servicio de firma simulado. Queda pendiente verificar con el certificado real.
 - **Respaldo y recuperación.** Restaurar `index.html` y `sw.js` desde `/home1/juanma88/neuro-frame.fBZlM3/backup/` a `public_html/`. La versión anterior usa `assets/index-DwItE-x6.js`.
+
+## Ajuste de detección del marco en la firma de recetas del 15 de diciembre de 2026
+
+- **Versión publicada.** Commit `4ff8497`, bundle `assets/index-Cioh3AOH.js`, cotejado por SHA-256 y HTTPS.
+- **Pruebas.** En el PDF firmado del reporte, la línea superior era más oscura que los laterales. En Chrome se reprodujeron esos tonos y se verificó la eliminación del marco en dos vías, en local y sobre producción con firma simulada. Pasaron 13 pruebas de recetas. Queda pendiente verificar con certificado real.
+- **Respaldo.** `/home1/juanma88/neuro-frame-tone.GC2BF5/backup/` conserva el HTML y el service worker de la versión previa, cuyo bundle es `assets/index-CFoeXYeA.js`.
