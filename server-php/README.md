@@ -200,3 +200,9 @@ Authorization: Bearer <token>
 - **Versión publicada.** Commit `0d9b972` de `codex/mejoras-panel-pedidos-laudos`, bundle `assets/index-DVe0Cf8N.js`. Se comprobó por SHA-256 el contenido desplegado y por HTTPS el HTML, el service worker y el bundle.
 - **Pruebas.** TypeScript y 15 pruebas de paginación. En Chrome se comprobó en local y sobre producción con API simulada un pedido con dirección larga. La impresión normal y el PDF que se envía a firma quedaron en una sola hoja A4. El nombre, la dirección y el teléfono se leen en líneas independientes. Queda pendiente verificar la firma con un certificado real.
 - **Respaldo.** `/home1/juanma88/neuro-order.SZLEFX/backup/` contiene `index.html` y `sw.js`. Para recuperar la versión anterior, restaurar ambos en `public_html/` y verificar que el HTML sirva `assets/index-Dsmm82_9.js`.
+
+## Ajuste del espaciado de recetas no controladas del 15 de diciembre de 2026
+
+- **Versión publicada.** Commit `e9252fd` de `codex/mejoras-panel-pedidos-laudos`, bundle `assets/index-D-d5aZCF.js`. Se verificaron los archivos por SHA-256 y se cotejaron el HTML, el service worker y el bundle por HTTPS.
+- **Pruebas.** TypeScript y 13 pruebas de recetas. En Chrome, tanto en local como en producción con API simulada, la impresión y el PDF enviado a firma conservaron dos páginas A4 para una receta ficticia con dos vías y saltos consecutivos. Queda pendiente verificar la firma con un certificado real.
+- **Respaldo.** `/home1/juanma88/neuro-spacing.Cf5svo/backup/` contiene `index.html` y `sw.js`. Para recuperar la versión anterior, restaurar ambos archivos en `public_html/` y verificar que el HTML sirva `assets/index-DVe0Cf8N.js`.
