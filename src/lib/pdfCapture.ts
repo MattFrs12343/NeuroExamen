@@ -18,8 +18,8 @@ export interface CapturedPdf {
 }
 
 // Some captures of the prescription contain a thin neutral-gray frame along
-// the content bounds. Require the top and both sides before touching pixels
-// so the individual form boxes and the verification card are preserved.
+// the content bounds. Match each edge independently because a stroke can
+// be partly hidden by the logo or a form box.
 function removePrescriptionFrame(canvas: HTMLCanvasElement, page: HTMLElement) {
   const content = page.querySelector('.print-receta-content');
   const context = canvas.getContext('2d');
@@ -62,10 +62,11 @@ function removePrescriptionFrame(canvas: HTMLCanvasElement, page: HTMLElement) {
 
   const upper = matchingLines(inset, false, 0.65);
   const sides = [matchingLines(inset, true, 0.35), matchingLines(right - left + inset, true, 0.35)];
-  if (!upper.length || sides.some(side => !side.length)) return;
-
   const lower = matchingLines(bottom - top + inset, false, 0.65);
-  for (const line of [...upper, ...sides.flat(), ...lower]) {
+  const lines = [...upper, ...sides.flat(), ...lower];
+  if (!lines.length) return;
+
+  for (const line of lines) {
     for (const offset of line) frame.data.fill(255, offset, offset + 3);
   }
   context.putImageData(frame, left - inset, top - inset);
