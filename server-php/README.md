@@ -206,3 +206,9 @@ Authorization: Bearer <token>
 - **Versión publicada.** Commit `e9252fd` de `codex/mejoras-panel-pedidos-laudos`, bundle `assets/index-D-d5aZCF.js`. Se verificaron los archivos por SHA-256 y se cotejaron el HTML, el service worker y el bundle por HTTPS.
 - **Pruebas.** TypeScript y 13 pruebas de recetas. En Chrome, tanto en local como en producción con API simulada, la impresión y el PDF enviado a firma conservaron dos páginas A4 para una receta ficticia con dos vías y saltos consecutivos. Queda pendiente verificar la firma con un certificado real.
 - **Respaldo.** `/home1/juanma88/neuro-spacing.Cf5svo/backup/` contiene `index.html` y `sw.js`. Para recuperar la versión anterior, restaurar ambos archivos en `public_html/` y verificar que el HTML sirva `assets/index-DVe0Cf8N.js`.
+
+## Ajuste del marco exterior de recetas no controladas del 15 de diciembre de 2026
+
+- **Versión publicada.** Commit `6221171` de `codex/mejoras-panel-pedidos-laudos`, bundle `assets/index-DwItE-x6.js`. Se verificaron los archivos por SHA-256 y se cotejaron el HTML, el service worker y el bundle por HTTPS.
+- **Pruebas.** TypeScript y 13 pruebas de recetas. En Chrome con API simulada, la impresión y el PDF enviado a firma ocuparon dos páginas A4 para dos vías. Se comprobó el blanco de los márgenes laterales en ambas páginas de la captura de firma. Falta verificar la salida con un certificado real.
+- **Respaldo.** `/home1/juanma88/neuro-margin.y41SDf/backup/` contiene `index.html` y `sw.js`. Para recuperar la versión anterior, restaurar ambos en `public_html/` y verificar que el HTML sirva `assets/index-D-d5aZCF.js`.
