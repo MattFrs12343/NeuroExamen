@@ -224,3 +224,9 @@ Authorization: Bearer <token>
 - **Versión publicada.** Commit `4ff8497`, bundle `assets/index-Cioh3AOH.js`, cotejado por SHA-256 y HTTPS.
 - **Pruebas.** En el PDF firmado del reporte, la línea superior era más oscura que los laterales. En Chrome se reprodujeron esos tonos y se verificó la eliminación del marco en dos vías, en local y sobre producción con firma simulada. Pasaron 13 pruebas de recetas. Queda pendiente verificar con certificado real.
 - **Respaldo.** `/home1/juanma88/neuro-frame-tone.GC2BF5/backup/` conserva el HTML y el service worker de la versión previa, cuyo bundle es `assets/index-CFoeXYeA.js`.
+
+## Limpieza individual de líneas grises en recetas del 15 de diciembre de 2026
+
+- Se publicó el commit `433efe8` y se verificó el bundle `assets/index-CIu4P-5B.js` por HTTPS y SHA-256 junto con el HTML y el service worker.
+- Pasaron 13 pruebas de recetas. Chrome verificó en local y sobre producción que se blanquean los píxeles grises de las líneas laterales reproducidas en dos vías, aunque falte la línea superior. La firma se simuló.
+- El respaldo `/home1/juanma88/neuro-line.kSZa3p/backup/` contiene el HTML y el service worker anteriores. Para recuperar esa versión, restaurarlos en `public_html/` y verificar que se sirva el bundle `assets/index-Cioh3AOH.js`.
