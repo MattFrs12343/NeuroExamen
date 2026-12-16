@@ -295,6 +295,11 @@ body[class*="capturing-"] .print-area * {
    necesita su alto real variable — ver signUploadedPdf() en signing.php). */
 body.capturing-receta .print-area-receta > div {
   min-height: 297mm;
+  padding-bottom: 0 !important;
+}
+
+body.capturing-receta .print-receta-content {
+  margin-bottom: 25mm !important;
 }
 
 /* Encaminhamentos, Pedidos y Receituário (nuevo layout spec A4 297mm, pie anclado): el

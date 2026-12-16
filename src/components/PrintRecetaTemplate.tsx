@@ -70,7 +70,9 @@ export const PrintRecetaTemplate: React.FC = () => {
         fontFamily: 'Arial, sans-serif',
         backgroundColor: '#fff',
         color: BLACK,
-        padding: '16mm 18mm',
+        border: 0,
+        outline: 0,
+        boxShadow: 'none',
         boxSizing: 'border-box',
         // breakAfter (estÃ¡ndar) + pageBreakAfter (legacy): el motor de
         // impresiÃ³n de Chrome (window.print()) ignora break-after en
@@ -93,156 +95,161 @@ export const PrintRecetaTemplate: React.FC = () => {
       }}>
 
         <ClinicWatermark logo={receta.printWatermark} />
-
-        {/* LOGO + TITLE */}
-        <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-          {receta.printWatermark ? (
-            <img src={receta.printWatermark} alt={receta.clinicName || ''} style={{ maxWidth: '55mm', maxHeight: '20mm', width: 'auto', height: 'auto', objectFit: 'contain', display: 'inline-block' }} />
-          ) : (
-            <img src={cerebroLogo} alt="NeuroExames" style={{ width: '56px', height: '56px', objectFit: 'contain', display: 'inline-block' }} />
-          )}
-        </div>
-        <div style={{ textAlign: 'center', marginBottom: '6px' }}>
-          <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', color: BLUE }}>
-            {t('print_receta_title')}
-          </span>
-        </div>
-        <div style={{ height: '3px', backgroundColor: BLUE, marginBottom: '16px', borderRadius: '1px' }} />
-
-        {/* EMISOR + VIAS */}
-        <div style={{
-          display: 'flex', justifyContent: 'space-between', gap: '16px',
-          border: '1px solid #D1D5DB', borderRadius: '6px', padding: '12px 14px', marginBottom: '14px',
+        <div className="print-receta-content" style={{
+          display: 'flex', flexDirection: 'column', flex: '1 0 auto',
+          margin: '16mm 18mm', border: 0, outline: 0, boxShadow: 'none',
         }}>
-          <div style={{ flex: 1 }}>
-            <p style={{ margin: '0 0 6px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              {t('print_receta_emitter')}
-            </p>
-            {receta.clinicName && (
-              <p style={{ margin: '0 0 3px 0', fontSize: '12px', fontWeight: 800, color: BLACK }}>{receta.clinicName.toUpperCase()}</p>
+
+          {/* LOGO + TITLE */}
+          <div style={{ textAlign: 'center', marginBottom: '10px' }}>
+            {receta.printWatermark ? (
+              <img src={receta.printWatermark} alt={receta.clinicName || ''} style={{ maxWidth: '55mm', maxHeight: '20mm', width: 'auto', height: 'auto', objectFit: 'contain', display: 'inline-block' }} />
+            ) : (
+              <img src={cerebroLogo} alt="NeuroExames" style={{ width: '56px', height: '56px', objectFit: 'contain', display: 'inline-block' }} />
             )}
-            {clinicSecretaria && (
-              <p style={{ margin: '0 0 2px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSecretaria.toUpperCase()}</p>
-            )}
-            {clinicSistema && (
-              <p style={{ margin: '0 0 4px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSistema.toUpperCase()}</p>
-            )}
-            {clinicAddress && <p style={{ margin: '0 0 2px 0', fontSize: '10px', color: '#374151', whiteSpace: 'pre-line' }}>{clinicAddress.toUpperCase()}</p>}
-            <div style={{ display: 'flex', gap: '14px', marginTop: '4px' }}>
-              {clinicPhone && (
-                <span style={{ fontSize: '10px', color: '#374151', whiteSpace: 'pre-line' }}>
-                  <strong>{t('receta_clinic_phone_label')}:</strong> {clinicPhone}
-                </span>
-              )}
-              {clinicCnpj && (
-                <span style={{ fontSize: '10px', color: '#374151' }}><strong>CNPJ:</strong> {clinicCnpj}</span>
-              )}
-            </div>
           </div>
-          <div style={{ minWidth: '190px', borderLeft: '1px solid #E5E7EB', paddingLeft: '14px' }}>
-            <ViaLabel label={t('print_receta_via1')} />
-            <ViaLabel label={t('print_receta_via2')} />
+          <div style={{ textAlign: 'center', marginBottom: '6px' }}>
+            <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', color: BLUE }}>
+              {t('print_receta_title')}
+            </span>
           </div>
-        </div>
+          <div style={{ height: '3px', backgroundColor: BLUE, marginBottom: '16px', borderRadius: '1px' }} />
 
-        {/* PACIENTE + FECHA */}
-        <div style={{ marginBottom: '14px', fontSize: '12px' }}>
-          <Field label={t('print_pat_info')} value={receta.patientName.toUpperCase()} />
-          <div style={{ display: 'flex', gap: '24px' }}>
-            <Field label={t('print_issue_date')} value={formattedDate} />
-            {receta.patientAddress && <Field label={t('print_receta_address')} value={receta.patientAddress} />}
-            {receta.patientCpf && <Field label={t('print_receta_cpf')} value={receta.patientCpf} />}
-          </div>
-        </div>
-
-        {/* PRESCRIÃ‡ÃƒO */}
-        <div style={{ marginBottom: '14px' }}>
-          <p style={{ margin: '0 0 8px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            {t('print_receta_med_table_med')}
-          </p>
-          <div style={{ border: '1px solid #D1D5DB', borderRadius: '6px', padding: '4px 0' }}>
-            {receta.medications.map((m, idx) => (
-              <div key={m.id} style={{
-                display: 'flex', gap: '10px', padding: '8px 12px',
-                borderBottom: idx === receta.medications.length - 1 ? 'none' : '1px solid #E5E7EB',
-              }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: BLUE, flexShrink: 0 }}>{idx + 1}.</span>
-                <RichText uppercase compactLines tag="p" style={{ margin: 0, fontSize: '11.5px', color: BLACK, lineHeight: '1.5', whiteSpace: 'pre-wrap' }} html={m.text} />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {receta.observations && (
-          <div style={{ marginBottom: '18px' }}>
-            <p style={{ margin: '0 0 4px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              {t('print_additional_obs')}
-            </p>
-            <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11px', fontStyle: 'italic', color: '#111' }} html={receta.observations} />
-          </div>
-        )}
-
-        {/* IDENTIFICACIÃ“N PACIENTE + PROVEEDOR */}
-        <div style={{ display: 'flex', gap: '14px', marginBottom: '18px' }}>
-          <div style={{ flex: 1, border: '1px solid #D1D5DB', borderRadius: '6px', padding: '12px 14px' }}>
-            <p style={{ margin: '0 0 10px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              {t('print_receta_patient_block')}
-            </p>
-            {/* Se completa a mano al momento de la dispensaciÃ³n — el documento (CPF) sÃ­ se precarga desde el formulario. */}
-            <Field label={t('print_pat_info')} value={receta.patientName.toUpperCase()} />
-            <Field label={t('print_receta_ident')} value={receta.patientCpf} />
-            <Field label={t('print_receta_org_emissor')} />
-            <Field label={t('print_receta_address')} />
-            <div style={{ display: 'flex', gap: '18px' }}>
-              <Field label={t('print_receta_city')} />
-              <Field label={t('print_receta_uf')} />
-            </div>
-          </div>
-          <div style={{ flex: 1, border: '1px solid #D1D5DB', borderRadius: '6px', padding: '12px 14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <p style={{ margin: '0 0 10px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              {t('print_receta_supplier_block')}
-            </p>
-            <div style={{ marginTop: 'auto' }}>
-              <div style={{ borderBottom: '1px solid #000', marginBottom: '6px', height: '28px' }} />
-              <p style={{ margin: 0, fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                {t('print_receta_pharma_sig')} — {t('date')}: ___/___/______
+          {/* EMISOR + VIAS */}
+          <div style={{
+            display: 'flex', justifyContent: 'space-between', gap: '16px',
+            border: '1px solid #D1D5DB', borderRadius: '6px', padding: '12px 14px', marginBottom: '14px',
+          }}>
+            <div style={{ flex: 1 }}>
+              <p style={{ margin: '0 0 6px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                {t('print_receta_emitter')}
               </p>
+              {receta.clinicName && (
+                <p style={{ margin: '0 0 3px 0', fontSize: '12px', fontWeight: 800, color: BLACK }}>{receta.clinicName.toUpperCase()}</p>
+              )}
+              {clinicSecretaria && (
+                <p style={{ margin: '0 0 2px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSecretaria.toUpperCase()}</p>
+              )}
+              {clinicSistema && (
+                <p style={{ margin: '0 0 4px 0', fontSize: '10.5px', fontWeight: 700, color: BLACK }}>{clinicSistema.toUpperCase()}</p>
+              )}
+              {clinicAddress && <p style={{ margin: '0 0 2px 0', fontSize: '10px', color: '#374151', whiteSpace: 'pre-line' }}>{clinicAddress.toUpperCase()}</p>}
+              <div style={{ display: 'flex', gap: '14px', marginTop: '4px' }}>
+                {clinicPhone && (
+                  <span style={{ fontSize: '10px', color: '#374151', whiteSpace: 'pre-line' }}>
+                    <strong>{t('receta_clinic_phone_label')}:</strong> {clinicPhone}
+                  </span>
+                )}
+                {clinicCnpj && (
+                  <span style={{ fontSize: '10px', color: '#374151' }}><strong>CNPJ:</strong> {clinicCnpj}</span>
+                )}
+              </div>
+            </div>
+            <div style={{ minWidth: '190px', borderLeft: '1px solid #E5E7EB', paddingLeft: '14px' }}>
+              <ViaLabel label={t('print_receta_via1')} />
+              <ViaLabel label={t('print_receta_via2')} />
             </div>
           </div>
-        </div>
 
-        {/* Empuja el bloque QR/firma al fondo real de la hoja cuando la
-            pÃ¡gina estÃ¡ forzada a 297mm (solo durante la captura de firma —
-            ver comentario en el div de la pÃ¡gina, arriba). En impresiÃ³n
-            normal se colapsa a 0 y no afecta nada. */}
-        <div style={{ flex: 1 }} />
-
-        {/* QR de verificaÃ§Ã£o (sÃ³ ao assinar) + FIRMA MÃ‰DICO — al firmar, la
-            lÃ­nea en blanco "Assinatura e Carimbo do MÃ©dico" se saca del
-            todo: el servidor dibuja ahÃ­ mismo (abajo a la derecha, caja
-            angosta) el texto legal ICP-Brasil real (firmante, CNPJ/CPF,
-            fecha/hora — drawSignatureFooter en lib/signing.php, con
-            footerBoxAlign:'right' para esta secciÃ³n). En impresiÃ³n normal
-            (sin firmar) la lÃ­nea en blanco se mantiene igual que siempre. */}
-        {(() => {
-          const isSigning = captureTarget === 'receta' && !!verificationQr && !!verificationToken;
-          return (
-            <div style={{ display: 'flex', justifyContent: isSigning ? 'flex-start' : 'flex-end', alignItems: 'flex-end', marginTop: '32px' }}>
-              {isSigning ? (
-                <VerificationQrCard qrContent={verificationQr!} token={verificationToken!} accessCode={receta?.accessCode} size="compact" />
-              ) : (
-                <div style={{ textAlign: 'center', minWidth: '260px' }}>
-                  <div style={{ height: '56px' }} />
-                  <div style={{ borderBottom: '2px solid #000', marginBottom: '8px', width: '100%' }} />
-                  <p style={{ margin: 0, fontSize: '10px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    {t('print_sign_label')}
-                  </p>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '10px', fontWeight: 700, color: GRAY }}>{DOCTOR_CRM}</p>
-                </div>
-              )}
+          {/* PACIENTE + FECHA */}
+          <div style={{ marginBottom: '14px', fontSize: '12px' }}>
+            <Field label={t('print_pat_info')} value={receta.patientName.toUpperCase()} />
+            <div style={{ display: 'flex', gap: '24px' }}>
+              <Field label={t('print_issue_date')} value={formattedDate} />
+              {receta.patientAddress && <Field label={t('print_receta_address')} value={receta.patientAddress} />}
+              {receta.patientCpf && <Field label={t('print_receta_cpf')} value={receta.patientCpf} />}
             </div>
-          );
-        })()}
+          </div>
+
+          {/* PRESCRIÃ‡ÃƒO */}
+          <div style={{ marginBottom: '14px' }}>
+            <p style={{ margin: '0 0 8px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {t('print_receta_med_table_med')}
+            </p>
+            <div style={{ border: '1px solid #D1D5DB', borderRadius: '6px', padding: '4px 0' }}>
+              {receta.medications.map((m, idx) => (
+                <div key={m.id} style={{
+                  display: 'flex', gap: '10px', padding: '8px 12px',
+                  borderBottom: idx === receta.medications.length - 1 ? 'none' : '1px solid #E5E7EB',
+                }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: BLUE, flexShrink: 0 }}>{idx + 1}.</span>
+                  <RichText uppercase compactLines tag="p" style={{ margin: 0, fontSize: '11.5px', color: BLACK, lineHeight: '1.5', whiteSpace: 'pre-wrap' }} html={m.text} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {receta.observations && (
+            <div style={{ marginBottom: '18px' }}>
+              <p style={{ margin: '0 0 4px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {t('print_additional_obs')}
+              </p>
+              <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11px', fontStyle: 'italic', color: '#111' }} html={receta.observations} />
+            </div>
+          )}
+
+          {/* IDENTIFICACIÃ“N PACIENTE + PROVEEDOR */}
+          <div style={{ display: 'flex', gap: '14px', marginBottom: '18px' }}>
+            <div style={{ flex: 1, border: '1px solid #D1D5DB', borderRadius: '6px', padding: '12px 14px' }}>
+              <p style={{ margin: '0 0 10px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {t('print_receta_patient_block')}
+              </p>
+              {/* Se completa a mano al momento de la dispensaciÃ³n — el documento (CPF) sÃ­ se precarga desde el formulario. */}
+              <Field label={t('print_pat_info')} value={receta.patientName.toUpperCase()} />
+              <Field label={t('print_receta_ident')} value={receta.patientCpf} />
+              <Field label={t('print_receta_org_emissor')} />
+              <Field label={t('print_receta_address')} />
+              <div style={{ display: 'flex', gap: '18px' }}>
+                <Field label={t('print_receta_city')} />
+                <Field label={t('print_receta_uf')} />
+              </div>
+            </div>
+            <div style={{ flex: 1, border: '1px solid #D1D5DB', borderRadius: '6px', padding: '12px 14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <p style={{ margin: '0 0 10px 0', fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                {t('print_receta_supplier_block')}
+              </p>
+              <div style={{ marginTop: 'auto' }}>
+                <div style={{ borderBottom: '1px solid #000', marginBottom: '6px', height: '28px' }} />
+                <p style={{ margin: 0, fontSize: '9px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  {t('print_receta_pharma_sig')} — {t('date')}: ___/___/______
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Empuja el bloque QR/firma al fondo real de la hoja cuando la
+              pÃ¡gina estÃ¡ forzada a 297mm (solo durante la captura de firma —
+              ver comentario en el div de la pÃ¡gina, arriba). En impresiÃ³n
+              normal se colapsa a 0 y no afecta nada. */}
+          <div style={{ flex: 1 }} />
+
+          {/* QR de verificaÃ§Ã£o (sÃ³ ao assinar) + FIRMA MÃ‰DICO — al firmar, la
+              lÃ­nea en blanco "Assinatura e Carimbo do MÃ©dico" se saca del
+              todo: el servidor dibuja ahÃ­ mismo (abajo a la derecha, caja
+              angosta) el texto legal ICP-Brasil real (firmante, CNPJ/CPF,
+              fecha/hora — drawSignatureFooter en lib/signing.php, con
+              footerBoxAlign:'right' para esta secciÃ³n). En impresiÃ³n normal
+              (sin firmar) la lÃ­nea en blanco se mantiene igual que siempre. */}
+          {(() => {
+            const isSigning = captureTarget === 'receta' && !!verificationQr && !!verificationToken;
+            return (
+              <div style={{ display: 'flex', justifyContent: isSigning ? 'flex-start' : 'flex-end', alignItems: 'flex-end', marginTop: '32px' }}>
+                {isSigning ? (
+                  <VerificationQrCard qrContent={verificationQr!} token={verificationToken!} accessCode={receta?.accessCode} size="compact" />
+                ) : (
+                  <div style={{ textAlign: 'center', minWidth: '260px' }}>
+                    <div style={{ height: '56px' }} />
+                    <div style={{ borderBottom: '2px solid #000', marginBottom: '8px', width: '100%' }} />
+                    <p style={{ margin: 0, fontSize: '10px', fontWeight: 700, color: GRAY, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      {t('print_sign_label')}
+                    </p>
+                    <p style={{ margin: '4px 0 0 0', fontSize: '10px', fontWeight: 700, color: GRAY }}>{DOCTOR_CRM}</p>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
       </div>
       ))}
     </div>
