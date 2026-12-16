@@ -194,3 +194,9 @@ Authorization: Bearer <token>
 - **Versión publicada.** Rama `codex/mejoras-panel-pedidos-laudos`, commit `ef3b4df775032251e85c3b66b7d4120c308e1a4c`, bundle `assets/index-Dsmm82_9.js`. La compilación del commit coincidió por SHA-256 con la versión probada.
 - **Pruebas.** TypeScript y nueve pruebas de perfiles. En Chrome, tanto en local como sobre producción con API simulada, la impresión normal y el PDF enviado a firma ocuparon una hoja A4 cada uno. Se revisaron las imágenes renderizadas de ambos PDF en local. Falta verificar la firma con un certificado real. Se comprobaron los archivos publicados por SHA-256 y se cotejaron por HTTPS el HTML, el service worker y el bundle. La API real devolvió HTTP 401 sin sesión.
 - **Respaldo y recuperación.** `/home1/juanma88/neuro-mobius.VARQqh/backup/` contiene `index.html` y `sw.js`. Para volver a la versión anterior, restaurar ambos archivos en `public_html/` y verificar que el HTML sirva `assets/index-F1AkspFf.js`. El despliegue conserva los archivos de configuración del servidor y no modifica el backend ni la base de datos.
+
+## Ajuste de los datos de clínica en pedidos impresos del 15 de diciembre de 2026
+
+- **Versión publicada.** Commit `0d9b972` de `codex/mejoras-panel-pedidos-laudos`, bundle `assets/index-DVe0Cf8N.js`. Se comprobó por SHA-256 el contenido desplegado y por HTTPS el HTML, el service worker y el bundle.
+- **Pruebas.** TypeScript y 15 pruebas de paginación. En Chrome se comprobó en local y sobre producción con API simulada un pedido con dirección larga. La impresión normal y el PDF que se envía a firma quedaron en una sola hoja A4. El nombre, la dirección y el teléfono se leen en líneas independientes. Queda pendiente verificar la firma con un certificado real.
+- **Respaldo.** `/home1/juanma88/neuro-order.SZLEFX/backup/` contiene `index.html` y `sw.js`. Para recuperar la versión anterior, restaurar ambos en `public_html/` y verificar que el HTML sirva `assets/index-Dsmm82_9.js`.
