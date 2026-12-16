@@ -11,16 +11,21 @@ export interface RichTextProps {
   className?: string;
   style?: React.CSSProperties;
   uppercase?: boolean;
+  compactLines?: boolean;
   tag?: 'div' | 'p' | 'span';
 }
 
-export const RichText: React.FC<RichTextProps> = ({ html, className, style, uppercase, tag = 'div' }) => {
+export const RichText: React.FC<RichTextProps> = ({ html, className, style, uppercase, compactLines, tag = 'div' }) => {
   const Tag = tag;
+  const safeHtml = richTextToHtml(html, uppercase);
+  const content = compactLines
+    ? safeHtml.replace(/(?:<br>\s*){2,}/g, '<br>').replace(/^\s*<br>|<br>\s*$/g, '')
+    : safeHtml;
   return (
     <Tag
       className={className}
       style={style}
-      dangerouslySetInnerHTML={{ __html: richTextToHtml(html, uppercase) }}
+      dangerouslySetInnerHTML={{ __html: content }}
     />
   );
 };

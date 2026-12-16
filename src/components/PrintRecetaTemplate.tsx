@@ -167,7 +167,7 @@ export const PrintRecetaTemplate: React.FC = () => {
                 borderBottom: idx === receta.medications.length - 1 ? 'none' : '1px solid #E5E7EB',
               }}>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: BLUE, flexShrink: 0 }}>{idx + 1}.</span>
-                <RichText uppercase tag="p" style={{ margin: 0, fontSize: '11.5px', color: BLACK, lineHeight: '1.5', whiteSpace: 'pre-wrap' }} html={m.text} />
+                <RichText uppercase compactLines tag="p" style={{ margin: 0, fontSize: '11.5px', color: BLACK, lineHeight: '1.5', whiteSpace: 'pre-wrap' }} html={m.text} />
               </div>
             ))}
           </div>
