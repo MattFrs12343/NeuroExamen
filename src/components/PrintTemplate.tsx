@@ -49,18 +49,16 @@ const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   </div>
 );
 
-const Field: React.FC<{ label: string; value?: string | null; span?: number; rightMeta?: React.ReactNode }> = ({ label, value, span = 1, rightMeta }) => {
+const Field: React.FC<{ label: string; value?: string | null; span?: number; details?: React.ReactNode }> = ({ label, value, span = 1, details }) => {
   const isEmpty = value == null || String(value).trim() === '';
   return (
     <div style={{ gridColumn: `span ${span}`, minWidth: 0 }}>
       <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.2 }}>{label}</div>
       <div style={{ height: MM(1.3) }} />
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: MM(2), minWidth: 0 }}>
-        <div style={{ flex: 1, minWidth: 0, fontSize: '11.25pt', fontWeight: 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.2, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-          {isEmpty ? '—' : value?.toUpperCase()}
-        </div>
-        {rightMeta ? <div style={{ flexShrink: 0 }}>{rightMeta}</div> : null}
+      <div style={{ fontSize: '11.25pt', fontWeight: 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+        {isEmpty ? '—' : value?.toUpperCase()}
       </div>
+      {details}
       <div style={{ height: MM(2.1) }} />
       <div style={{ borderBottom: `0.26mm solid ${COLORS.fieldLine}` }} />
     </div>
@@ -177,8 +175,8 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
           label="Clínica / Instituição"
           value={clinicValue || '—'}
           span={4}
-          rightMeta={clinicMeta.length ? (
-            <div style={{ textAlign: 'right', fontSize: '9pt', color: COLORS.secondary, lineHeight: 1.5 }}>
+          details={clinicMeta.length ? (
+            <div style={{ marginTop: MM(1), fontSize: '9pt', color: COLORS.secondary, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
               {clinicMeta.map((line, i) => <div key={i}>{line}</div>)}
             </div>
           ) : null}
