@@ -230,3 +230,9 @@ Authorization: Bearer <token>
 - Se publicó el commit `433efe8` y se verificó el bundle `assets/index-CIu4P-5B.js` por HTTPS y SHA-256 junto con el HTML y el service worker.
 - Pasaron 13 pruebas de recetas. Chrome verificó en local y sobre producción que se blanquean los píxeles grises de las líneas laterales reproducidas en dos vías, aunque falte la línea superior. La firma se simuló.
 - El respaldo `/home1/juanma88/neuro-line.kSZa3p/backup/` contiene el HTML y el service worker anteriores. Para recuperar esa versión, restaurarlos en `public_html/` y verificar que se sirva el bundle `assets/index-Cioh3AOH.js`.
+
+## Corrección de navegación desde enlaces QR
+
+- Se publicó el service worker del commit `dee934f` de `codex/mejoras-panel-pedidos-laudos`. Se cotejó por SHA-256 y HTTPS con la compilación probada.
+- En Chrome se reprodujo que el service worker anterior devolvía el inicio al navegar a la ruta pública. Después de publicar se comprobó que el enlace de laudo del reporte devuelve HTTP 200 y abre la página de verificación con el service worker activo. Una ruta normal de la aplicación siguió usando el fallback del service worker.
+- El respaldo del service worker anterior está en `/home1/juanma88/neuro-qr.bok0l8/backup/sw.js`. Si se necesita revertir, restaurarlo en `public_html/sw.js` y verificar la navegación por HTTPS.
