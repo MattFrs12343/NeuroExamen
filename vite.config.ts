@@ -22,6 +22,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Verification links are server-rendered HTML, including offline-installed clients.
+        navigateFallbackDenylist: [/^\/api(?:\/|\?|$)/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
       },
     }),
