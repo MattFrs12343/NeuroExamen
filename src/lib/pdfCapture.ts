@@ -17,6 +17,58 @@ export interface CapturedPdf {
   signaturePanels: (SignaturePanel | null)[];
 }
 
+// Some captures of the prescription contain a thin neutral-gray frame along
+// the content bounds. Require the top and both sides before touching pixels
+// so the individual form boxes and the verification card are preserved.
+function removePrescriptionFrame(canvas: HTMLCanvasElement, page: HTMLElement) {
+  const content = page.querySelector('.print-receta-content');
+  const context = canvas.getContext('2d');
+  if (!content || !context) return;
+
+  const pageRect = page.getBoundingClientRect();
+  const bounds = content.getBoundingClientRect();
+  const scale = canvas.width / pageRect.width;
+  const left = Math.round((bounds.left - pageRect.left) * scale);
+  const right = Math.round((bounds.right - pageRect.left) * scale);
+  const top = Math.round((bounds.top - pageRect.top) * scale);
+  const bottom = Math.min(canvas.height - 1, Math.round((bounds.bottom - pageRect.top) * scale));
+  const inset = 6;
+  if (left < inset || right + inset >= canvas.width || top < inset || bottom <= top) return;
+
+  const frame = context.getImageData(left - inset, top - inset, right - left + 2 * inset + 1,
+    Math.min(canvas.height - top + inset, bottom - top + 2 * inset + 1));
+  const isGray = (offset: number) => {
+    const { data } = frame;
+    return data[offset] >= 195 && data[offset] <= 242
+      && Math.abs(data[offset] - data[offset + 1]) <= 2
+      && Math.abs(data[offset] - data[offset + 2]) <= 2;
+  };
+  const matchingLines = (position: number, vertical: boolean, minimum: number) => {
+    const lines: number[][] = [];
+    const length = vertical ? bottom - top : right - left;
+    const limit = vertical ? frame.width : frame.height;
+    for (let line = Math.max(0, position - inset); line < Math.min(limit, position + inset + 1); line++) {
+      const matches: number[] = [];
+      for (let along = inset; along < inset + length; along++) {
+        const offset = 4 * (vertical ? along * frame.width + line : line * frame.width + along);
+        if (isGray(offset)) matches.push(offset);
+      }
+      if (matches.length >= length * minimum) lines.push(matches);
+    }
+    return lines;
+  };
+
+  const upper = matchingLines(inset, false, 0.65);
+  const sides = [matchingLines(inset, true, 0.35), matchingLines(right - left + inset, true, 0.35)];
+  if (!upper.length || sides.some(side => !side.length)) return;
+
+  const lower = matchingLines(bottom - top + inset, false, 0.65);
+  for (const line of [...upper, ...sides.flat(), ...lower]) {
+    for (const offset of line) frame.data.fill(255, offset, offset + 3);
+  }
+  context.putImageData(frame, left - inset, top - inset);
+}
+
 /**
  * Captura a plantilla de impresión REAL (la misma que usa "Imprimir") a un
  * PDF de verdad, en el navegador — un canvas por cada hijo directo de
@@ -93,6 +145,7 @@ export async function capturePrintAreaToPdf(kind: string, scale = 2.5): Promise<
       letterRendering: true,
     };
     const canvas = await html2canvas(pages[i], options);
+    if (kind === 'receta') removePrescriptionFrame(canvas, pages[i]);
     const imgData = canvas.toDataURL('image/jpeg', 0.95);
     const aspect = canvas.height / canvas.width;
     const imgWidthMm = Math.min(A4_WIDTH_MM, A4_HEIGHT_MM / aspect);
