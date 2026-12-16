@@ -37,9 +37,9 @@ function removePrescriptionFrame(canvas: HTMLCanvasElement, page: HTMLElement) {
 
   const frame = context.getImageData(left - inset, top - inset, right - left + 2 * inset + 1,
     Math.min(canvas.height - top + inset, bottom - top + 2 * inset + 1));
-  const isGray = (offset: number) => {
+  const isGray = (offset: number, minimumShade: number) => {
     const { data } = frame;
-    return data[offset] >= 195 && data[offset] <= 242
+    return data[offset] >= minimumShade && data[offset] <= 242
       && Math.abs(data[offset] - data[offset + 1]) <= 2
       && Math.abs(data[offset] - data[offset + 2]) <= 2;
   };
@@ -47,11 +47,13 @@ function removePrescriptionFrame(canvas: HTMLCanvasElement, page: HTMLElement) {
     const lines: number[][] = [];
     const length = vertical ? bottom - top : right - left;
     const limit = vertical ? frame.width : frame.height;
+    // The top stroke in the signed PDF is darker than either side.
+    const minimumShade = vertical ? 195 : 145;
     for (let line = Math.max(0, position - inset); line < Math.min(limit, position + inset + 1); line++) {
       const matches: number[] = [];
       for (let along = inset; along < inset + length; along++) {
         const offset = 4 * (vertical ? along * frame.width + line : line * frame.width + along);
-        if (isGray(offset)) matches.push(offset);
+        if (isGray(offset, minimumShade)) matches.push(offset);
       }
       if (matches.length >= length * minimum) lines.push(matches);
     }
