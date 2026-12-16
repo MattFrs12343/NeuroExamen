@@ -236,3 +236,9 @@ Authorization: Bearer <token>
 - Se publicó el service worker del commit `dee934f` de `codex/mejoras-panel-pedidos-laudos`. Se cotejó por SHA-256 y HTTPS con la compilación probada.
 - En Chrome se reprodujo que el service worker anterior devolvía el inicio al navegar a la ruta pública. Después de publicar se comprobó que el enlace de laudo del reporte devuelve HTTP 200 y abre la página de verificación con el service worker activo. Una ruta normal de la aplicación siguió usando el fallback del service worker.
 - El respaldo del service worker anterior está en `/home1/juanma88/neuro-qr.bok0l8/backup/sw.js`. Si se necesita revertir, restaurarlo en `public_html/sw.js` y verificar la navegación por HTTPS.
+
+## Detección de tramos grises interrumpidos en recetas
+
+- Se publicó el commit `142abec` y se cotejaron por SHA-256 y HTTPS el HTML, el service worker y el bundle `assets/index-Bue2VkBE.js`.
+- Pasaron 13 pruebas de recetas. Se aplicó la limpieza a la imagen extraída de un PDF firmado del reporte y se verificaron las tres líneas exteriores. En producción se comprobaron dos vías en Chrome con firma simulada. Falta comprobar un PDF nuevo generado con el certificado real.
+- El respaldo de `index.html` y `sw.js` está en `/home1/juanma88/neuro-edge.ZCYkzX/backup/`. La versión anterior usa `assets/index-CIu4P-5B.js`.
