@@ -260,3 +260,11 @@ Authorization: Bearer <token>
 - Se publicó el commit `a0718ec` de `codex/mejoras-panel-pedidos-laudos`. Se verificaron por SHA-256 los archivos servidos y la API de Pedidos. Se cotejaron también por HTTPS el HTML, el service worker y el bundle `assets/index-4PIy9gk7.js`.
 - En Chrome se verificó en local y sobre producción con API simulada que Recetas abre mientras Pedidos y un catálogo siguen pendientes, que el detalle de Pedidos conserva sus exámenes y que un HTTP 503 libera el indicador de la sección. PHP verificó con datos ficticios que 1.002 pedidos usan tres lotes y que una lista vacía no ejecuta consultas. TypeScript y 37 pruebas pasaron. Una prueba del submenú de Recetas falló igual en la versión anterior. Queda pendiente medir latencia de solicitudes autenticadas con sesiones reales.
 - El respaldo en `/home1/juanma88/neuro-load.81zAWs/backup/` contiene `index.html`, `sw.js` y `api/api/orders/index.php`. Para revertir, restaurar esos archivos en las mismas rutas relativas bajo `public_html/` y verificar el bundle `assets/index-IxMyKfZG.js`. No hubo migración de base de datos.
+
+## Paginación del listado de Pedidos del 18 de diciembre de 2026
+
+- Se publicó `2445d61` y se verificaron por SHA-256 la API y los archivos desplegados. HTML, service worker y bundle `assets/index--EKXI4Vw.js` se cotejaron por HTTPS.
+- Pedidos pide 15 resultados por página. La API cuenta y filtra por nombre, CPF, fechas y estado antes del límite. El historial de pacientes conserva el endpoint sin paginar y la vista sin conexión sigue usando la caché.
+- Pasaron TypeScript y 33 pruebas. Se ejecutó la lógica PHP con 35 pedidos ficticios en SQLite, incluido un pedido antiguo fuera de la página inicial. En Chrome sobre producción, con API simulada, pasaron paginación, filtros, detalle con exámenes y reintento tras HTTP 503. Queda pendiente medir tiempos con una sesión autenticada real.
+- EXPLAIN en producción mostró que el lote de exámenes usa la clave primaria. Las búsquedas con comodín inicial y el orden cronológico siguen requiriendo trabajo adicional. No se aplicó ninguna migración.
+- Respaldo en `/home1/juanma88/neuro-orders-page.QWv4Q8/backup/`. Para revertir, restaurar primero `index.html` y `sw.js` y luego `api/api/orders/index.php` bajo `public_html/`. El bundle anterior es `assets/index-4PIy9gk7.js`.
