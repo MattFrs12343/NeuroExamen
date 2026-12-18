@@ -248,3 +248,9 @@ Authorization: Bearer <token>
 - Se publicó el commit `5d48419` en `codex/mejoras-panel-pedidos-laudos`. Se cotejaron el HTML, el service worker y el bundle `assets/index-CtnXeXI9.js` por HTTPS y SHA-256.
 - Pasaron TypeScript y 13 pruebas de recetas. En Chrome se comprobó en local y producción, con datos ficticios, la impresión y la captura para firma en dos vías con logo y marca de agua al 16 %. Una respuesta fallida y una imagen inválida bloquearon el envío a firma. El reintento completó un solo envío y reutilizó la receta guardada. Quedan por verificar el certificado real y el contraste en papel.
 - El respaldo de `index.html` y `sw.js` está en `/home1/juanma88/neuro-cidade.AO0vZQ/backup/`. Para recuperar la versión anterior, restaurar ambos en `public_html/` y comprobar que se sirva `assets/index-Bue2VkBE.js`.
+
+## Despliegue de membretes y encabezado de Receituário del 18 de diciembre de 2026
+
+- Se publicó el commit `dfa76b0` de `codex/mejoras-panel-pedidos-laudos`. Se comprobó la sintaxis de los 12 PHP, se cotejaron sus SHA-256 y se verificó por HTTPS el HTML, el service worker y el bundle `assets/index-IxMyKfZG.js`.
+- Pasaron TypeScript y 30 pruebas de recetas y perfiles, incluidas 17 repetidas tras el ajuste de Receituário. En Chrome sobre producción, con firma simulada, se verificaron el logo en Receituário, las dos vías de No controladas, el encabezado genérico de una clínica sin logo y la marca de agua al 16 % en Pedidos. El PHP publicado resolvió el logo y la opacidad para las dos escrituras de Clínica da Cidade. Quedan por verificar el certificado real y el contraste en papel.
+- El respaldo está en `/home1/juanma88/neuro-membretes.ary3xC/backup/`. Para revertir, restaurar primero `index.html` y `sw.js` en `public_html/`, luego los endpoints y, por último, las bibliotecas del subdirectorio `api/` con sus rutas relativas en `public_html/api/`. El bundle anterior es `assets/index-CtnXeXI9.js`.
