@@ -1,4 +1,4 @@
-import { findClinicProfile } from '../lib/clinic';
+import { findClinicProfile, isClinicaDaCidade } from '../lib/clinic';
 import i18n from '../i18n';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import type { ViewType, User, Patient, Exam, Order, OrderStatus, OrderPrintMode, OrderPrintHeader, Receta, MedicationLine, ClinicProfile, Encaminhamento, Atestado, RecetaEspecial, FormulaLeite, Receituario, Laudo, LaudoClinicProfile, LaudoConclusaoOption } from '../types';
@@ -1601,6 +1601,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const withClinicWatermark = async <T extends object>(
     record: T,
     clinicName?: string | null,
+    forRecetaSignature = false,
   ): Promise<PrintRecord<T>> => {
     if (!clinicName?.trim()) return record;
     try {
@@ -1608,10 +1609,14 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         headers: authHeaders(),
         signal: AbortSignal.timeout(4000),
       });
-      if (!res.ok) return record;
+      if (!res.ok) throw new Error('Clinic logo request failed');
       const { logo } = await res.json();
+      if (forRecetaSignature && isClinicaDaCidade(clinicName) && !logo) {
+        throw new Error('Clínica da Cidade logo is missing');
+      }
       return typeof logo === 'string' && logo ? { ...record, printWatermark: logo } : record;
     } catch {
+      if (forRecetaSignature) throw new Error(i18n.t('receta_sign_clinic_logo_error'));
       // La impresión puede continuar cuando el logo no está disponible.
       return record;
     }
@@ -1896,7 +1901,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         setSelectedEncaminhamentoForPrint(null);
         setSelectedReceituarioForPrint(null);
         const receta = record as Receta;
-        const branded = await withClinicWatermark(receta, receta.clinicName);
+        const branded = await withClinicWatermark(receta, receta.clinicName, true);
         setRecetaPrintCopies(receta.via2 ? 2 : 1);
         setSelectedRecetaForPrint(branded);
       } else if (kind === 'encaminhamento') {
@@ -1937,6 +1942,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
         let captured: Awaited<ReturnType<typeof capturePrintAreaToPdf>>;
         try {
+          if (kind === 'receta') {
+            const headers = pages.map(page => page.querySelector<HTMLImageElement>('[data-receta-clinic-logo]'));
+            if (headers.some(image => image && (!image.complete || image.naturalWidth === 0))) {
+              throw new Error(i18n.t('receta_sign_clinic_logo_error'));
+            }
+          }
           captured = await capturePrintAreaToPdf(kind);
         } finally {
           document.body.classList.remove(`capturing-${kind}`);

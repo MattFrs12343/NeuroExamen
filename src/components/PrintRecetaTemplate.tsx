@@ -94,7 +94,7 @@ export const PrintRecetaTemplate: React.FC = () => {
         flexDirection: 'column',
       }}>
 
-        <ClinicWatermark logo={receta.printWatermark} />
+        <ClinicWatermark logo={receta.printWatermark} clinicName={receta.clinicName} />
         <div className="print-receta-content" style={{
           display: 'flex', flexDirection: 'column', flex: '1 0 auto',
           margin: '16mm 18mm', border: 0, outline: 0, boxShadow: 'none',
@@ -103,7 +103,7 @@ export const PrintRecetaTemplate: React.FC = () => {
           {/* LOGO + TITLE */}
           <div style={{ textAlign: 'center', marginBottom: '10px' }}>
             {receta.printWatermark ? (
-              <img src={receta.printWatermark} alt={receta.clinicName || ''} style={{ maxWidth: '55mm', maxHeight: '20mm', width: 'auto', height: 'auto', objectFit: 'contain', display: 'inline-block' }} />
+              <img data-receta-clinic-logo src={receta.printWatermark} alt={receta.clinicName || ''} style={{ maxWidth: '55mm', maxHeight: '20mm', width: 'auto', height: 'auto', objectFit: 'contain', display: 'inline-block' }} />
             ) : (
               <img src={cerebroLogo} alt="NeuroExames" style={{ width: '56px', height: '56px', objectFit: 'contain', display: 'inline-block' }} />
             )}
