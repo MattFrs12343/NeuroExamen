@@ -24,7 +24,6 @@ const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-
 const INITIAL_VIEW_DATA: Partial<Record<ViewType, readonly string[]>> = {
   dashboard: ['patients', 'orders', 'recetas', 'recetasEspeciais', 'encaminhamentos', 'atestados', 'formulaLeites', 'receituarios', 'laudos'],
   patients: ['patients'],
-  orders: ['orders'],
   recetas: ['recetas'],
   'recetas-especiais': ['recetasEspeciais'],
   encaminhamentos: ['encaminhamentos'],
@@ -282,6 +281,7 @@ interface AppContextProps {
   setCurrentUser: (user: User | null) => void;
   patients: Patient[];
   orders: Order[];
+  fetchOrdersPage: (params: URLSearchParams, signal: AbortSignal) => Promise<{ items: Order[]; total: number; page: number }>;
   recetas: Receta[];
   encaminhamentos: Encaminhamento[];
   atestados: Atestado[];
@@ -569,6 +569,16 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshOrders = useCallback(async () => {
     await fetchListCacheFirst('orders', `${API}/orders`, (d) => d.map(normalizePatientNameFields), setOrders, handleAuthError);
+  }, [handleAuthError]);
+
+  const fetchOrdersPage = useCallback(async (params: URLSearchParams, signal: AbortSignal) => {
+    const response = await fetch(`${API}/orders?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
+    if (!response.ok) {
+      if (!signal.aborted) handleAuthError(response.status);
+      throw new Error(i18n.t('ord_page_error'));
+    }
+    const page: { items: Order[]; total: number; page: number } = await response.json();
+    return { ...page, items: page.items.map(normalizePatientNameFields) };
   }, [handleAuthError]);
 
   const refreshRecetas = useCallback(async () => {
@@ -2050,7 +2060,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo(() => ({
     currentView, setCurrentView,
     currentUser, setCurrentUser,
-    patients, orders, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
+    patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     exams: EXAMS,
     clinics,
     clinicProfiles,
@@ -2101,7 +2111,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     triggerDownloadPdf,
   }), [
     currentView, setCurrentView, currentUser, setCurrentUser,
-    patients, orders, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
+    patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     clinics, clinicProfiles, laudoClinics, customExamsCatalog, laudoConclusoesCatalog, medicationsCatalog, specialistsCatalog, loading,
     isOnline, isSyncing, pendingSyncCount,
     selectedOrderForPrint, setSelectedOrderForPrint, orderPendingPrintSelection, confirmPrintSelection, cancelPrintSelection,

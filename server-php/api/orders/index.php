@@ -107,6 +107,7 @@ function upsertExams(PDO $pdo, array $examIds, array $customExamsMap): void {
 if ($method === 'GET' && !$orderId) {
     $params = $_GET;
     $where  = ['1=1'];
+    $paginated = isset($params['page']);
     $bind   = [];
 
     if (!empty($params['status']) && $params['status'] !== 'Todos') {
@@ -124,11 +125,26 @@ if ($method === 'GET' && !$orderId) {
         $bind[]  = $params['endDate'];
     }
 
-    if (!empty($params['patient'])) {
-        $where[] = '(p.name LIKE ? OR p.identity_card LIKE ?)';
-        $like    = '%' . $params['patient'] . '%';
+    $patientQuery = trim(is_string($params['patient'] ?? null) ? $params['patient'] : '');
+    if ($patientQuery !== '') {
+        $where[] = "(p.name LIKE ? ESCAPE '!' OR p.identity_card LIKE ? ESCAPE '!')";
+        $like = '%' . strtr($patientQuery, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $bind[]  = $like;
         $bind[]  = $like;
+    }
+
+    $from = ' FROM orders o
+        JOIN patients p ON p.id = o.patient_id
+        JOIN users u ON u.id = o.user_id
+        WHERE ' . implode(' AND ', $where);
+    $pageSize = 15;
+    if ($paginated) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total = (int) $count->fetchColumn();
+        $requestedPage = filter_var($params['page'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
+        $page = min($requestedPage, max(1, (int) ceil($total / $pageSize)));
+        $offset = ($page - 1) * $pageSize;
     }
 
     $sql = '
@@ -138,13 +154,9 @@ if ($method === 'GET' && !$orderId) {
             o.token, o.access_code, o.validation_url,
             o.observations, o.status, o.custom_exams, o.exam_descriptions, o.print_mode, o.created_at,
             p.name AS patient_name, p.identity_card AS patient_identity_card,
-            u.name AS user_name
-        FROM orders o
-        JOIN patients p ON p.id = o.patient_id
-        JOIN users   u ON u.id = o.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY o.created_at DESC
-    ';
+            u.name AS user_name'
+        . $from . ' ORDER BY o.created_at DESC, o.id DESC';
+    if ($paginated) $sql .= " LIMIT $pageSize OFFSET $offset";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
@@ -159,7 +171,7 @@ if ($method === 'GET' && !$orderId) {
         $result[]         = formatOrder($row, $examIds, $examDescriptions, $customExams);
     }
 
-    echo json_encode($result);
+    echo json_encode($paginated ? ['items' => $result, 'total' => $total, 'page' => $page] : $result);
     exit;
 }
 

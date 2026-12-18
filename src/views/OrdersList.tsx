@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { Order, OrderStatus } from '../types';
@@ -29,7 +29,7 @@ const statusConfig: Record<OrderStatus, { icon: typeof CheckCircle2; cls: string
 
 export const OrdersList: React.FC = () => {
   const { t } = useTranslation();
-  const { orders, exams, setCurrentView, triggerDirectPrint, deleteOrder, setActiveOrderForEdit } = useApp();
+  const { orders, fetchOrdersPage, isOnline, isSyncing, exams, setCurrentView, triggerDirectPrint, deleteOrder, setActiveOrderForEdit } = useApp();
 
   const [filterPatient,  setFilterPatient]  = useState('');
   const [filterStart,    setFilterStart]    = useState('');
@@ -41,6 +41,24 @@ export const OrdersList: React.FC = () => {
   const [appliedStatus,  setAppliedStatus]  = useState('Todos');
   const [selectedOrder,  setSelectedOrder]  = useState<Order | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<{ key: string; items: Order[]; total: number; page: number; failed: boolean } | null>(null);
+  const query = new URLSearchParams({
+    page: String(currentPage), patient: appliedPatient.trim(), startDate: appliedStart, endDate: appliedEnd, status: appliedStatus,
+  }).toString();
+  const requestKey = `${query}:${revision}:${isSyncing}`;
+  useEffect(() => {
+    if (!isOnline) return;
+    const controller = new AbortController();
+    void fetchOrdersPage(new URLSearchParams(query), controller.signal).then(
+      page => { if (!controller.signal.aborted) setResult({ key: requestKey, ...page, failed: false }); },
+      () => {
+        if (!controller.signal.aborted) setResult({ key: requestKey, items: [], total: 0, page: 1, failed: true });
+      },
+    );
+    return () => controller.abort();
+  }, [fetchOrdersPage, isOnline, query, requestKey]);
 
   const applyFilters = () => {
     setAppliedPatient(filterPatient); setAppliedStart(filterStart);
@@ -54,7 +72,7 @@ export const OrdersList: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => orders.filter(o => {
+  const filtered = useMemo(() => isOnline ? [] : orders.filter(o => {
     if (appliedPatient.trim()) {
       const q = normalizeSearchText(appliedPatient);
       if (!normalizeSearchText(o.patientName).includes(q) && !normalizeSearchText(o.patientIdentityCard).includes(q)) return false;
@@ -63,11 +81,15 @@ export const OrdersList: React.FC = () => {
     if (appliedStart && o.date < appliedStart) return false;
     if (appliedEnd   && o.date > appliedEnd)   return false;
     return true;
-  }), [orders, appliedPatient, appliedStart, appliedEnd, appliedStatus]);
+  }), [isOnline, orders, appliedPatient, appliedStart, appliedEnd, appliedStatus]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const serverPage = result?.key === requestKey ? result : null;
+  const isLoading = isOnline && !serverPage;
+  const failed = isOnline && serverPage?.failed;
+  const total = isOnline ? serverPage?.total ?? 0 : filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const safePage = isOnline ? serverPage?.page ?? currentPage : Math.min(currentPage, totalPages);
+  const paged = isOnline ? serverPage?.items ?? [] : filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -91,6 +113,7 @@ export const OrdersList: React.FC = () => {
     if (!window.confirm(t('confirm_delete', { name }))) return;
     try {
       await deleteOrder(id);
+      setRevision(value => value + 1);
       if (selectedOrder?.id === id) setSelectedOrder(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -182,6 +205,17 @@ export const OrdersList: React.FC = () => {
         </div>
       </div>
 
+      {isLoading || failed ? (
+        <div className="py-12 text-center text-sm text-slate-600" role={failed ? 'alert' : 'status'}>
+          {failed ? (
+            <>
+              <p>{t('ord_page_error')}</p>
+              <Button variant="ghost" onClick={() => setRevision(value => value + 1)}>{t('ord_page_retry')}</Button>
+            </>
+          ) : t('loading')}
+        </div>
+      ) : (
+      <>
       {/* ── Table ──────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
@@ -414,12 +448,12 @@ export const OrdersList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
             <div className="flex items-center gap-1">
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={safePage === 1}
+              <button onClick={() => setCurrentPage(Math.max(1, safePage - 1))} disabled={safePage === 1}
                 className="w-9 h-9 flex items-center justify-center rounded-xl border border-transparent text-slate-500 hover:bg-white hover:border-slate-200 disabled:opacity-30 transition-all">
                 <ChevronLeft size={16} />
               </button>
@@ -434,7 +468,7 @@ export const OrdersList: React.FC = () => {
                       {p}
                     </button>
               )}
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={safePage === totalPages}
+              <button onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))} disabled={safePage === totalPages}
                 className="w-9 h-9 flex items-center justify-center rounded-xl border border-transparent text-slate-500 hover:bg-white hover:border-slate-200 disabled:opacity-30 transition-all">
                 <ChevronRight size={16} />
               </button>
@@ -442,6 +476,9 @@ export const OrdersList: React.FC = () => {
           )}
         </div>
       </div>
+
+      </>
+      )}
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selectedOrder && (
