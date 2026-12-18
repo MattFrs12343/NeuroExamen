@@ -79,7 +79,7 @@ const NeuromobiusOriginalTemplate: React.FC = () => {
         flexDirection: 'column',
       }}>
 
-        <ClinicWatermark logo={selectedEncaminhamentoForPrint.printWatermark} />
+        <ClinicWatermark logo={selectedEncaminhamentoForPrint.printWatermark} clinicName={enc.clinicName} />
         {/* Header institucional */}
         {p.printHeaderVariant === 'gradient' ? (
           <div style={{
@@ -333,7 +333,7 @@ const NeuroisbeSpecTemplate: React.FC = () => {
           overflow: 'hidden',
         }}
       >
-        <ClinicWatermark logo={selectedEncaminhamentoForPrint.printWatermark} />
+        <ClinicWatermark logo={selectedEncaminhamentoForPrint.printWatermark} clinicName={enc.clinicName} />
         {/* 1. Cabeçalho */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>

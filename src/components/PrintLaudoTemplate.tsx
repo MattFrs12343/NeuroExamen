@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import { findLaudoClinicProfile, getLaudoProfileFor, laudoTituloI18nKey } from '../lib/laudoClinic';
-import { normalizeClinicKey } from '../lib/clinic';
+import { normalizeClinicKey, isClinicaDaCidade } from '../lib/clinic';
 import { LAUDO_PROFILES } from '../data/laudoProfiles';
 import { planDocIntoPanes, PX_PER_MM } from '../lib/printPagination';
 import type { DocBlock, PaneBlock, PanePlan } from '../lib/printPagination';
@@ -537,7 +537,7 @@ export const PrintLaudoTemplate: React.FC = () => {
                   <img
                     src={doc.printWatermark || profile?.logo || undefined}
                     alt=""
-                    style={{ width: '140mm', height: 'auto', opacity: 0.07 }}
+                    style={{ width: '140mm', height: 'auto', opacity: isClinicaDaCidade(clinicName) ? 0.16 : 0.07 }}
                   />
                 </div>
               )}

@@ -304,6 +304,7 @@ $htmlAvaliador = '<p style="text-align:center;font-size:9pt;margin:8mm 0 0 0;">'
 // ------------------------------------------------------------------
 $logoData = getOrderClinicLogoDataUri($pdo, $f['institution_name'] ?? null);
 $pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->watermarkOpacity = clinicWatermarkOpacity($f['institution_name'] ?? null, 0.07);
 $pdf->wmBin = $logoData ? (base64_decode(substr($logoData, strpos($logoData, ',') + 1), true) ?: null) : null;
 $pdf->SetCreator('NeuroExames');
 $pdf->SetAuthor(DOCTOR_NAME);

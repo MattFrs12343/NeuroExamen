@@ -124,7 +124,7 @@ const PrintPage: React.FC<PrintPageProps> = ({ order, formattedDate, entry, exam
         breakAfter: isLast ? 'auto' : 'page',
       }}
     >
-      <ClinicWatermark logo={order.printWatermark} />
+      <ClinicWatermark logo={order.printWatermark} clinicName={order.clinicName} />
       {/* 1. Cabeçalho */}
       {order.printClinicLogo ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: MM(1.5), textAlign: 'center' }}>

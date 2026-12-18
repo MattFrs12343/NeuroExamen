@@ -1,3 +1,4 @@
+import { isClinicaDaCidade } from '../lib/clinic';
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import cerebroLogo from '../assets/cerebro.svg';
@@ -104,7 +105,7 @@ export const PrintRecetaEspecialTemplate: React.FC = () => {
             (mismo criterio que los laudos). Solo si la clínica tiene logo. */}
         {r.clinicLogo && (
           <div aria-hidden style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 0, pointerEvents: 'none' }}>
-            <img src={r.clinicLogo} alt="" style={{ width: MM(140), height: 'auto', opacity: 0.06 }} />
+            <img src={r.clinicLogo} alt="" style={{ width: MM(140), height: 'auto', opacity: isClinicaDaCidade(r.clinicName) ? 0.16 : 0.06 }} />
           </div>
         )}
 

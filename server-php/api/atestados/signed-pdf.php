@@ -213,6 +213,7 @@ $htmlDoctor .= '<p style="text-align:center;font-size:7pt;color:' . $FAINT . ';m
 // ------------------------------------------------------------------
 $logoData = getOrderClinicLogoDataUri($pdo, $a['clinic_name'] ?? null);
 $pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->watermarkOpacity = clinicWatermarkOpacity($a['clinic_name'] ?? null, 0.07);
 $pdf->wmBin = $logoData ? (base64_decode(substr($logoData, strpos($logoData, ',') + 1), true) ?: null) : null;
 $pdf->SetCreator('NeuroExames');
 $pdf->SetAuthor($a['doctor_name'] ?: 'NeuroExames');

@@ -104,7 +104,7 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
 
       {/* ══════════════════════════ PÁGINA 1 ══════════════════════════ */}
       <div className="print-clinic-page" style={{ ...PAGE_STYLE, pageBreakAfter: 'always', breakAfter: 'page' }}>
-        <ClinicWatermark logo={f.printWatermark} />
+        <ClinicWatermark logo={f.printWatermark} clinicName={f.institutionName} />
 
         {/* ── Masthead ─────────────────────────────────────────────── */}
         <div style={{ border: `1.5px solid ${BORDER}`, marginBottom: '10px' }}>
@@ -196,7 +196,7 @@ export const PrintFormulaLeiteTemplate: React.FC = () => {
 
       {/* ══════════════════════════ PÁGINA 2 ══════════════════════════ */}
       <div className="print-clinic-page" style={{ ...PAGE_STYLE, display: 'flex', flexDirection: 'column' }}>
-        <ClinicWatermark logo={f.printWatermark} />
+        <ClinicWatermark logo={f.printWatermark} clinicName={f.institutionName} />
 
         {/* ── C) Exames subsidiários ───────────────────────────────── */}
         <SectionTitle>C) Exames subsidiários realizados (mais recentes):</SectionTitle>

@@ -22,3 +22,9 @@ function clinic_key(?string $s): string {
     }
     return strtolower((string)preg_replace('/[^a-z0-9]/i', '', (string)$s));
 }
+
+function clinicWatermarkOpacity(?string $clinicName, float $default): float {
+    return in_array(clinic_key($clinicName), ['clinicadacidade', 'clinidadacidade'], true)
+        ? 0.16
+        : $default;
+}

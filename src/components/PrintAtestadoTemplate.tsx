@@ -71,7 +71,7 @@ export const PrintAtestadoTemplate: React.FC = () => {
         display: 'flex',
         flexDirection: 'column',
       }}>
-        <ClinicWatermark logo={a.printWatermark} />
+        <ClinicWatermark logo={a.printWatermark} clinicName={a.clinicName} />
 
         {/* ══ 1. EMISOR — CLÍNICA ════════════════════════════════════════ */}
         {hasClinic && (

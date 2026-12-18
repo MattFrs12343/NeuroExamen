@@ -1,3 +1,4 @@
+import { isClinicaDaCidade } from '../lib/clinic';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { planDocIntoPanes, PX_PER_MM } from '../lib/printPagination';
@@ -373,7 +374,7 @@ export const SpecializedExamDocPages: React.FC<Props> = ({ examId, order, isLast
                   pointerEvents: 'none',
                 }}
               >
-                <img src={clinicLogo} alt="" style={{ width: '160mm', height: 'auto', opacity: 0.15 }} />
+                <img src={clinicLogo} alt="" style={{ width: '160mm', height: 'auto', opacity: isClinicaDaCidade(order?.clinicName) ? 0.16 : 0.15 }} />
               </div>
             )}
             {panes.length > 1 && idx > 0 && (

@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // páginas capturadas se importan tal cual (ver signUploadedPdf()).
     // La plantilla incluye el QR; el servidor completa los datos de firma.
     if (!$examIds || !$hasSpecialized || $printMode === 'order') {
-        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId, $clinicWatermark, $verification);
+        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId, $clinicWatermark, $verification, clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.06));
         exit;
     }
 
@@ -130,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $pdf = new OrderWatermarkFpdi('P', 'mm', 'A4', true, 'UTF-8', false);
+    $pdf->watermarkOpacity = clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.15);
     $pdf->wmBin = $wmBin;
     $pdf->SetCreator('NeuroExames');
     $pdf->SetAuthor(DOCTOR_NAME);
@@ -161,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $size = $pdf->getTemplateSize($templateId);
                 $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
                 $pdf->useTemplate($templateId);
-                drawImportedClinicWatermark($pdf, $clinicWatermark);
+                drawImportedClinicWatermark($pdf, $clinicWatermark, clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.06));
 
                 drawCapturedSignaturePanel($pdf, $verification, $capturedPageIdx - 1, $sig, $signedAt);
             }

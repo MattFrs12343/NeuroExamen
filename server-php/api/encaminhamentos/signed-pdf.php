@@ -94,6 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             footerBoxAlign: 'left',
             table: 'encaminhamentos',
             id: $encId,
+            clinicWatermarkOpacity: clinicWatermarkOpacity($e['clinic_name'] ?? null, 0.06),
             clinicWatermark: $clinicWatermark,
             verification: capturedSignatureDetails($e)
         );
@@ -128,6 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             footerBoxAlign: 'left',
             table: 'encaminhamentos',
             id: $encId,
+            clinicWatermarkOpacity: clinicWatermarkOpacity($e['clinic_name'] ?? null, 0.06),
             clinicWatermark: $clinicWatermark
         );
     }

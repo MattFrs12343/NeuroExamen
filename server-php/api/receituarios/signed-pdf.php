@@ -58,7 +58,9 @@ if (!$r) {
 resolveVerificationUrl($pdo, 'receituarios', 'receituarios', $id, $r);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    respondVerificationInfo($r);
+    respondVerificationInfo($r, [
+        'clinicLogo' => getOrderClinicLogoDataUri($pdo, $r['clinic_name'] ?? null),
+    ]);
     exit;
 }
 
@@ -77,6 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         footerBoxAlign: 'left',
         table: 'receituarios',
         id: $id,
+        clinicWatermarkOpacity: clinicWatermarkOpacity($r['clinic_name'] ?? null, 0.06),
         clinicWatermark: $clinicWatermark,
         verification: capturedSignatureDetails($r)
     );

@@ -122,7 +122,7 @@ export async function printSignedPdf(kind: string, id: string, query?: Record<st
  * antes de capturar la plantilla real de impresión, para saber qué URL
  * codificar en el QR que va a dibujar él mismo (componente QrCodeSvg).
  */
-export async function fetchVerificationInfo(kind: string, id: string): Promise<{ token: string; qrContent: string }> {
+export async function fetchVerificationInfo(kind: string, id: string): Promise<{ token: string; qrContent: string; clinicLogo?: string | null }> {
   assertOnline();
   const res = await fetchWithRetry(`${API}/${kind}/${id}/signed-pdf`, { headers: authHeaders() });
   if (!res.ok) throw new Error(await readErrorMessage(res, 'No se pudo obtener el código de verificación.'));

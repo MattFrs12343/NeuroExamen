@@ -1601,7 +1601,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const withClinicWatermark = async <T extends object>(
     record: T,
     clinicName?: string | null,
-    forRecetaSignature = false,
   ): Promise<PrintRecord<T>> => {
     if (!clinicName?.trim()) return record;
     try {
@@ -1611,12 +1610,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       });
       if (!res.ok) throw new Error('Clinic logo request failed');
       const { logo } = await res.json();
-      if (forRecetaSignature && isClinicaDaCidade(clinicName) && !logo) {
-        throw new Error('Clínica da Cidade logo is missing');
-      }
       return typeof logo === 'string' && logo ? { ...record, printWatermark: logo } : record;
     } catch {
-      if (forRecetaSignature) throw new Error(i18n.t('receta_sign_clinic_logo_error'));
       // La impresión puede continuar cuando el logo no está disponible.
       return record;
     }
@@ -1900,10 +1895,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         setSelectedOrderForPrint(null);
         setSelectedEncaminhamentoForPrint(null);
         setSelectedReceituarioForPrint(null);
-        const receta = record as Receta;
-        const branded = await withClinicWatermark(receta, receta.clinicName, true);
-        setRecetaPrintCopies(receta.via2 ? 2 : 1);
-        setSelectedRecetaForPrint(branded);
+        setSelectedRecetaForPrint(null);
       } else if (kind === 'encaminhamento') {
         setSelectedOrderForPrint(null);
         setSelectedRecetaForPrint(null);
@@ -1913,7 +1905,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         setSelectedOrderForPrint(null);
         setSelectedRecetaForPrint(null);
         setSelectedEncaminhamentoForPrint(null);
-        setSelectedReceituarioForPrint(await withClinicWatermark(record as Receituario, (record as Receituario).clinicName));
+        setSelectedReceituarioForPrint(null);
       }
       setCaptureTarget(kind);
 
@@ -1926,7 +1918,21 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         // sumarse como latencia extra recién acá.
         const pdfCaptureModule = import('../lib/pdfCapture');
 
-        const { token, qrContent } = await fetchVerificationInfo(apiKind, record.id);
+        const { token, qrContent, clinicLogo } = await fetchVerificationInfo(apiKind, record.id);
+        if (kind === 'receta' || kind === 'receituario') {
+          const clinicName = (record as Receta | Receituario).clinicName;
+          const hasLogo = typeof clinicLogo === 'string' && Boolean(clinicLogo.trim());
+          const logoNotConfigured = clinicLogo === null && !isClinicaDaCidade(clinicName);
+          if (clinicName?.trim() && !hasLogo && !logoNotConfigured) {
+            throw new Error(i18n.t('receta_sign_clinic_logo_error'));
+          }
+          if (kind === 'receta') {
+            setRecetaPrintCopies((record as Receta).via2 ? 2 : 1);
+            setSelectedRecetaForPrint({ ...(record as Receta), printWatermark: clinicLogo || undefined });
+          } else {
+            setSelectedReceituarioForPrint({ ...(record as Receituario), printWatermark: clinicLogo || undefined });
+          }
+        }
         setVerificationQr(qrContent);
         setVerificationToken(token);
 
@@ -1942,9 +1948,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
         let captured: Awaited<ReturnType<typeof capturePrintAreaToPdf>>;
         try {
-          if (kind === 'receta') {
-            const headers = pages.map(page => page.querySelector<HTMLImageElement>('[data-receta-clinic-logo]'));
-            if (headers.some(image => image && (!image.complete || image.naturalWidth === 0))) {
+          if (kind === 'receta' || kind === 'receituario') {
+            const headers = pages.map(page => page.querySelector<HTMLImageElement>(`[data-${kind}-clinic-logo]`));
+            if (clinicLogo && (!headers.length || headers.some(image => !image || !image.complete || image.naturalWidth === 0))) {
               throw new Error(i18n.t('receta_sign_clinic_logo_error'));
             }
           }

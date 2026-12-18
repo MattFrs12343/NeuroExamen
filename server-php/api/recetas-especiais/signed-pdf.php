@@ -88,6 +88,7 @@ class ControlledPrescriptionPdf extends TCPDF {
     public ?array $clinicLogoDimensions = null;
     public string $clinicLogoType = '';
     public bool $continuation = false;
+    public float $watermarkOpacity = 0.06;
 
     public function Header() {
         if ($this->clinicLogoDimensions === null) return;
@@ -96,7 +97,7 @@ class ControlledPrescriptionPdf extends TCPDF {
         $scale = min(140 / $width, 160 / $height);
         $watermarkW = $width * $scale;
         $watermarkH = $height * $scale;
-        $this->SetAlpha(0.06);
+        $this->SetAlpha($this->watermarkOpacity);
         $this->Image('@' . $this->clinicLogo, ($this->getPageWidth() - $watermarkW) / 2,
             ($this->getPageHeight() - $watermarkH) / 2, $watermarkW, $watermarkH, $this->clinicLogoType);
         $this->SetAlpha(1.0);
@@ -134,6 +135,7 @@ $bodyBottom = $footerTop - 6;
 $pdf->SetAutoPageBreak(true, $pdf->getPageHeight() - $bodyBottom);
 
 $clinicName = trim((string) ($r['clinic_name'] ?? ''));
+$pdf->watermarkOpacity = clinicWatermarkOpacity($clinicName, 0.06);
 $clinicLogoData = getOrderClinicLogoDataUri($pdo, $clinicName);
 if ($clinicLogoData) {
     $imageBytes = base64_decode(substr($clinicLogoData, strpos($clinicLogoData, ',') + 1), true);

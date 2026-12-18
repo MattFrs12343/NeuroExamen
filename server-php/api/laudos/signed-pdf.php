@@ -207,6 +207,7 @@ $logoData = $clinicName !== ''
 $bin      = $logoData ? base64_decode(substr($logoData, strpos($logoData, ',') + 1)) : null;
 
 $pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->watermarkOpacity = clinicWatermarkOpacity($clinicName, 0.07);
 $pdf->wmBin  = $bin;
 $pdf->SetCreator('NeuroExames');
 $pdf->SetAuthor($r['doctor_name'] ?: 'NeuroExames');

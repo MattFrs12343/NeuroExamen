@@ -38,6 +38,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 class LaudoWatermarkPdf extends TCPDF {
     /** PNG del logo de la clínica ya decodificado, o null = sin marca. */
     public ?string $wmBin = null;
+    public float $watermarkOpacity = 0.07;
 
     public function Header(): void {
         if ($this->wmBin === null) {
@@ -53,7 +54,7 @@ class LaudoWatermarkPdf extends TCPDF {
         $wmH = $wmW * ($imgDim[1] / $imgDim[0]);
         $pw  = $this->getPageWidth();
         $ph  = $this->getPageHeight();
-        $this->SetAlpha(0.07);
+        $this->SetAlpha($this->watermarkOpacity);
         $this->Image('@' . $this->wmBin, ($pw - $wmW) / 2, ($ph - $wmH) / 2, $wmW, 0, 'PNG');
         $this->SetAlpha(1.0);
     }
