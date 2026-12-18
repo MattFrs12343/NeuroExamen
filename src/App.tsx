@@ -80,27 +80,9 @@ const SignPrintOverlay: React.FC = () => {
   );
 };
 
-// Overlay de carga inicial: mientras el contexto `loading` esté en true
-// (primer fetch de datos tras el login), se muestra primero el spinner de
-// marca y recién cuando terminó de cargar se deja ver el contenido.
-const InitLoadingOverlay: React.FC = () => {
-  const { t } = useTranslation();
-  const { loading, currentUser } = useApp();
-  if (!loading || !currentUser) return null;
-  return (
-    <div className="fixed inset-0 z-[9998] flex flex-col items-center justify-center gap-5 bg-white no-print">
-      <BrandSpinner size={64} />
-      <div className="text-center">
-        <p className="text-sm font-semibold text-slate-900">{t('loading_platform')}</p>
-        <p className="text-xs text-slate-500 mt-0.5">{t('loading_platform_desc')}</p>
-      </div>
-    </div>
-  );
-};
-
 const AppContent: React.FC = () => {
   const {
-    currentUser, currentView, isOnline,
+    currentUser, currentView, isOnline, loading,
     selectedOrderForPrint, selectedRecetaForPrint, selectedRecetaEspecialForPrint,
     selectedEncaminhamentoForPrint, selectedAtestadoForPrint, selectedFormulaLeiteForPrint,
     selectedReceituarioForPrint, selectedLaudoForPrint, orderPendingPrintSelection,
@@ -109,6 +91,9 @@ const AppContent: React.FC = () => {
   if (!currentUser || currentView === 'login') return <Login />;
 
   const renderView = () => {
+    const unavailableOffline = !isOnline && (currentView === 'recetas-especiais' || currentView === 'new-receta-especial');
+    if (loading && !unavailableOffline) return <ViewLoading />;
+
     switch (currentView) {
       case 'dashboard': return <PatientHistoryDashboard />;
       case 'orders':    return <OrdersList />;
@@ -160,7 +145,6 @@ const AppContent: React.FC = () => {
         {orderPendingPrintSelection && createPortal(<ErrorBoundary><PrintSelectionModal /></ErrorBoundary>, document.body)}
       </Suspense>
       {createPortal(<SignPrintOverlay />, document.body)}
-      {createPortal(<InitLoadingOverlay />, document.body)}
     </>
   );
 };

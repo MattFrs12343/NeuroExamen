@@ -19,6 +19,29 @@ import { useOnlineStatus } from '../lib/offline/useOnlineStatus';
 const EXAMS: Exam[] = INITIAL_EXAMS;
 const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
 
+// The history needs all document collections. Other views wait only for
+// the data they use, while the sidebar remains available.
+const INITIAL_VIEW_DATA: Partial<Record<ViewType, readonly string[]>> = {
+  dashboard: ['patients', 'orders', 'recetas', 'recetasEspeciais', 'encaminhamentos', 'atestados', 'formulaLeites', 'receituarios', 'laudos'],
+  patients: ['patients'],
+  orders: ['orders'],
+  recetas: ['recetas'],
+  'recetas-especiais': ['recetasEspeciais'],
+  encaminhamentos: ['encaminhamentos'],
+  atestados: ['atestados'],
+  'formula-leite': ['formulaLeites'],
+  receituarios: ['receituarios'],
+  laudos: ['laudos'],
+  'new-order': ['patients', 'clinicProfiles', 'customExams'],
+  'new-receta': ['patients', 'clinicProfiles', 'recetas'],
+  'new-receta-especial': ['patients', 'clinicProfiles'],
+  'new-encaminhamento': ['patients', 'clinicProfiles'],
+  'new-atestado': ['patients', 'clinicProfiles'],
+  'new-formula-leite': ['patients'],
+  'new-receituario': ['patients', 'clinicProfiles'],
+  'new-laudo': ['patients', 'clinicProfiles', 'laudoClinics', 'laudoConclusoes'],
+};
+
 const getToken = () => localStorage.getItem('neuro_token') || '';
 const authHeaders = () => ({
   'Content-Type': 'application/json',
@@ -475,7 +498,10 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [laudoConclusoesCatalog, setLaudoConclusoesCatalog] = useState<LaudoConclusaoOption[]>([]);
   const [medicationsCatalog, setMedicationsCatalog] = useState<{ id: string; name: string }[]>([]);
   const [specialistsCatalog, setSpecialistsCatalog] = useState<{ id: string; name: string }[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [initialLoad, setInitialLoad] = useState<{ user: User; pending: Set<string> } | null>(null);
+  const loading = !!currentUser && (INITIAL_VIEW_DATA[currentView] ?? []).some(key =>
+    initialLoad?.user !== currentUser || initialLoad.pending.has(key),
+  );
   const [selectedOrderForPrint, setSelectedOrderForPrint] = useState<PrintRecord<Order> | null>(null);
   const [orderPendingPrintSelection, setOrderPendingPrintSelection] = useState<Order | null>(null);
   const [activeOrderForEdit, setActiveOrderForEdit] = useState<Order | null>(null);
@@ -740,12 +766,39 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   // ── Load data when user logs in ───────────────────────────────────────────
   useEffect(() => {
     if (!currentUser) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- kicks off an async fetch; loading flag can't be derived at render time
-    setLoading(true);
-    Promise.all([
-      refreshPatients(), refreshOrders(), refreshRecetas(), refreshEncaminhamentos(), refreshAtestados(), refreshRecetasEspeciais(), refreshFormulaLeite(),
-      refreshReceituarios(), refreshLaudos(), refreshClinics(), refreshRecetaClinics(), refreshLaudoClinics(), refreshCustomExamsCatalog(), refreshMedicationsCatalog(), refreshLaudoConclusoesCatalog(), refreshSncrPoolStatus(),
-    ]).finally(() => setLoading(false));
+    const tasks = {
+      patients: refreshPatients,
+      orders: refreshOrders,
+      recetas: refreshRecetas,
+      encaminhamentos: refreshEncaminhamentos,
+      atestados: refreshAtestados,
+      recetasEspeciais: refreshRecetasEspeciais,
+      formulaLeites: refreshFormulaLeite,
+      receituarios: refreshReceituarios,
+      laudos: refreshLaudos,
+      clinics: refreshClinics,
+      clinicProfiles: refreshRecetaClinics,
+      laudoClinics: refreshLaudoClinics,
+      customExams: refreshCustomExamsCatalog,
+      medications: refreshMedicationsCatalog,
+      laudoConclusoes: refreshLaudoConclusoesCatalog,
+      sncr: refreshSncrPoolStatus,
+    };
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset readiness for this session
+    setInitialLoad({ user: currentUser, pending: new Set(Object.keys(tasks)) });
+    for (const [key, refresh] of Object.entries(tasks)) {
+      void refresh().catch(() => undefined).finally(() => {
+        if (cancelled) return;
+        setInitialLoad(load => {
+          if (!load || load.user !== currentUser) return load;
+          const pending = new Set(load.pending);
+          pending.delete(key);
+          return { user: load.user, pending };
+        });
+      });
+    }
+    return () => { cancelled = true; };
   }, [currentUser, refreshPatients, refreshOrders, refreshRecetas, refreshEncaminhamentos, refreshAtestados, refreshRecetasEspeciais, refreshFormulaLeite, refreshReceituarios, refreshLaudos, refreshClinics, refreshRecetaClinics, refreshLaudoClinics, refreshCustomExamsCatalog, refreshMedicationsCatalog, refreshLaudoConclusoesCatalog, refreshSncrPoolStatus]);
 
   // El pedido de nuevos números ANVISA se completa en una pestaña aparte

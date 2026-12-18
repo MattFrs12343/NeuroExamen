@@ -61,6 +61,21 @@ function getExamIds(PDO $pdo, string $orderId): array {
     return array_column($s->fetchAll(), 'exam_id');
 }
 
+// Batch only the orders returned by the current filters. Each order keeps its
+// exam list, including an empty array when it has no exams.
+function getExamIdsByOrder(PDO $pdo, array $orderIds): array {
+    $byOrder = [];
+    foreach (array_chunk($orderIds, 500) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+        $stmt = $pdo->prepare("SELECT order_id, exam_id FROM order_exams WHERE order_id IN ($placeholders) ORDER BY order_id, exam_id");
+        $stmt->execute($chunk);
+        while ($row = $stmt->fetch()) {
+            $byOrder[$row['order_id']][] = $row['exam_id'];
+        }
+    }
+    return $byOrder;
+}
+
 // Helper: generate UUID v4
 function uuidv4(): string {
     return sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
@@ -135,9 +150,10 @@ if ($method === 'GET' && !$orderId) {
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
+    $examIdsByOrder = getExamIdsByOrder($pdo, array_column($rows, 'id'));
     $result = [];
     foreach ($rows as $row) {
-        $examIds          = getExamIds($pdo, $row['id']);
+        $examIds          = $examIdsByOrder[$row['id']] ?? [];
         $examDescriptions = $row['exam_descriptions'] ? json_decode($row['exam_descriptions'], true) : null;
         $customExams      = $row['custom_exams']      ? json_decode($row['custom_exams'],      true) : null;
         $result[]         = formatOrder($row, $examIds, $examDescriptions, $customExams);
