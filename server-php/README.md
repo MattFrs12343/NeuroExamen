@@ -242,3 +242,9 @@ Authorization: Bearer <token>
 - Se publicó el commit `142abec` y se cotejaron por SHA-256 y HTTPS el HTML, el service worker y el bundle `assets/index-Bue2VkBE.js`.
 - Pasaron 13 pruebas de recetas. Se aplicó la limpieza a la imagen extraída de un PDF firmado del reporte y se verificaron las tres líneas exteriores. En producción se comprobaron dos vías en Chrome con firma simulada. Falta comprobar un PDF nuevo generado con el certificado real.
 - El respaldo de `index.html` y `sw.js` está en `/home1/juanma88/neuro-edge.ZCYkzX/backup/`. La versión anterior usa `assets/index-CIu4P-5B.js`.
+
+## Logo y marca de agua de Clínica da Cidade del 18 de diciembre de 2026
+
+- Se publicó el commit `5d48419` en `codex/mejoras-panel-pedidos-laudos`. Se cotejaron el HTML, el service worker y el bundle `assets/index-CtnXeXI9.js` por HTTPS y SHA-256.
+- Pasaron TypeScript y 13 pruebas de recetas. En Chrome se comprobó en local y producción, con datos ficticios, la impresión y la captura para firma en dos vías con logo y marca de agua al 16 %. Una respuesta fallida y una imagen inválida bloquearon el envío a firma. El reintento completó un solo envío y reutilizó la receta guardada. Quedan por verificar el certificado real y el contraste en papel.
+- El respaldo de `index.html` y `sw.js` está en `/home1/juanma88/neuro-cidade.AO0vZQ/backup/`. Para recuperar la versión anterior, restaurar ambos en `public_html/` y comprobar que se sirva `assets/index-Bue2VkBE.js`.
