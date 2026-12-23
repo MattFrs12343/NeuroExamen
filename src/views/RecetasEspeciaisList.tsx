@@ -1,32 +1,36 @@
+import { RecipePatientSearch } from '../components/RecipePatientSearch';
+import { useRecipeHistory } from '../lib/useRecipeHistory';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { RecetaEspecial } from '../types';
 import {
-  PlusCircle, Search, Edit3, Printer, Pill, User, Copy,
+  PlusCircle, Edit3, Printer, Pill, User, Copy,
   ChevronLeft, ChevronRight, Eye, Trash2, Activity, ShieldAlert, Download,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
 import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { DetailDrawer } from '../components/DetailDrawer';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { cn, getErrorMessage, hasIdentity, normalizeSearchText } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 import { printSignedPdf } from '../lib/signedPdf';
+
+const formatIssueDate = (date?: string | null) => {
+  const [year, month, day] = date?.slice(0, 10).split('-') ?? [];
+  return year && month && day ? `${day}/${month}/${year}` : '—';
+};
 
 const PAGE_SIZE = 15;
 
 export const RecetasEspeciaisList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    recetasEspeciais, setCurrentView, triggerDirectPrintRecetaEspecial,
+    recetasEspeciais, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetasEspeciais, isOnline, setCurrentView, triggerDirectPrintRecetaEspecial,
     deleteRecetaEspecial, setActiveRecetaEspecialForEdit, setRecetaEspecialTemplate,
     sncrPoolStatus, requestSncrNumeros,
   } = useApp();
 
-  const [filterPatient,  setFilterPatient]  = useState('');
-  const [appliedPatient, setAppliedPatient] = useState('');
   const [selected, setSelected] = useState<RecetaEspecial | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [requestingNumeros, setRequestingNumeros] = useState(false);
@@ -42,16 +46,11 @@ export const RecetasEspeciaisList: React.FC = () => {
     }
   };
 
-  const applyFilters = () => { setAppliedPatient(filterPatient); setCurrentPage(1); };
-  const clearFilters = () => { setFilterPatient(''); setAppliedPatient(''); setCurrentPage(1); };
 
-  const filtered = useMemo(() => recetasEspeciais.filter(r => {
-    if (appliedPatient.trim()) {
-      const q = normalizeSearchText(appliedPatient);
-      if (!normalizeSearchText(r.patientName).includes(q) && !normalizeSearchText(r.patientIdentityCard).includes(q)) return false;
-    }
-    return true;
-  }), [recetasEspeciais, appliedPatient]);
+  const patient = patients.find(item => item.id === recipeHistoryPatientId);
+  const history = useRecipeHistory(patient?.id, recetasEspeciais, isOnline, fetchPatientRecetasEspeciais);
+  const filtered = history.rows.filter(r => r.patientId === patient?.id)
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage   = Math.min(currentPage, totalPages);
@@ -124,7 +123,8 @@ export const RecetasEspeciaisList: React.FC = () => {
           <p className="text-sm text-slate-500 mt-1">{t('recetas_especiais_subtitle')}</p>
         </div>
         <Button
-          onClick={() => { setActiveRecetaEspecialForEdit(null); setCurrentView('new-receta-especial'); }}
+          disabled={!patient}
+          onClick={() => { setActiveRecetaEspecialForEdit(null); setRecetaEspecialTemplate(null); setCurrentView('new-receta-especial'); }}
           className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
           <PlusCircle size={16} strokeWidth={2} />
@@ -159,32 +159,26 @@ export const RecetasEspeciaisList: React.FC = () => {
         </Button>
       </div>
 
-      {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
-        <div className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('print_pat_info')}</label>
-              <div className="relative">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" placeholder={t('ord_filter_pat_placeholder')} value={filterPatient} onChange={e => setFilterPatient(e.target.value)} />
-              </div>
-            </div>
-            <div className="flex gap-2 justify-end">
-              <Button variant="ghost" size="sm" onClick={clearFilters} className="hover:bg-slate-100">{t('ord_filter_clear')}</Button>
-              <Button size="sm" onClick={applyFilters} className="bg-[#1E4A5C] hover:bg-[#163848]">{t('ord_filter_btn')}</Button>
-            </div>
-          </div>
+      <RecipePatientSearch patients={patients} selected={patient} onSelect={id => {
+        setRecipeHistoryPatientId(id);
+        setCurrentPage(1);
+      }} />
+      {history.loading && <p role="status" className="text-sm text-slate-600">{t('loading')}</p>}
+      {history.failed && (
+        <div role="alert" className="text-sm text-slate-600">
+          {t('recipe_history_load_error')}
+          <Button variant="ghost" size="sm" onClick={history.retry}>{t('ord_page_retry')}</Button>
         </div>
-      </div>
-
+      )}
+      {patient && !history.loading && !history.failed && (
+      <>
       {/* ── Table ──────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
             <thead>
               <tr className="border-b border-slate-100">
-                {[t('pat_col_name'), t('receta_especial_med_name'), t('ord_col_doctor'), t('actions')].map((h, i) => (
+                {[t('pat_col_name'), t('date'), t('receta_especial_med_name'), t('ord_col_doctor'), t('actions')].map((h, i) => (
                   <th key={i} className="px-6 py-4 text-[11px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">
                     {h}
                   </th>
@@ -194,12 +188,12 @@ export const RecetasEspeciaisList: React.FC = () => {
             <tbody className="divide-y divide-slate-50">
               {paged.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-16 text-center">
+                  <td colSpan={5} className="px-6 py-16 text-center">
                     <div className="flex flex-col items-center gap-3">
                       <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center">
                         <Pill size={24} className="text-slate-400" />
                       </div>
-                      <p className="text-sm font-semibold text-slate-600">{t('recetas_no_found')}</p>
+                      <p className="text-sm font-semibold text-slate-600">{t('recipe_history_empty')}</p>
                     </div>
                   </td>
                 </tr>
@@ -219,6 +213,7 @@ export const RecetasEspeciaisList: React.FC = () => {
                       </div>
                     </div>
                   </td>
+                  <td className="px-6 py-4 text-sm text-slate-600">{formatIssueDate(receta.createdAt)}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       <Pill size={13} className="text-slate-300" />
@@ -281,7 +276,7 @@ export const RecetasEspeciaisList: React.FC = () => {
         <div className="xl:hidden divide-y divide-slate-100">
           {paged.length === 0 ? (
             <div className="px-6 py-16 text-center">
-              <p className="text-sm font-semibold text-slate-600">{t('recetas_no_found')}</p>
+              <p className="text-sm font-semibold text-slate-600">{t('recipe_history_empty')}</p>
             </div>
           ) : paged.map(receta => (
             <div key={receta.id} className="p-4 active:bg-slate-50" onClick={() => setSelected(receta)}>
@@ -293,6 +288,7 @@ export const RecetasEspeciaisList: React.FC = () => {
                   <p className="text-sm font-semibold text-slate-900 leading-snug">{receta.patientName}</p>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-400">
                     {hasIdentity(receta.patientIdentityCard) && <span>CPF: {receta.patientIdentityCard}</span>}
+                    <span>{formatIssueDate(receta.createdAt)}</span>
                     <span className="inline-flex items-center gap-1 truncate max-w-[180px]"><Pill size={11} />{receta.medicationName || '—'}</span>
                   </div>
                 </div>
@@ -360,6 +356,9 @@ export const RecetasEspeciaisList: React.FC = () => {
           )}
         </div>
       </div>
+
+      </>
+      )}
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selected && (

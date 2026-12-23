@@ -57,6 +57,12 @@ if ($method === 'GET' && !$recetaId) {
     $params = $_GET;
     $where  = ['1=1'];
     $bind   = [];
+    $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    if ($patientId !== '') {
+        $where[] = 'r.patient_id = ?';
+        $bind[] = $patientId;
+    }
+
 
     if (!empty($params['startDate'])) {
         $where[] = 'r.date >= ?';

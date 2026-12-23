@@ -325,6 +325,10 @@ const resources = {
       // Orders & New Order additions
       ord_new_btn: "Nuevo Pedido",
       ord_filter_pat_placeholder: "Nombre o DNI/Identificación",
+      recipe_patient_empty: "No se encontraron pacientes.",
+      recipe_history_empty: "No hay recetas para este paciente en esta modalidad.",
+      recipe_history_load_error: "No se pudo cargar el historial de recetas.",
+      recipe_history_dates: "Filtrar por fecha",
       ord_filter_all_status: "Todos los estados",
       ord_no_found: "No se encontraron pedidos médicos con los filtros aplicados.",
       ord_page_error: "No se pudo cargar la página de pedidos.",
@@ -1017,6 +1021,10 @@ const resources = {
       // Orders & New Order additions
       ord_new_btn: "Novo Pedido",
       ord_filter_pat_placeholder: "Nome ou CPF/Identidade",
+      recipe_patient_empty: "Nenhum paciente encontrado.",
+      recipe_history_empty: "Nenhuma receita para este paciente nesta modalidade.",
+      recipe_history_load_error: "Não foi possível carregar o histórico de receitas.",
+      recipe_history_dates: "Filtrar por data",
       ord_filter_all_status: "Todos os estados",
       ord_no_found: "Nenhum pedido médico encontrado com os filtros aplicados.",
       ord_page_error: "Não foi possível carregar a página de pedidos.",
@@ -1705,6 +1713,10 @@ const resources = {
       // Orders & New Order additions
       ord_new_btn: "New Order",
       ord_filter_pat_placeholder: "Name or ID",
+      recipe_patient_empty: "No patients found.",
+      recipe_history_empty: "No prescriptions for this patient in this category.",
+      recipe_history_load_error: "Could not load prescription history.",
+      recipe_history_dates: "Filter by date",
       ord_filter_all_status: "All statuses",
       ord_no_found: "No medical orders found with the applied filters.",
       ord_page_error: "Could not load the orders page.",

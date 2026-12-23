@@ -43,7 +43,7 @@ const PanelCardHead = ({
 export const NewRecetaEspecial: React.FC = () => {
   const { t } = useTranslation();
   const {
-    patients, addPatient, updatePatient, clinicProfiles,
+    patients, recipeHistoryPatientId, addPatient, updatePatient, clinicProfiles,
     setCurrentView, activeRecetaEspecialForEdit, setActiveRecetaEspecialForEdit,
     recetaEspecialTemplate, setRecetaEspecialTemplate,
     triggerDirectPrintRecetaEspecial, addRecetaEspecial, updateRecetaEspecial,
@@ -51,17 +51,18 @@ export const NewRecetaEspecial: React.FC = () => {
     lastClinicName, setLastClinicName,
   } = useApp();
 
+  const initialPatient = patients.find(p => p.id === recipeHistoryPatientId);
   const isEdit = !!activeRecetaEspecialForEdit;
 
   const [clinicName,  setClinicName]  = useState(lastClinicName); // global shared
 
-  const [patientId,   setPatientId]   = useState('');
-  const [patQuery,    setPatQuery]    = useState('');
+  const [patientId,   setPatientId]   = useState(initialPatient?.id || '');
+  const [patQuery,    setPatQuery]    = useState(initialPatient?.name || '');
   const [showPatDrop, setShowPatDrop] = useState(false);
   const [ambiguousMatches, setAmbiguousMatches] = useState<Patient[]>([]);
-  const [patCpf,      setPatCpf]      = useState('');
-  const [patAddress,  setPatAddress]  = useState('');
-  const [patPhone,    setPatPhone]    = useState('');
+  const [patCpf,      setPatCpf]      = useState(initialPatient && hasIdentity(initialPatient.identityCard) ? initialPatient.identityCard ?? '' : '');
+  const [patAddress,  setPatAddress]  = useState(initialPatient ? initialPatient.address || getLastKnownPatientAddress(initialPatient.id) : '');
+  const [patPhone,    setPatPhone]    = useState(initialPatient ? getLastKnownPatientPhone(initialPatient.id) : '');
 
   // ── Opções de impressão (transitório — não persiste, só afeta a vista
   //    prévia local; o PDF oficial assinado pela ANVISA não é tocado). ──────
@@ -158,9 +159,6 @@ export const NewRecetaEspecial: React.FC = () => {
       setMedForm(activeRecetaEspecialForEdit.medicationForm || '');
       setMedQuantity(activeRecetaEspecialForEdit.medicationQuantity || '');
       setMedPosology(activeRecetaEspecialForEdit.medicationPosology || '');
-    } else {
-      setPatientId(''); setPatQuery(''); setPatCpf(''); setPatAddress(''); setPatPhone('');
-      setMedName(''); setMedConcentration(''); setMedForm(''); setMedQuantity(''); setMedPosology('');
     }
   }, [activeRecetaEspecialForEdit, patients, getLastKnownPatientAddress, getLastKnownPatientPhone]);
 

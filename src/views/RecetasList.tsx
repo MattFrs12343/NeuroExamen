@@ -1,9 +1,11 @@
+import { RecipePatientSearch } from '../components/RecipePatientSearch';
+import { useRecipeHistory } from '../lib/useRecipeHistory';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { Receta } from '../types';
 import {
-  PlusCircle, Search, Calendar, Filter, RefreshCw,
+  PlusCircle, Calendar, Filter, RefreshCw,
   Edit3, Printer, Pill, User,
   ChevronLeft, ChevronRight, Activity, Eye, Trash2, Building2, Phone,
 } from 'lucide-react';
@@ -15,7 +17,7 @@ import { DetailDrawer } from '../components/DetailDrawer';
 import { SyncBadge } from '../components/ui/SyncBadge';
 import { MedicationModal } from '../components/MedicationModal';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { cn, getErrorMessage, hasIdentity, normalizeSearchText } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
 import { isoToBRDate } from '../lib/dates';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
@@ -23,12 +25,10 @@ const PAGE_SIZE = 15;
 
 export const RecetasList: React.FC = () => {
   const { t } = useTranslation();
-  const { recetas, setCurrentView, triggerDirectPrintReceta, triggerSignAndPrint, deleteReceta, setActiveRecetaForEdit, updateReceta } = useApp();
+  const { recetas, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, isOnline, setCurrentView, triggerDirectPrintReceta, triggerSignAndPrint, deleteReceta, setActiveRecetaForEdit, updateReceta } = useApp();
 
-  const [filterPatient,  setFilterPatient]  = useState('');
   const [filterStart,    setFilterStart]    = useState('');
   const [filterEnd,      setFilterEnd]      = useState('');
-  const [appliedPatient, setAppliedPatient] = useState('');
   const [appliedStart,   setAppliedStart]   = useState('');
   const [appliedEnd,     setAppliedEnd]     = useState('');
   const [selectedReceta, setSelectedReceta] = useState<Receta | null>(null);
@@ -36,30 +36,22 @@ export const RecetasList: React.FC = () => {
   const [currentPage,    setCurrentPage]    = useState(1);
 
   const applyFilters = () => {
-    setAppliedPatient(filterPatient); setAppliedStart(filterStart); setAppliedEnd(filterEnd);
+    setAppliedStart(filterStart); setAppliedEnd(filterEnd);
     setCurrentPage(1);
   };
 
   const clearFilters = () => {
-    setFilterPatient(''); setFilterStart(''); setFilterEnd('');
-    setAppliedPatient(''); setAppliedStart(''); setAppliedEnd('');
+    setFilterStart(''); setFilterEnd('');
+    setAppliedStart(''); setAppliedEnd('');
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => recetas.filter(r => {
-    if (appliedPatient.trim()) {
-      const q = normalizeSearchText(appliedPatient);
-      const documentQuery = q.replace(/[^a-z0-9]/g, '');
-      const matchesDocument = documentQuery && [r.patientCpf, r.patientIdentityCard].some(
-        (value) => normalizeSearchText(value).replace(/[^a-z0-9]/g, '').includes(documentQuery),
-      );
-      if (!normalizeSearchText(r.patientName).includes(q) && !matchesDocument) return false;
-    }
-    if (appliedStart && (!r.date || r.date < appliedStart)) return false;
-    if (appliedEnd   && (!r.date || r.date > appliedEnd))   return false;
-    return true;
-  }).sort((a, b) => Number(b.id.startsWith('temp-')) - Number(a.id.startsWith('temp-'))
-    || b.id.localeCompare(a.id, undefined, { numeric: true })), [recetas, appliedPatient, appliedStart, appliedEnd]);
+  const patient = patients.find(item => item.id === recipeHistoryPatientId);
+  const history = useRecipeHistory(patient?.id, recetas, isOnline, fetchPatientRecetas);
+  const filtered = history.rows.filter(r => r.patientId === patient?.id
+    && (!appliedStart || !!r.date && r.date >= appliedStart)
+    && (!appliedEnd || !!r.date && r.date <= appliedEnd))
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage   = Math.min(currentPage, totalPages);
@@ -129,6 +121,7 @@ export const RecetasList: React.FC = () => {
           <p className="text-sm text-slate-500 mt-1">{t('recetas_subtitle')}</p>
         </div>
         <Button
+          disabled={!patient}
           onClick={() => { setActiveRecetaForEdit(null); setCurrentView('new-receta'); }}
           className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
@@ -137,6 +130,19 @@ export const RecetasList: React.FC = () => {
         </Button>
       </div>
 
+      <RecipePatientSearch patients={patients} selected={patient} onSelect={id => {
+        setRecipeHistoryPatientId(id);
+        setCurrentPage(1);
+      }} />
+      {history.loading && <p role="status" className="text-sm text-slate-600">{t('loading')}</p>}
+      {history.failed && (
+        <div role="alert" className="text-sm text-slate-600">
+          {t('recipe_history_load_error')}
+          <Button variant="ghost" size="sm" onClick={history.retry}>{t('ord_page_retry')}</Button>
+        </div>
+      )}
+      {patient && !history.loading && !history.failed && (
+      <>
       {/* ── Filters ─────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
@@ -145,18 +151,11 @@ export const RecetasList: React.FC = () => {
           </div>
           <div>
             <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Filtra por paciente o fecha</p>
+            <p className="text-xs text-slate-400 mt-0.5">{t('recipe_history_dates')}</p>
           </div>
         </div>
         <div className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('print_pat_info')}</label>
-              <div className="relative">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" placeholder={t('ord_filter_pat_placeholder')} value={filterPatient} onChange={e => setFilterPatient(e.target.value)} />
-              </div>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_start')}</label>
               <div className="relative">
@@ -205,7 +204,7 @@ export const RecetasList: React.FC = () => {
                         <Pill size={24} className="text-slate-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-600">{t('recetas_no_found')}</p>
+                        <p className="text-sm font-semibold text-slate-600">{t('recipe_history_empty')}</p>
                         <p className="text-xs text-slate-400 mt-0.5">Ajusta los filtros o crea una nueva receta</p>
                       </div>
                     </div>
@@ -310,7 +309,7 @@ export const RecetasList: React.FC = () => {
                   <Pill size={24} className="text-slate-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-600">{t('recetas_no_found')}</p>
+                  <p className="text-sm font-semibold text-slate-600">{t('recipe_history_empty')}</p>
                   <p className="text-xs text-slate-400 mt-0.5">Ajusta los filtros o crea una nueva receta</p>
                 </div>
               </div>
@@ -412,6 +411,9 @@ export const RecetasList: React.FC = () => {
           )}
         </div>
       </div>
+
+      </>
+      )}
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selectedReceta && (

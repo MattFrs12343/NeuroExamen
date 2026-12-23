@@ -24,8 +24,8 @@ const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-
 const INITIAL_VIEW_DATA: Partial<Record<ViewType, readonly string[]>> = {
   dashboard: ['patients', 'orders', 'recetas', 'recetasEspeciais', 'encaminhamentos', 'atestados', 'formulaLeites', 'receituarios', 'laudos'],
   patients: ['patients'],
-  recetas: ['recetas'],
-  'recetas-especiais': ['recetasEspeciais'],
+  recetas: ['patients'],
+  'recetas-especiais': ['patients'],
   encaminhamentos: ['encaminhamentos'],
   atestados: ['atestados'],
   'formula-leite': ['formulaLeites'],
@@ -283,6 +283,10 @@ interface AppContextProps {
   orders: Order[];
   fetchOrdersPage: (params: URLSearchParams, signal: AbortSignal) => Promise<{ items: Order[]; total: number; page: number }>;
   recetas: Receta[];
+  recipeHistoryPatientId: string;
+  setRecipeHistoryPatientId: (id: string) => void;
+  fetchPatientRecetas: (id: string, signal: AbortSignal) => Promise<Receta[]>;
+  fetchPatientRecetasEspeciais: (id: string, signal: AbortSignal) => Promise<RecetaEspecial[]>;
   encaminhamentos: Encaminhamento[];
   atestados: Atestado[];
   recetasEspeciais: RecetaEspecial[];
@@ -483,6 +487,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [recipeHistoryPatientId, setRecipeHistoryPatientId] = useState('');
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [encaminhamentos, setEncaminhamentos] = useState<Encaminhamento[]>([]);
   const [atestados, setAtestados] = useState<Atestado[]>([]);
@@ -547,6 +552,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       localStorage.removeItem('neuro_user');
       localStorage.removeItem('neuro_token');
       setCurrentUser(null);
+      setRecipeHistoryPatientId('');
       setPatients([]);
       setOrders([]);
       setRecetas([]);
@@ -580,6 +586,24 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const page: { items: Order[]; total: number; page: number } = await response.json();
     return { ...page, items: page.items.map(normalizePatientNameFields) };
   }, [handleAuthError]);
+
+  const fetchPatientRecipeRows = useCallback(async (kind: string, patientId: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({ patientId });
+    const res = await fetch(`${API}/${kind}?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
+    if (!res.ok) {
+      if (!signal.aborted) handleAuthError(res.status);
+      throw new Error(i18n.t('recipe_history_load_error'));
+    }
+    return res.json();
+  }, [handleAuthError]);
+  const fetchPatientRecetas = useCallback(async (id: string, signal: AbortSignal): Promise<Receta[]> => {
+    const rows: Receta[] = await fetchPatientRecipeRows('recetas', id, signal);
+    return rows.map(normalizePatientNameFields);
+  }, [fetchPatientRecipeRows]);
+  const fetchPatientRecetasEspeciais = useCallback(async (id: string, signal: AbortSignal): Promise<RecetaEspecial[]> => {
+    const rows: RecetaEspecial[] = await fetchPatientRecipeRows('recetas-especiais', id, signal);
+    return rows.map(row => normalizeRecetaEspecialMedicationFields(normalizePatientNameFields(row)));
+  }, [fetchPatientRecipeRows]);
 
   const refreshRecetas = useCallback(async () => {
     await fetchListCacheFirst('recetas', `${API}/recetas`, (d) => d.map(normalizePatientNameFields), setRecetas, handleAuthError);
@@ -848,6 +872,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem('neuro_user');
     localStorage.removeItem('neuro_token');
     setCurrentUser(null);
+    setRecipeHistoryPatientId('');
     setPatients([]);
     setOrders([]);
     setRecetas([]);
@@ -2060,6 +2085,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo(() => ({
     currentView, setCurrentView,
     currentUser, setCurrentUser,
+    recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
     patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     exams: EXAMS,
     clinics,
@@ -2111,6 +2137,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     triggerDownloadPdf,
   }), [
     currentView, setCurrentView, currentUser, setCurrentUser,
+    recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
     patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     clinics, clinicProfiles, laudoClinics, customExamsCatalog, laudoConclusoesCatalog, medicationsCatalog, specialistsCatalog, loading,
     isOnline, isSyncing, pendingSyncCount,

@@ -41,6 +41,7 @@ function formatRecetaEspecial(array $row): array {
         'accessCode'              => $row['access_code']              ?: null,
         'validationUrl'           => $row['validation_url']           ?: null,
         'qrContent'               => $row['qr_content']               ?: null,
+        'createdAt'               => $row['created_at'] ?? null,
         'signedAt'                => $row['signed_at']                ?: null,
         'createdBy'               => $row['user_name'],
     ];
@@ -69,6 +70,12 @@ if ($method === 'GET' && !$recetaId) {
     $params = $_GET;
     $where  = ['1=1'];
     $bind   = [];
+    $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    if ($patientId !== '') {
+        $where[] = 'r.patient_id = ?';
+        $bind[] = $patientId;
+    }
+
 
     if (!empty($params['startDate'])) {
         $where[] = 'r.created_at >= ?';

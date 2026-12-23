@@ -199,6 +199,7 @@ export interface RecetaEspecial {
    *  para la vista previa local (igual que clinicLogo); no se persiste ni
    *  afecta el PDF oficial firmado por ANVISA. null = "sem data". */
   printDate?: string | null;
+  createdAt?: string | null;
   medicationName?: string;
   medicationConcentration?: string;
   medicationForm?: string;

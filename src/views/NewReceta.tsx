@@ -69,7 +69,7 @@ const cleanName = (s: string): string => s.trim().replace(/\s+/g, ' ');
 export const NewReceta: React.FC = () => {
   const { t } = useTranslation();
   const {
-    patients, recetas, clinicProfiles, addPatient, updatePatient,
+    patients, recipeHistoryPatientId, recetas, clinicProfiles, addPatient, updatePatient,
     setCurrentView, activeRecetaForEdit, setActiveRecetaForEdit,
     triggerDirectPrintReceta, triggerSignAndPrint, addReceta, updateReceta,
     setLastClinicName, lastClinicName,
@@ -89,21 +89,22 @@ export const NewReceta: React.FC = () => {
       .patientCpf || '';
   }, [recetas]);
 
+  const initialPatient = patients.find(p => p.id === recipeHistoryPatientId);
   const isEdit = !!activeRecetaForEdit;
 
   // ── Dados do Emitente ──────────────────────────────────────────────────
   const [clinicName, setClinicName] = useState(lastClinicName); // global shared
 
   // ── Dados do Paciente ───────────────────────────────────────────────────
-  const [patientId,      setPatientId]      = useState('');
-  const [patQuery,       setPatQuery]       = useState('');
+  const [patientId,      setPatientId]      = useState(initialPatient?.id || '');
+  const [patQuery,       setPatQuery]       = useState(initialPatient?.name || '');
   const [showPatDrop,    setShowPatDrop]    = useState(false);
   const [ambiguousMatches, setAmbiguousMatches] = useState<Patient[]>([]);
   const [recetaDate,     setRecetaDate]     = useState('');
   const [noDate,         setNoDate]         = useState(false);
-  const [patientAddress, setPatientAddress] = useState(''); // Endereço
-  const [patientCpf, setPatientCpf] = useState(''); // CPF — texto libre
-  const [patientPhone, setPatientPhone] = useState(''); // Teléfono — texto libre
+  const [patientAddress, setPatientAddress] = useState(initialPatient ? initialPatient.address || getLastKnownPatientAddress(initialPatient.id) : ''); // Endereço
+  const [patientCpf, setPatientCpf] = useState(initialPatient ? initialPatient.identityCard || lastKnownCpf(initialPatient.id) : ''); // CPF — texto libre
+  const [patientPhone, setPatientPhone] = useState(initialPatient ? getLastKnownPatientPhone(initialPatient.id) : ''); // Teléfono — texto libre
   const [printTwoCopies, setPrintTwoCopies] = useState(!!activeRecetaForEdit?.via2); // Imprimir 2 vias
 
   // ── Prescrição ──────────────────────────────────────────────────────────
