@@ -493,6 +493,7 @@ export interface Laudo extends OfflineSyncable {
    * 'medico' = "LAUDO MÉDICO" (versión corta).
    */
   tituloTipo?: 'pericial' | 'medico';
+  modalidade?: 'estruturado' | 'livre';
   createdBy: string;
   /** Token de verificación pública — se genera solo al crear el laudo. */
   token?: string;

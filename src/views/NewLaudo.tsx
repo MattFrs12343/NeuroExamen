@@ -48,6 +48,8 @@ export const NewLaudo: React.FC = () => {
   const [date, setDate] = useState(() => todayLocalStr());
   const [local, setLocal] = useState('');
   const [narrative, setNarrative] = useState('');
+  const [modalidade, setModalidade] = useState<'estruturado' | 'livre'>(activeLaudoForEdit?.modalidade ?? 'estruturado');
+  const isLivre = modalidade === 'livre';
   const [tituloTipo, setTituloTipo] = useState<'pericial' | 'medico'>('pericial');
   const [cids, setCids] = useState('');
   const [conclusao, setConclusao] = useState<LaudoConclusao | ''>(DEFAULT_CONCLUSAO);
@@ -127,6 +129,7 @@ export const NewLaudo: React.FC = () => {
     setPatientPhone(activeLaudoForEdit.patientPhone || '');
     setDate(activeLaudoForEdit.date || todayLocalStr());
     setLocal(activeLaudoForEdit.local || '');
+    setModalidade(activeLaudoForEdit.modalidade ?? 'estruturado');
     setNarrative(activeLaudoForEdit.narrative || '');
     setTituloTipo(activeLaudoForEdit.tituloTipo === 'medico' ? 'medico' : 'pericial');
     setCids(activeLaudoForEdit.cids || activeLaudoForEdit.diagnostico || '');
@@ -330,15 +333,17 @@ export const NewLaudo: React.FC = () => {
     date: date || undefined,
     local: local.trim() || laudoProfile?.local || undefined,
     narrative,
-    tituloTipo,
-    cids: cids.trim() || undefined,
-    conclusao: conclusaoValida || undefined,
+    modalidade,
+    tituloTipo: isLivre ? 'medico' as const : tituloTipo,
+    cids: !isLivre ? cids.trim() || undefined : undefined,
+    diagnostico: isLivre ? undefined : activeLaudoForEdit?.diagnostico,
+    conclusao: !isLivre ? conclusaoValida || undefined : undefined,
     // Se manda la lista completa solo cuando hay una conclusión elegida: la
     // API la guarda como snapshot para que el PDF firmado no cambie si
     // después se edita o borra una opción del catálogo.
-    conclusaoOpcoes: conclusaoValida ? conclusaoOptions : undefined,
-    afastamentoDias: afastamentoDias ? Number(afastamentoDias) : undefined,
-    observacoes: isRichTextEmpty(observacoes) ? undefined : observacoes,
+    conclusaoOpcoes: !isLivre && conclusaoValida ? conclusaoOptions : undefined,
+    afastamentoDias: !isLivre && afastamentoDias ? Number(afastamentoDias) : undefined,
+    observacoes: isLivre || isRichTextEmpty(observacoes) ? undefined : observacoes,
   };
 
   // Guarda los cambios sin imprimir ni (re)firmar — para ediciones simples
@@ -595,6 +600,20 @@ export const NewLaudo: React.FC = () => {
               sin membretes de color, como el PDF oficial). */}
           <div className="rounded-t-2xl shadow-premium-lg overflow-hidden mx-auto border border-slate-200 bg-white"
             style={{ maxWidth: '760px', color: '#1F2937', padding: '28px 32px 20px 32px' }}>
+            {!isEdit ? (
+              <fieldset className="mb-3 flex flex-wrap items-center justify-center gap-2">
+                <legend className="mx-auto text-xs font-semibold text-slate-600">{t('laudo_modalidade_label')}</legend>
+                {(['estruturado', 'livre'] as const).map(option => (
+                  <button key={option} type="button" aria-pressed={modalidade === option}
+                    onClick={() => { setModalidade(option); setEditingConclusaoId(null); }}
+                    className={cn('rounded-full px-3 py-1 text-sm font-semibold',
+                      modalidade === option ? 'bg-[#1E4A5C] text-white' : 'bg-slate-100 text-slate-700')}>
+                    {t(option === 'livre' ? 'laudo_modalidade_livre' : 'laudo_modalidade_estruturado')}
+                  </button>
+                ))}
+              </fieldset>
+            ) : isLivre ? <p className="mb-2 text-center text-sm text-slate-600">{t('laudo_modalidade_livre')}</p> : null}
+            {!isLivre && (
             <div className="flex items-center justify-center gap-1.5 mb-2.5">
               <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mr-1">{t('laudo_titulo_label')}:</span>
               {(['pericial', 'medico'] as const).map(opt => (
@@ -610,8 +629,9 @@ export const NewLaudo: React.FC = () => {
                 </button>
               ))}
             </div>
+            )}
             <p className="text-center font-extrabold uppercase" style={{ fontSize: '17px', letterSpacing: '0.08em', color: '#111827', margin: 0, paddingBottom: '10px', borderBottom: '1px solid #E2E8F0' }}>
-              {t(laudoTituloI18nKey(tituloTipo))}
+              {t(laudoTituloI18nKey(isLivre ? 'medico' : tituloTipo))}
             </p>
 
             {/* Paciente */}
@@ -771,6 +791,8 @@ export const NewLaudo: React.FC = () => {
               </p>
             </div>
 
+            {!isLivre && (
+              <>
             {/* Diagnóstico / CID (campo único) */}
             <div className="mt-4">
               <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
@@ -933,6 +955,9 @@ export const NewLaudo: React.FC = () => {
                 style={{ fontSize: '14px', lineHeight: 1.6, color: '#1F2937', padding: '10px 12px', minHeight: '80px' }}
               />
             </div>
+
+              </>
+            )}
 
             {/* Firma / emisor de la clínica — preview de lo que se imprime.
                 Doctor/CRM: perfil propio si existe, si no el default (Campinas).

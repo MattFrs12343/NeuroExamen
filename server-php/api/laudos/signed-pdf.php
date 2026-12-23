@@ -92,7 +92,8 @@ $cids        = trim((string)($r['cids'] ?? ''));
 $diagnostico = trim((string)($r['diagnostico'] ?? ''));
 $diagLine    = $cids !== '' ? 'CID: ' . $esc($cids) : ($diagnostico !== '' ? $esc($diagnostico) : '—');
 
-$conclusao = $r['conclusao'] ?? '';
+$isLivre = ($r['modalidade'] ?? '') === 'livre';
+$conclusao = $isLivre ? '' : ($r['conclusao'] ?? '');
 // Catálogo administrable de conclusiones — se lee del snapshot del laudo para
 // que el PDF firmado no cambie si la opción se edita o borra después.
 $conclusaoOpcoes = laudo_conclusoes_parse($r['conclusao_opcoes'] ?? null);
@@ -104,7 +105,7 @@ $LINE  = '#CBD5E1';
 // Título elegido por el médico para ESTE laudo (ver Laudo.tituloTipo en
 // types/index.ts) — default 'pericial' mantiene el título histórico para
 // laudos viejos sin el campo.
-$tituloLaudo = ($r['titulo_tipo'] ?? '') === 'medico' ? 'LAUDO MÉDICO' : 'LAUDO MÉDICO PERICIAL';
+$tituloLaudo = ($isLivre || ($r['titulo_tipo'] ?? '') === 'medico') ? 'LAUDO MÉDICO' : 'LAUDO MÉDICO PERICIAL';
 
 // ------------------------------------------------------------------
 // HTML del documento — fiel al diseño ya aprobado en PrintLaudoTemplate.tsx
@@ -130,10 +131,10 @@ $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;">' 
 $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">' . $esc($formattedDate ?: '') . '</p>';
 
 $htmlBody .= '<p style="font-size:9.5pt;font-weight:bold;color:' . $INK . ';margin:0 0 2mm 0;">Ao medico-perito</p>';
-$htmlBody .= '<p style="font-size:9.5pt;line-height:1.55;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($r['narrative'], true) . '</p>';
+$htmlBody .= '<p style="font-size:9.5pt;line-height:1.55;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($r['narrative'], !$isLivre) . '</p>';
 $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">grato</p>';
 
-$htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;"><b>Diagnóstico:</b> ' . $diagLine . '</p>';
+if (!$isLivre) $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;"><b>Diagnóstico:</b> ' . $diagLine . '</p>';
 
 // LA PÁGINA 1 TERMINA CON EL LABEL "Conclusão Pericial:" (igual que la página
 // 1 de PrintLaudoTemplate.tsx); los checkboxes van al inicio de la página 2.
@@ -305,7 +306,7 @@ $pdf->writeHTML($htmlBody, true, false, true, false, '');
 // fijas. Si la narrativa sí se paginó sola, NO se fuerza una página nueva —
 // los checkboxes continúan donde quedó el texto y el pie acompaña al final
 // del contenido (nada de hojas vacías de más).
-if ($pdf->getPage() === 1) {
+if (!$isLivre && $pdf->getPage() === 1) {
     $pdf->AddPage();
 }
 
@@ -343,7 +344,7 @@ if ($conclusao !== '') {
 }
 
 // Texto: período + observações — puede paginar solo si las OBS son largas.
-$pdf->writeHTML($htmlAfastamento, true, false, true, false, '');
+if (!$isLivre) $pdf->writeHTML($htmlAfastamento, true, false, true, false, '');
 
 // resolveSigner()+drawSignatureFooter()+signPdfOutput() por separado (en
 // vez del atajo signAndDownloadPdf()) para poder pedirle a

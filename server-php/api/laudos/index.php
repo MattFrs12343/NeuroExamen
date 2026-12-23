@@ -48,6 +48,14 @@ function snapshotConclusaoOpcoes($opcoes): ?string {
     return json_encode(laudo_conclusoes_parse(json_encode($opcoes)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
+function applyLaudoMode(array &$data, string $mode): void {
+    if ($mode !== 'livre') return;
+    $data['tituloTipo'] = 'medico';
+    foreach (['cids', 'diagnostico', 'conclusao', 'conclusaoOpcoes', 'afastamentoDias', 'observacoes'] as $field) {
+        $data[$field] = null;
+    }
+}
+
 function formatLaudo(array $row): array {
     return [
         'id'                    => $row['id'],
@@ -72,6 +80,7 @@ function formatLaudo(array $row): array {
         'doctorName'            => $row['doctor_name']            ?: null,
         'doctorCrm'             => $row['doctor_crm']             ?: null,
         'templateId'            => $row['template_id']            ?: null,
+        'modalidade'            => $row['modalidade'] ?? 'estruturado',
         'tituloTipo'            => $row['titulo_tipo']             ?: 'pericial',
         'createdBy'             => $row['user_name'],
         'token'                 => $row['token']                  ?: null,
@@ -135,11 +144,14 @@ if ($method === 'POST') {
     foreach ($fields as $f) {
         $data[$f] = $body[$f] ?? null;
     }
-    $data['narrative'] = trim((string)($data['narrative'] ?? ''));
+    $data['narrative'] = (string) ($data['narrative'] ?? '');
     $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
+    $mode = ($body['modalidade'] ?? null) === 'livre' ? 'livre' : 'estruturado';
+    applyLaudoMode($data, $mode);
+    if ($mode === 'estruturado') $data['narrative'] = trim($data['narrative']);
 
-    if ($data['narrative'] === '') {
+    if (trim($data['narrative']) === '') {
         http_response_code(400);
         echo json_encode(['error' => 'A narrativa clínica do laudo é obrigatória.']);
         exit;
@@ -168,8 +180,8 @@ if ($method === 'POST') {
                 patient_birth_date, patient_phone, orgao, date, local, narrative,
                 cids, diagnostico, conclusao, conclusao_opcoes, afastamento_dias, observacoes,
                 clinic_name, clinic_address, clinic_phone,
-                doctor_name, doctor_crm, template_id, titulo_tipo
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                doctor_name, doctor_crm, template_id, titulo_tipo, modalidade
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $newId, $userId,
@@ -195,6 +207,7 @@ if ($method === 'POST') {
             $data['doctorCrm'],
             $data['templateId'],
             $data['tituloTipo'],
+            $mode,
         ]);
 
         $pdo->commit();
@@ -238,11 +251,22 @@ if ($method === 'PUT' && $laudoId) {
     foreach ($fields as $f) {
         $data[$f] = $body[$f] ?? null;
     }
-    $data['narrative'] = trim((string)($data['narrative'] ?? ''));
+    $data['narrative'] = (string) ($data['narrative'] ?? '');
     $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
+    // Keep the mode of the stored report, including updates from older clients.
+    $existing = $pdo->prepare('SELECT modalidade FROM laudos WHERE id = ?');
+    $existing->execute([$laudoId]);
+    $mode = $existing->fetchColumn();
+    if ($mode === false) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Laudo não encontrado.']);
+        exit;
+    }
+    applyLaudoMode($data, $mode);
+    if ($mode === 'estruturado') $data['narrative'] = trim($data['narrative']);
 
-    if ($data['narrative'] === '') {
+    if (trim($data['narrative']) === '') {
         http_response_code(400);
         echo json_encode(['error' => 'A narrativa clínica do laudo é obrigatória.']);
         exit;

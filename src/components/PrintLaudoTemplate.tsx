@@ -175,6 +175,7 @@ export const PrintLaudoTemplate: React.FC = () => {
   const [panes, setPanes] = useState<PanePlan[]>([{ blocks: [], usedPx: 0, leadMarginTopPx: 0 }]);
 
   const doc = selectedLaudoForPrint;
+  const isLivre = doc?.modalidade === 'livre';
 
   // Perfil de laudo de la clínica actual: el propio si existe, o el formato
   // por defecto (CLINICA SAUDE CAMPINAS) — todas las clínicas usan el mismo
@@ -311,7 +312,7 @@ export const PrintLaudoTemplate: React.FC = () => {
       color: '#111827',
       textTransform: 'uppercase',
     }}>
-      {t(laudoTituloI18nKey(doc.tituloTipo))}
+      {t(laudoTituloI18nKey(isLivre ? 'medico' : doc.tituloTipo))}
     </p>,
     <hr key="rule" style={{ border: 'none', borderTop: `1px solid ${LINE}`, margin: '0 0 16px 0' }} />,
 
@@ -348,51 +349,53 @@ export const PrintLaudoTemplate: React.FC = () => {
 
     // Narrativa
     <p key="perito" style={{ margin: '0 0 10px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_ao_perito')}</strong></p>,
-    <RichText uppercase key="narrative" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }} html={doc.narrative} />,
+    <RichText uppercase={!isLivre} key="narrative" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }} html={doc.narrative} />,
     <p key="grato" style={{ margin: '0 0 18px 0', fontSize: '12.5px' }}>{t('print_laudo_grato')}</p>,
 
-    <p key="diagnostico" style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: '#111827' }}>
-      <strong>{t('print_laudo_diagnostico_label')} </strong>
-      <span>{(cids ? `CID: ${cids}` : (diagnostico || ' ')).toUpperCase()}</span>
-    </p>,
-    // Conclusão Pericial — sección opcional: el médico puede dejarla sin
-    // marcar en el formulario para que no salga en la impresión. Las opciones
-    // salen del snapshot que guarda el propio laudo (doc.conclusaoOpcoes), no
-    // del catálogo actual: si después se edita o borra una opción, un laudo ya
-    // emitido sigue imprimiendo el texto con el que se firmó. Va en un <div>
-    // (y no en varios <p> sueltos) para que el plan de páginas trate
-    // "Conclusão + opções" como un bloque único: nunca se parte entre dos
-    // hojas.
-    conclusaoSelecionada && conclusaoOpcoes.length > 0 ? (
-      <div key="conclusao">
-        <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_conclusao_label')}</strong></p>
-        {conclusaoOpcoes.map((opt, i) => (
-          <p key={opt.id} style={{ margin: `0 0 ${i === conclusaoOpcoes.length - 1 ? 18 : 8}px 0`, fontSize: '12.5px', lineHeight: 1.7 }}>
-            {checkbox(conclusaoSelecionada === opt.id)}{opt.label.toUpperCase()}
+    ...(isLivre ? [] : [
+      <p key="diagnostico" style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: '#111827' }}>
+        <strong>{t('print_laudo_diagnostico_label')} </strong>
+        <span>{(cids ? `CID: ${cids}` : (diagnostico || ' ')).toUpperCase()}</span>
+      </p>,
+      // Conclusão Pericial — sección opcional: el médico puede dejarla sin
+      // marcar en el formulario para que no salga en la impresión. Las opciones
+      // salen del snapshot que guarda el propio laudo (doc.conclusaoOpcoes), no
+      // del catálogo actual: si después se edita o borra una opción, un laudo ya
+      // emitido sigue imprimiendo el texto con el que se firmó. Va en un <div>
+      // (y no en varios <p> sueltos) para que el plan de páginas trate
+      // "Conclusão + opções" como un bloque único: nunca se parte entre dos
+      // hojas.
+      conclusaoSelecionada && conclusaoOpcoes.length > 0 ? (
+        <div key="conclusao">
+          <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_conclusao_label')}</strong></p>
+          {conclusaoOpcoes.map((opt, i) => (
+            <p key={opt.id} style={{ margin: `0 0 ${i === conclusaoOpcoes.length - 1 ? 18 : 8}px 0`, fontSize: '12.5px', lineHeight: 1.7 }}>
+              {checkbox(conclusaoSelecionada === opt.id)}{opt.label.toUpperCase()}
+            </p>
+          ))}
+        </div>
+      ) : null,
+
+      // Afastamento — opcional, igual que Conclusão Pericial: si no se cargaron
+      // días, la sección no sale en la impresión. También agrupado, por el mismo
+      // motivo.
+      doc.afastamentoDias ? (
+        <div key="afastamento">
+          <p style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
+            <strong>{t('print_laudo_afastamento_label')}</strong>
           </p>
-        ))}
-      </div>
-    ) : null,
+          <p style={{ margin: '0 0 18px 0', fontSize: '12.5px' }}>
+            {t('laudo_afastamento_de')} <strong>{doc.afastamentoDias}</strong> {t('laudo_dias')}
+          </p>
+        </div>
+      ) : null,
 
-    // Afastamento — opcional, igual que Conclusão Pericial: si no se cargaron
-    // días, la sección no sale en la impresión. También agrupado, por el mismo
-    // motivo.
-    doc.afastamentoDias ? (
-      <div key="afastamento">
-        <p style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
-          <strong>{t('print_laudo_afastamento_label')}</strong>
-        </p>
-        <p style={{ margin: '0 0 18px 0', fontSize: '12.5px' }}>
-          {t('laudo_afastamento_de')} <strong>{doc.afastamentoDias}</strong> {t('laudo_dias')}
-        </p>
-      </div>
-    ) : null,
-
-    // Observações
-    <p key="obs-label" style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
-      <strong>{t('print_laudo_observacoes_label')}</strong>
-    </p>,
-    <RichText uppercase key="obs" tag="p" style={{ margin: '0 0 26px 0', fontSize: '12.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', minHeight: '40px' }} html={doc.observacoes || ' '} />,
+      // Observações
+      <p key="obs-label" style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
+        <strong>{t('print_laudo_observacoes_label')}</strong>
+      </p>,
+      <RichText uppercase key="obs" tag="p" style={{ margin: '0 0 26px 0', fontSize: '12.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', minHeight: '40px' }} html={doc.observacoes || ' '} />
+    ]),
   ];
 
   // Un bloque (o tramo de bloque) asignado a una hoja, ya listo para imprimir.

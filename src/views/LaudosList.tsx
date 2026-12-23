@@ -259,6 +259,7 @@ export const LaudosList: React.FC = () => {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold text-slate-900">{l.patientName || '—'}</p>
+                          {l.modalidade === 'livre' && <p className="text-xs text-slate-500">{t('laudo_modalidade_livre')}</p>}
                           <SyncBadge status={l._syncStatus} />
                         </div>
                         {l.orgao && <p className="text-xs text-slate-400">{l.orgao}</p>}
@@ -354,6 +355,7 @@ export const LaudosList: React.FC = () => {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold text-slate-900 leading-snug">{l.patientName || '—'}</p>
+                          {l.modalidade === 'livre' && <p className="text-xs text-slate-500">{t('laudo_modalidade_livre')}</p>}
                     <SyncBadge status={l._syncStatus} />
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-400">
