@@ -1,3 +1,4 @@
+import { CustomExamFolders } from '../components/CustomExamFolders';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -644,27 +645,7 @@ export const NewOrder: React.FC = () => {
                     </button>
                     {isOpen && (
                       <div className="px-4 pb-4 pt-2 border-t border-[#1E4A5C]/10 space-y-3 animate-fade-in">
-                        {customExamsCatalog.length > 0 && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {customExamsCatalog.map(e => (
-                              <div key={e.id} className={cn(
-                                'flex items-start gap-2 p-3 rounded-xl border text-xs font-medium transition-all',
-                                selectedExams.includes(e.id)
-                                  ? 'bg-[#1E4A5C]/8 border-[#1E4A5C]/30 text-[#1E4A5C]'
-                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                              )}>
-                                <input type="checkbox" checked={selectedExams.includes(e.id)}
-                                  onChange={() => toggleExam(e.id)}
-                                  className="mt-0.5 w-3.5 h-3.5 rounded accent-[#1E4A5C] cursor-pointer" />
-                                <span className="flex-1 leading-snug">{e.name}</span>
-                                <button type="button" onClick={() => handleDeleteCustomExam(e.id)}
-                                  className="text-slate-300 hover:text-red-500 shrink-0 transition-colors" title={t('custom_exam_delete_title')}>
-                                  <X size={12} />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <CustomExamFolders selected={selectedExams} onToggle={toggleExam} onDelete={handleDeleteCustomExam} />
                         <div className="flex gap-2">
                           <Input
                             className="h-9 text-sm border-slate-200 bg-slate-50/50 focus:bg-white"

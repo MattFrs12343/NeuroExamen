@@ -502,3 +502,14 @@ export interface Laudo extends OfflineSyncable {
   /** URL pública de verificación (/api/verificar/laudos/{token}). */
   validationUrl?: string;
 }
+
+export interface CustomExamFolder {
+  id: string;
+  name: string;
+}
+
+export interface CustomExam {
+  id: string;
+  name: string;
+  folderId?: string | null;
+}

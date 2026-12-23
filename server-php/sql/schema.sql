@@ -169,11 +169,18 @@ ON DUPLICATE KEY UPDATE
 -- --------------------------------------------------------
 -- Tabla: custom_exams  (estudios personalizados creados por los médicos)
 -- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS custom_exam_folders (
+  id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  name VARCHAR(120) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS custom_exams (
   id         VARCHAR(64)  NOT NULL PRIMARY KEY,
   name       VARCHAR(500) NOT NULL,
   created_by CHAR(36)     NULL,
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  folder_id  VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  CONSTRAINT fk_custom_exam_folder FOREIGN KEY (folder_id) REFERENCES custom_exam_folders(id) ON DELETE SET NULL,
   CONSTRAINT fk_custom_exams_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

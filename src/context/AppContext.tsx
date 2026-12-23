@@ -1,3 +1,4 @@
+import type { CustomExam, CustomExamFolder } from '../types';
 import { findClinicProfile, isClinicaDaCidade } from '../lib/clinic';
 import i18n from '../i18n';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
@@ -297,7 +298,11 @@ interface AppContextProps {
   exams: Exam[];
   clinics: string[];
   clinicProfiles: ClinicProfile[];
-  customExamsCatalog: { id: string; name: string }[];
+  customExamsCatalog: CustomExam[];
+  customExamFolders: CustomExamFolder[];
+  saveCustomExamFolder: (name: string, id?: string) => Promise<CustomExamFolder>;
+  deleteCustomExamFolder: (id: string) => Promise<void>;
+  moveCustomExam: (id: string, folderId: string | null) => Promise<void>;
   /** Opciones administrables de la "Conclusión Pericial" (tabla laudo_conclusoes). */
   laudoConclusoesCatalog: LaudoConclusaoOption[];
   addLaudoConclusao: (label: string) => Promise<LaudoConclusaoOption>;
@@ -499,7 +504,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [clinics, setClinics] = useState<string[]>([]);
   const [clinicProfiles, setClinicProfiles] = useState<ClinicProfile[]>([]);
   const [laudoClinics, setLaudoClinics] = useState<LaudoClinicProfile[]>([]);
-  const [customExamsCatalog, setCustomExamsCatalog] = useState<{ id: string; name: string }[]>([]);
+  const [customExamsCatalog, setCustomExamsCatalog] = useState<CustomExam[]>([]);
+  const [customExamFolders, setCustomExamFolders] = useState<CustomExamFolder[]>([]);
   const [laudoConclusoesCatalog, setLaudoConclusoesCatalog] = useState<LaudoConclusaoOption[]>([]);
   const [medicationsCatalog, setMedicationsCatalog] = useState<{ id: string; name: string }[]>([]);
   const [specialistsCatalog, setSpecialistsCatalog] = useState<{ id: string; name: string }[]>([]);
@@ -737,9 +743,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshCustomExamsCatalog = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/custom-exams`, { headers: authHeaders() });
+      const res = await fetch(`${API}/custom-exams?resource=folders`, { headers: authHeaders() });
       if (res.ok) {
-        setCustomExamsCatalog(await res.json());
+        const data = await res.json();
+        setCustomExamsCatalog(Array.isArray(data) ? data : data.exams);
+        setCustomExamFolders(data.folders ?? []);
       } else {
         handleAuthError(res.status);
       }
@@ -1041,6 +1049,39 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       throw new Error(data.error || 'Error al eliminar el estudio personalizado.');
     }
     setCustomExamsCatalog(prev => prev.filter(e => e.id !== id));
+  };
+
+  const saveCustomExamFolder = async (name: string, id?: string): Promise<CustomExamFolder> => {
+    const res = await fetch(`${API}/custom-exams${id ? '/' + encodeURIComponent(id) : ''}?resource=folders`, {
+      method: id ? 'PUT' : 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ name }),
+    });
+    const folder = await res.json();
+    if (!res.ok) throw new Error(folder.error);
+    setCustomExamFolders(prev => id ? prev.map(item => item.id === id ? folder : item) : [...prev, folder]);
+    return folder;
+  };
+
+  const deleteCustomExamFolder = async (id: string): Promise<void> => {
+    const res = await fetch(`${API}/custom-exams/${encodeURIComponent(id)}?resource=folders`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error);
+    setCustomExamFolders(prev => prev.filter(folder => folder.id !== id));
+    setCustomExamsCatalog(prev => prev.map(exam => exam.folderId === id ? { ...exam, folderId: null } : exam));
+  };
+
+  const moveCustomExam = async (id: string, folderId: string | null): Promise<void> => {
+    const res = await fetch(`${API}/custom-exams/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ folderId }),
+    });
+    const exam = await res.json();
+    if (!res.ok) throw new Error(exam.error);
+    setCustomExamsCatalog(prev => prev.map(item => item.id === id ? exam : item));
   };
 
   // ── Medication catalog ───────────────────────────────────────────────────
@@ -2100,7 +2141,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     clinics,
     clinicProfiles,
     laudoClinics,
-    customExamsCatalog,
+    customExamsCatalog, customExamFolders, saveCustomExamFolder, deleteCustomExamFolder, moveCustomExam,
     laudoConclusoesCatalog,
     medicationsCatalog,
     specialistsCatalog,
@@ -2148,7 +2189,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     currentView, setCurrentView, currentUser, setCurrentUser,
     recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
     patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
-    clinics, clinicProfiles, laudoClinics, customExamsCatalog, laudoConclusoesCatalog, medicationsCatalog, specialistsCatalog, loading,
+    clinics, clinicProfiles, laudoClinics, customExamsCatalog, customExamFolders, laudoConclusoesCatalog, medicationsCatalog, specialistsCatalog, loading,
     isOnline, isSyncing, pendingSyncCount,
     selectedOrderForPrint, setSelectedOrderForPrint, orderPendingPrintSelection, confirmPrintSelection, cancelPrintSelection,
     activeOrderForEdit, setActiveOrderForEdit, activeRecetaForEdit, setActiveRecetaForEdit,
