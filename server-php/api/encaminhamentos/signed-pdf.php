@@ -69,7 +69,9 @@ if (!$e) {
 resolveVerificationUrl($pdo, 'encaminhamentos', 'encaminhamentos', $encId, $e);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    respondVerificationInfo($e);
+    respondVerificationInfo($e, [
+        'clinicLogo' => getOrderClinicLogoDataUri($pdo, $e['clinic_name'] ?? null),
+    ]);
     exit;
 }
 

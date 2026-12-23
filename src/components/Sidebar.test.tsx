@@ -59,13 +59,13 @@ describe('Sidebar — submenú Encaminhamentos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'nav_encaminhamentos' }));
     expect(submenuState().expanded).toBe(true);
     expect(screen.getByText('NeuroMobius')).toBeInTheDocument();
-    expect(screen.getByText('NeuroIsbe')).toBeInTheDocument();
+    expect(screen.getByText('Encaminhamento Médico')).toBeInTheDocument();
   });
 
   it('al elegir una clínica activa el perfil y navega a encaminhamentos', () => {
     renderSidebar();
     fireEvent.click(screen.getByRole('button', { name: 'nav_encaminhamentos' }));
-    fireEvent.click(screen.getByText('NeuroIsbe'));
+    fireEvent.click(screen.getByText('Encaminhamento Médico'));
     expect(mock.setActiveEncProfile).toHaveBeenCalledWith('neuroisbe');
     expect(mock.setCurrentView).toHaveBeenCalledWith('encaminhamentos');
   });
@@ -75,7 +75,7 @@ describe('Sidebar — submenú Encaminhamentos', () => {
     renderSidebar();
     expect(submenuState().expanded).toBe(true);
     expect(screen.getByText('NeuroMobius')).toBeInTheDocument();
-    expect(screen.getByText('NeuroIsbe')).toBeInTheDocument();
+    expect(screen.getByText('Encaminhamento Médico')).toBeInTheDocument();
   });
 
   it('se cierra al seleccionar otra sección', () => {
@@ -83,8 +83,8 @@ describe('Sidebar — submenú Encaminhamentos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'nav_encaminhamentos' }));
     expect(submenuState().expanded).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'nav_recetas' }));
-    expect(mock.setCurrentView).toHaveBeenCalledWith('recetas');
+    fireEvent.click(screen.getByRole('button', { name: 'nav_orders' }));
+    expect(mock.setCurrentView).toHaveBeenCalledWith('orders');
     expect(submenuState().collapsed).toBe(true);
   });
 });

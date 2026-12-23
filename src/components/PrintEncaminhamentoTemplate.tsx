@@ -335,20 +335,30 @@ const NeuroisbeSpecTemplate: React.FC = () => {
       >
         <ClinicWatermark logo={selectedEncaminhamentoForPrint.printWatermark} clinicName={enc.clinicName} />
         {/* 1. Cabeçalho */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-            <BrainLogo />
-            <div style={{ width: MM(3.7), flexShrink: 0 }} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: MM(1), minWidth: 0 }}>
-              <div style={{ fontSize: '12.75pt', fontWeight: 600, color: COLORS.text, letterSpacing: '-0.01em', lineHeight: 1.2 }}>{DOCTOR_NAME_DISPLAY}</div>
-              <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{DOCTOR_SPECIALTIES_LINE}</div>
+        {selectedEncaminhamentoForPrint.printWatermark ? (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: MM(14.8) }}>
+            <img data-encaminhamento-clinic-logo
+              src={selectedEncaminhamentoForPrint.printWatermark}
+              alt={clinicValue}
+              style={{ maxWidth: MM(55), maxHeight: MM(20), width: 'auto', height: 'auto', objectFit: 'contain' }}
+            />
+          </div>
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+              <BrainLogo />
+              <div style={{ width: MM(3.7), flexShrink: 0 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: MM(1), minWidth: 0 }}>
+                <div style={{ fontSize: '12.75pt', fontWeight: 600, color: COLORS.text, letterSpacing: '-0.01em', lineHeight: 1.2 }}>{DOCTOR_NAME_DISPLAY}</div>
+                <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{DOCTOR_SPECIALTIES_LINE}</div>
+              </div>
+            </div>
+            <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: MM(4) }}>
+              <div style={{ fontSize: '9pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.3 }}>{DOCTOR_CRM_DISPLAY}</div>
+              <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{DOCTOR_CNPJ_DISPLAY}</div>
             </div>
           </div>
-          <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: MM(4) }}>
-            <div style={{ fontSize: '9pt', fontWeight: 600, color: COLORS.text, lineHeight: 1.3 }}>{DOCTOR_CRM_DISPLAY}</div>
-            <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3 }}>{DOCTOR_CNPJ_DISPLAY}</div>
-          </div>
-        </div>
+        )}
         <div style={{ height: MM(5.3) }} />
         <div style={{ height: '0.5mm', backgroundColor: COLORS.accent, width: '100%' }} />
 

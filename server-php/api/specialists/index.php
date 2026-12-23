@@ -65,13 +65,40 @@ if ($method === 'POST') {
         exit;
     }
 
-    $id = 'spec-' . bin2hex(random_bytes(8));
+    // Serialize the lookup and insert across profiles. The catalog can contain
+    // shared records, so simultaneous saves must check the same shared scope.
+    $lockName = "CONCAT(LEFT(DATABASE(), 40), ':specialist-catalog')";
+    if ((int) $pdo->query("SELECT GET_LOCK($lockName, 5)")->fetchColumn() !== 1) {
+        http_response_code(503);
+        echo json_encode(['error' => 'O cadastro de especialistas está ocupado. Tente novamente.']);
+        exit;
+    }
 
-    $stmt = $pdo->prepare('INSERT INTO specialist_catalog (id, name, clinic_profile, created_by) VALUES (?, ?, ?, ?)');
-    $stmt->execute([$id, $name, $profile, $userId]);
+    try {
+        $find = $pdo->prepare(
+            'SELECT id, name, clinic_profile AS clinicProfile FROM specialist_catalog
+             WHERE CONVERT(name USING utf8mb4) COLLATE utf8mb4_unicode_ci = ?
+               AND (clinic_profile IS NULL OR clinic_profile = ?)
+             ORDER BY clinic_profile IS NULL, id LIMIT 1'
+        );
+        $find->execute([$name, $profile]);
+        $existing = $find->fetch();
+        if ($existing) {
+            $result = $existing;
+            $status = 200;
+        } else {
+            $id = 'spec-' . bin2hex(random_bytes(8));
+            $stmt = $pdo->prepare('INSERT INTO specialist_catalog (id, name, clinic_profile, created_by) VALUES (?, ?, ?, ?)');
+            $stmt->execute([$id, $name, $profile, $userId]);
+            $result = ['id' => $id, 'name' => $name, 'clinicProfile' => $profile];
+            $status = 201;
+        }
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK($lockName)");
+    }
 
-    http_response_code(201);
-    echo json_encode(['id' => $id, 'name' => $name, 'clinicProfile' => $profile]);
+    http_response_code($status);
+    echo json_encode($result);
     exit;
 }
 

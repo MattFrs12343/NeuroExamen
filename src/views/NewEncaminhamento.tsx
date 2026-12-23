@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { Patient } from '../types';
@@ -10,8 +10,8 @@ import {
 import { Input } from '../components/ui/input';
 import { ExpandableRichField } from '../components/ExpandableRichField';
 import { ClinicProfileField } from '../components/ClinicProfileField';
-import { encUi } from '../data/encaminhamentoProfiles';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity, normalizeTitleCaseText } from '../lib/utils';
+import { encUi, getEncProfile } from '../data/encaminhamentoProfiles';
+import { cn, findPatientsByExactName, getErrorMessage, hasIdentity, normalizeSearchText, normalizeTitleCaseText } from '../lib/utils';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { findClinicProfile } from '../lib/clinic';
 import { isRichTextEmpty } from '../lib/richText';
@@ -68,6 +68,16 @@ export const NewEncaminhamento: React.FC = () => {
   const [selectedSpecialists, setSelectedSpecialists] = useState<string[]>([]);
   const [newSpecialistName,   setNewSpecialistName]   = useState('');
   const [signing, setSigning] = useState(false);
+  const [specialistSearch, setSpecialistSearch] = useState('');
+  const [specialistOpen, setSpecialistOpen] = useState(false);
+  const [activeSpecialist, setActiveSpecialist] = useState(-1);
+  const [creatingSpecialist, setCreatingSpecialist] = useState(false);
+  const specialistCreatePending = useRef(false);
+  const specialistListId = useId();
+  const specialistInputId = useId();
+  const availableSpecialists = specialistsCatalog.filter(s => !s.clinicProfile || s.clinicProfile === activeEncProfile);
+  const specialistMatches = availableSpecialists.filter(s => normalizeSearchText(s.name).includes(normalizeSearchText(specialistSearch.trim())));
+
 
   const selectedClinicProfile = useMemo(
     () => findClinicProfile(clinicProfiles, clinicName),
@@ -153,13 +163,30 @@ export const NewEncaminhamento: React.FC = () => {
   const toggleSpecialist = (id: string) =>
     setSelectedSpecialists(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
+  const chooseSpecialist = (id: string) => {
+    toggleSpecialist(id);
+    setSpecialistSearch('');
+    setSpecialistOpen(false);
+    setActiveSpecialist(-1);
+  };
+
   const handleCreateSpecialist = async () => {
-    const name = normalizeTitleCaseText(newSpecialistName.trim()); if (!name) return;
+    const name = normalizeTitleCaseText(newSpecialistName.trim().replace(/\s+/g, ' '));
+    if (!name || specialistCreatePending.current) return;
+    specialistCreatePending.current = true;
+    setCreatingSpecialist(true);
     try {
-      const created = await addSpecialist(name, activeEncProfile);
-      setSelectedSpecialists(prev => [...prev, created.id]);
+      const created = availableSpecialists.find(s => normalizeSearchText(s.name) === normalizeSearchText(name))
+        ?? await addSpecialist(name, activeEncProfile);
+      setSelectedSpecialists(prev => prev.includes(created.id) ? prev : [...prev, created.id]);
       setNewSpecialistName('');
+      setSpecialistSearch('');
+      setSpecialistOpen(false);
     } catch (e) { alert(t('save_error_msg', { message: getErrorMessage(e) })); }
+    finally {
+      specialistCreatePending.current = false;
+      setCreatingSpecialist(false);
+    }
   };
 
   const handleDeleteSpecialist = async (id: string, name: string) => {
@@ -171,6 +198,7 @@ export const NewEncaminhamento: React.FC = () => {
   };
 
   const handleSave = async (action: 'save' | 'print' | 'sign-print') => {
+    if (specialistCreatePending.current) return;
     if (!patQuery.trim())            { alert(t('new_order_validation_pat'));         return; }
     if (!selectedSpecialists.length) { alert(t('encaminhamento_validation_specs'));   return; }
 
@@ -258,6 +286,7 @@ export const NewEncaminhamento: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             {isEdit ? t('new_encaminhamento_edit_title') : t('new_encaminhamento_title')}
           </h1>
+          {activeEncProfile === 'neuroisbe' && <p className="text-sm text-slate-500">{getEncProfile(activeEncProfile).label}</p>}
         </div>
       </div>
 
@@ -270,37 +299,84 @@ export const NewEncaminhamento: React.FC = () => {
           <PanelCard>
             <PanelCardHead icon={Stethoscope} title={t('encaminhamento_sec_specialists')} iconBg={ui.iconBox} iconCls={ui.iconCls} />
             <div className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {specialistsCatalog.map(s => {
-                  const checked = selectedSpecialists.includes(s.id);
-                  return (
-                    <div key={s.id} className={cn(
-                      'flex items-center gap-2 p-3 rounded-xl border text-sm font-medium transition-all',
-                      checked
-                        ? ui.checkedOption
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
-                    )}>
-                      <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleSpecialist(s.id)}
-                          className={cn('w-4 h-4 rounded cursor-pointer shrink-0', ui.accentInput)}
-                        />
-                        <span className="leading-snug truncate">{s.name}</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSpecialist(s.id, s.name)}
-                        title={t('encaminhamento_specialist_delete_btn')}
-                        className="p-1 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0"
+              <div className="relative">
+                <label htmlFor={specialistInputId} className="mb-1 block text-sm font-medium">
+                  {t('encaminhamento_specialist_search')}
+                </label>
+                <Input
+                  id={specialistInputId}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={specialistOpen}
+                  aria-controls={specialistOpen ? specialistListId : undefined}
+                  aria-activedescendant={specialistOpen && specialistMatches[activeSpecialist] ? `${specialistListId}-${activeSpecialist}` : undefined}
+                  value={specialistSearch}
+                  onFocus={() => setSpecialistOpen(true)}
+                  onBlur={() => setSpecialistOpen(false)}
+                  onChange={e => {
+                    setSpecialistSearch(e.target.value);
+                    setActiveSpecialist(-1);
+                    setSpecialistOpen(true);
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape') {
+                      setSpecialistOpen(false);
+                      setActiveSpecialist(-1);
+                    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setSpecialistOpen(true);
+                      setActiveSpecialist(index => e.key === 'ArrowDown'
+                        ? Math.min(index + 1, specialistMatches.length - 1)
+                        : Math.max(0, index - 1));
+                    } else if (e.key === 'Enter' && specialistOpen && specialistMatches[activeSpecialist]) {
+                      e.preventDefault();
+                      chooseSpecialist(specialistMatches[activeSpecialist].id);
+                    }
+                  }}
+                />
+                {specialistOpen && (
+                  <ul id={specialistListId} role="listbox" className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border bg-white p-1 shadow">
+                    {specialistMatches.map((item, index) => (
+                      <li
+                        id={`${specialistListId}-${index}`}
+                        key={item.id}
+                        role="option"
+                        aria-selected={selectedSpecialists.includes(item.id)}
+                        className={cn('flex cursor-pointer items-center gap-2 rounded px-3 py-2 text-sm hover:bg-slate-100', index === activeSpecialist && 'bg-slate-100')}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => chooseSpecialist(item.id)}
                       >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  );
-                })}
+                        {selectedSpecialists.includes(item.id) && <Check size={14} />}
+                        {item.name}
+                      </li>
+                    ))}
+                    {!specialistMatches.length && <li role="presentation" className="px-3 py-2 text-sm text-slate-500">{t('encaminhamento_specialist_no_matches')}</li>}
+                  </ul>
+                )}
               </div>
+              {selectedSpecialists.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {selectedSpecialists.map(id => {
+                    const specialist = availableSpecialists.find(item => item.id === id);
+                    const name = specialist?.name ?? id;
+                    return (
+                      <li key={id} className="flex items-center gap-2 rounded-lg border px-2 py-1 text-sm">
+                        <span>{name}</span>
+                        <button type="button" onClick={() => toggleSpecialist(id)} aria-label={t('encaminhamento_specialist_remove', { name })}>
+                          <X size={14} />
+                        </button>
+                        {specialist && (
+                          <button type="button" onClick={() => handleDeleteSpecialist(id, name)}
+                            aria-label={t('encaminhamento_specialist_delete_btn')} title={t('encaminhamento_specialist_delete_btn')}
+                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
 
               <div className="flex gap-2 pt-1">
                 <Input
@@ -310,7 +386,7 @@ export const NewEncaminhamento: React.FC = () => {
                   onChange={e => setNewSpecialistName(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleCreateSpecialist(); } }}
                 />
-                <button type="button" onClick={handleCreateSpecialist}
+                <button type="button" onClick={handleCreateSpecialist} disabled={creatingSpecialist || !newSpecialistName.trim()}
                   className={`flex items-center gap-1.5 px-3 py-2 ${ui.solidBtn} text-white text-xs font-bold rounded-xl transition-colors shrink-0`}>
                   <PlusCircle size={13} /> {t('encaminhamento_specialist_add_btn')}
                 </button>

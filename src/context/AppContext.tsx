@@ -1079,7 +1079,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Error al crear el especialista.');
     const normalized = { ...data, name: normalizeTitleCaseText(data.name) };
-    setSpecialistsCatalog(prev => [...prev, normalized]);
+    setSpecialistsCatalog(prev => [...prev.filter(s => s.id !== normalized.id), normalized]);
     return normalized as { id: string; name: string };
   };
 
@@ -1988,7 +1988,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
         setSelectedOrderForPrint(null);
         setSelectedRecetaForPrint(null);
         setSelectedReceituarioForPrint(null);
-        setSelectedEncaminhamentoForPrint(await withClinicWatermark(record as Encaminhamento, (record as Encaminhamento).clinicName));
+        setSelectedEncaminhamentoForPrint(null);
       } else {
         setSelectedOrderForPrint(null);
         setSelectedRecetaForPrint(null);
@@ -2021,6 +2021,13 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
             setSelectedReceituarioForPrint({ ...(record as Receituario), printWatermark: clinicLogo || undefined });
           }
         }
+        if (kind === 'encaminhamento') {
+          const enc = record as Encaminhamento;
+          if (enc.templateId === 'neuroisbe' && enc.clinicName?.trim() && clinicLogo === undefined) {
+            throw new Error(i18n.t('encaminhamento_clinic_logo_error'));
+          }
+          setSelectedEncaminhamentoForPrint({ ...enc, printWatermark: clinicLogo || undefined });
+        }
         setVerificationQr(qrContent);
         setVerificationToken(token);
 
@@ -2036,10 +2043,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
         let captured: Awaited<ReturnType<typeof capturePrintAreaToPdf>>;
         try {
-          if (kind === 'receta' || kind === 'receituario') {
+          const needsClinicHeader = kind === 'receta' || kind === 'receituario'
+            || (kind === 'encaminhamento' && (record as Encaminhamento).templateId === 'neuroisbe');
+          if (needsClinicHeader) {
             const headers = pages.map(page => page.querySelector<HTMLImageElement>(`[data-${kind}-clinic-logo]`));
             if (clinicLogo && (!headers.length || headers.some(image => !image || !image.complete || image.naturalWidth === 0))) {
-              throw new Error(i18n.t('receta_sign_clinic_logo_error'));
+              throw new Error(i18n.t(kind === 'encaminhamento' ? 'encaminhamento_clinic_logo_error' : 'receta_sign_clinic_logo_error'));
             }
           }
           captured = await capturePrintAreaToPdf(kind);

@@ -94,7 +94,7 @@ export const ENC_PROFILES: Record<EncProfileKey, EncProfile> = {
   // NeuroIsbe: nuevo diseño (especificación documentación)
   neuroisbe: {
     key: 'neuroisbe',
-    label: 'NeuroIsbe',
+    label: 'Encaminhamento Médico',
     primary: '#1E4A5C',
     primaryDark: '#163848',
     primaryMid: '#4F5A68',
@@ -114,7 +114,7 @@ export const ENC_PROFILES: Record<EncProfileKey, EncProfile> = {
     gradientTo: '#F4F6F8',
     mainLogo: CerebroImg,
     logo: NeuroMobiusImg,
-    logoAlt: 'NeuroIsbe',
+    logoAlt: 'Encaminhamento Médico',
     footerContacts: false,
     headerRightLogo: false,
     headerSpecialties: SPECIALTIES,
