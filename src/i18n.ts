@@ -20,6 +20,7 @@ const resources = {
       history_no_results: "No se encontraron pacientes con ese nombre.",
       history_unlinked: "Documentos sin paciente vinculado",
       // General
+      open_chatgpt: "Abrir ChatGPT",
       logout: "Cerrar Sesión",
       system: "Sistema",
       loading: "Ingresando...",
@@ -730,6 +731,7 @@ const resources = {
       history_no_results: "Nenhum paciente encontrado com esse nome.",
       history_unlinked: "Documentos sem paciente vinculado",
       // General
+      open_chatgpt: "Abrir ChatGPT",
       logout: "Sair",
       system: "Sistema",
       loading: "Entrando...",
@@ -1443,6 +1445,7 @@ const resources = {
       history_no_results: "No patients match that name.",
       history_unlinked: "Documents without a linked patient",
       // General
+      open_chatgpt: "Open ChatGPT",
       logout: "Log Out",
       system: "System",
       loading: "Signing in...",

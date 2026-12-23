@@ -1,1 +1,9 @@
-/* Empty to prevent style conflicts. All styles are handled via Tailwind CSS in index.css and components. */
+@media (prefers-color-scheme: dark) {
+  .chatgpt-shortcut {
+    @apply border-slate-600 bg-slate-800 text-white hover:bg-slate-700 focus-visible:outline-sky-300;
+  }
+
+  .chatgpt-shortcut > span {
+    @apply bg-white text-slate-900;
+  }
+}
