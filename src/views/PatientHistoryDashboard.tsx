@@ -121,6 +121,19 @@ export function PatientHistoryDashboard() {
           <ArrowLeft size={16} aria-hidden="true" /> {t('history_back')}
         </Button>
       )}
+      {!detail && (
+        <div className="space-y-2 rounded-xl border border-[#1e4a5c]/30 bg-white px-4 py-4 shadow-sm sm:px-5">
+          <label htmlFor="panel-patient-search" className="block text-base font-semibold text-primary">
+            {t('history_search')}
+          </label>
+          <div className="relative">
+            <Search size={20} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-primary" aria-hidden="true" />
+            <Input id="panel-patient-search" type="search" autoComplete="off" placeholder={t('new_order_pat_search')}
+              className="h-12 rounded-lg border-slate-400 bg-white pl-11 text-base focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
+              value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
+          </div>
+        </div>
+      )}
       <div className="overflow-hidden rounded-[1.5rem] border border-slate-200/80 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-slate-100 px-5 py-5 sm:px-6">
           {detail ? <div className="flex items-center gap-3">
@@ -138,11 +151,7 @@ export function PatientHistoryDashboard() {
                   <span className="inline-flex items-center gap-1.5"><FileText size={14} className="text-primary" aria-hidden="true" />{documents} <strong className="tabular-nums text-slate-900">{numberFormat.format(documentCount)}</strong></span>
                 </div>
               </div>
-              <div className="relative w-full sm:w-64">
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
-                <Input className="rounded-xl border-transparent bg-slate-100 pl-9 hover:border-transparent focus:bg-white" type="search" autoComplete="off" aria-label={t('history_search')} placeholder={t('history_search')}
-                  value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-              </div>
+
             </>
           )}
         </div>
