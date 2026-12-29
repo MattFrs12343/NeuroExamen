@@ -1,10 +1,9 @@
 import { SignatureVerificationDetails } from './SignatureVerificationDetails';
-import { ClinicWatermark } from './ClinicWatermark';
+import { ReceituarioLetterhead } from './ReceituarioLetterhead';
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { QrCodeGrid } from './QrCodeGrid';
 import { RichText } from './RichText';
-import cerebroLogo from '../assets/cerebro.svg';
 
 // Spec: dessing "Encaminhamento e Pedido de Exame.pdf" (sample) — Receita Médica
 // Uses same visual system as NeuroIsbe Encaminhamento / new Pedido de Exame.
@@ -24,14 +23,6 @@ const DOCTOR_NAME_DISPLAY = 'Dr. Juan Marcelo Cabello Merida';
 const DOCTOR_CRM_DISPLAY = 'CRM-SP 161792';
 
 const MM = (mm: number) => `${mm}mm`;
-
-const BrainLogo: React.FC<{ widthMm?: number; heightMm?: number }> = ({ widthMm = 16.4, heightMm = 14.8 }) => (
-  <img
-    src={cerebroLogo}
-    alt=""
-    style={{ width: MM(widthMm), height: MM(heightMm), objectFit: 'contain', display: 'block', flexShrink: 0 }}
-  />
-);
 
 const SectionTitle: React.FC<{ children: React.ReactNode; right?: React.ReactNode }> = ({ children, right }) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: MM(4) }}>
@@ -95,24 +86,7 @@ export const PrintReceituarioTemplate: React.FC = () => {
           overflow: 'hidden',
         }}
       >
-        <ClinicWatermark logo={doc.printWatermark} clinicName={doc.clinicName} />
-        {/* 1. Cabeçalho */}
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: MM(14.8) }}>
-          {doc.printWatermark ? (
-            <img
-              data-receituario-clinic-logo
-              src={doc.printWatermark}
-              alt={doc.clinicName || ''}
-              style={{ maxWidth: MM(55), maxHeight: MM(20), objectFit: 'contain', display: 'block' }}
-            />
-          ) : doc.clinicName?.trim() ? (
-            <div style={{ fontSize: '12.75pt', fontWeight: 600, textAlign: 'center' }}>
-              {doc.clinicName.toUpperCase()}
-            </div>
-          ) : <BrainLogo />}
-        </div>
-        <div style={{ height: MM(5.3) }} />
-        <div style={{ height: '0.5mm', backgroundColor: COLORS.accent, width: '100%' }} />
+        <ReceituarioLetterhead clinicName={doc.clinicName} logo={doc.printWatermark} />
 
         {/* 2. Título */}
         <div style={{ height: MM(8.5) }} />

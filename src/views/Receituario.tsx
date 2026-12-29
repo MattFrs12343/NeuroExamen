@@ -5,14 +5,10 @@ import type { Receituario as ReceituarioDoc } from '../types';
 import { ArrowLeft, Printer, FileSignature, Building2, RefreshCw, Search, X, Phone } from 'lucide-react';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { RichTextField } from '../components/ui/rich-text-field';
-import { findClinicProfile, normalizeClinicKey } from '../lib/clinic';
+import { fetchClinicLogo, findClinicProfile, normalizeClinicKey } from '../lib/clinic';
 import { getErrorMessage } from '../lib/utils';
 import { isRichTextEmpty } from '../lib/richText';
-import { PrintBottomWave, RECEITUARIO_WAVE_STOPS } from '../components/PrintBottomWave';
-import cerebroLogo from '../assets/cerebro.svg';
-
-const DARK = '#163848';
-const PRIMARY = '#1E4A5C';
+import { ReceituarioLetterhead } from '../components/ReceituarioLetterhead';
 
 // Fecha local (no UTC) — toISOString() usa UTC y puede mostrar el día
 // anterior/siguiente cerca de la medianoche según el huso horario.
@@ -32,6 +28,22 @@ export const Receituario: React.FC = () => {
   const isEdit = !!activeReceituarioForEdit;
 
   const [clinicName, setClinicName] = useState(lastClinicName); // global shared
+  const [changingClinic, setChangingClinic] = useState(false);
+  const [branding, setBranding] = useState<{ clinic: string; logo: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!clinicName.trim()) return;
+    const controller = new AbortController();
+    void fetchClinicLogo(clinicName, AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]))
+      .then(logo => {
+        if (!controller.signal.aborted) setBranding({ clinic: clinicName, logo });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBranding({ clinic: clinicName, logo: null });
+      });
+    return () => controller.abort();
+  }, [clinicName]);
+
   const [content, setContent] = useState('');
   const draftPatient = !isEdit ? patients.find(p => p.id === draftReceituarioPatientId) : undefined;
   const [patientId, setPatientId] = useState<string | null>(draftPatient?.id ?? null);
@@ -89,22 +101,8 @@ export const Receituario: React.FC = () => {
 
   const handleSelectClinic = (name: string) => {
     setClinicName(name);
+    setChangingClinic(false);
     setLastClinicName(name); // global shared
-  };
-
-  const handleChangeClinic = () => {
-    setClinicName('');
-    setLastClinicName('');
-
-    setContent('');
-    setPatientName('');
-    setPatientId(null);
-    setPatientAge('');
-    setPatientAddress('');
-    setPatientPhone('');
-    setShowPatDrop(false);
-    setDate(todayLocalStr());
-    setActiveReceituarioForEdit(null);
   };
 
   // "Imprimir" persiste el receituário (crea uno nuevo, o actualiza el que
@@ -196,200 +194,157 @@ export const Receituario: React.FC = () => {
               <Building2 size={15} className="text-[#1E4A5C]" />
               {clinicName}
             </div>
-            <button type="button" onClick={handleChangeClinic}
+            <button type="button" onClick={() => setChangingClinic(value => !value)} aria-expanded={changingClinic}
               className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#1E4A5C] transition-colors">
               <RefreshCw size={13} />
               {t('receituario_change_clinic_btn')}
             </button>
           </div>
 
-          {/* Hoja — mismo diseño que la plantilla de impresión real: blanca,
-              solo la onda del pie lleva el degradado azul. Redondeo SOLO
-              arriba (rounded-t-2xl, no rounded-2xl): con las 4 esquinas
-              redondeadas, el overflow-hidden le recortaba un triángulo curvo
-              a la onda justo en las esquinas inferiores, dando la falsa
-              sensación de que no llegaba al ancho completo de la hoja. */}
-          <div className="rounded-t-2xl shadow-premium-lg overflow-hidden mx-auto border border-slate-200" style={{ maxWidth: '760px' }}>
-            <div style={{
-              backgroundColor: '#fff',
-              color: '#1F2937',
-              padding: '28px 32px 0 32px',
-              minHeight: '520px',
-              display: 'flex',
-              flexDirection: 'column',
-            }}>
-              <div className="flex items-center gap-2.5">
-                <img src={cerebroLogo} alt="" style={{ width: '26px', height: '26px', objectFit: 'contain', flexShrink: 0 }} />
-                <span className="font-extrabold" style={{ fontSize: '17px', lineHeight: 1.3, color: DARK }}>
-                  {clinicName}
-                </span>
-              </div>
-              <div style={{ height: '3px', backgroundColor: PRIMARY, marginTop: '10px', marginBottom: '20px', borderRadius: '1px' }} />
+          {changingClinic && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <ClinicProfileField options={clinicProfiles} value={clinicName} onValueChange={handleSelectClinic} />
+            </div>
+          )}
 
-              {/* Los datos de la clínica van DENTRO de este recuadro, ancorados
-                  abajo a la derecha (no como fila aparte debajo) — cuando se
-                  firme, ese mismo rincón lo ocupa el texto legal real que
-                  agrega el servidor (ver PrintReceituarioTemplate.tsx). */}
-              <div className="flex-1 mb-8 rounded-xl border border-slate-200 flex flex-col relative overflow-hidden" style={{ padding: '20px 22px 16px 22px', minHeight: '260px' }}>
-                <img src={cerebroLogo} alt="" className="pointer-events-none" style={{
-                  position: 'absolute', top: '50%', left: '50%',
-                  transform: 'translate(-50%, -50%)', width: '210px', height: '210px',
-                  objectFit: 'contain', opacity: 0.07,
-                }} />
-
-                {/* Título decorado — dentro del recuadro de escritura, con
-                    líneas divisorias a los lados (equivalente prolijo del
-                    "-----TÍTULO-----" pedido). */}
-                <div className="flex items-center gap-3 relative" style={{ marginBottom: '18px' }}>
-                  <div style={{ flex: 1, height: '1px', backgroundColor: '#CBD5E1' }} />
-                  <span className="font-extrabold text-center" style={{ fontSize: '16px', letterSpacing: '0.05em', whiteSpace: 'pre', color: PRIMARY }}>
-                    {t('print_receituario_title')}
-                  </span>
-                  <div style={{ flex: 1, height: '1px', backgroundColor: '#CBD5E1' }} />
-                </div>
-
-                {/* Paciente (izq., con búsqueda contra la base de pacientes) +
-                    Data da Consulta (der.) — debajo del título. */}
-                <div className="flex items-start justify-between gap-4 relative" style={{ marginBottom: '18px' }}>
-                  <div style={{ flex: 1, position: 'relative' }}>
-                    <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
-                      {t('receituario_patient_name_label')}
-                    </label>
-                    <div className="relative flex items-center">
-                      <Search size={14} strokeWidth={1.75} className="absolute left-0 text-slate-400 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={patientName}
-                        onChange={e => { setPatientName(e.target.value.toLocaleUpperCase()); setPatientId(null); setShowPatDrop(true); }}
-                        onFocus={() => { if (patientName.trim()) setShowPatDrop(true); }}
-                        onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
-                        placeholder={t('receituario_patient_name_placeholder')}
-                        autoComplete="off"
-                        className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
-                        style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '20px' }}
-                      />
-                      {patientName && (
-                        <button type="button"
-                          onMouseDown={e => { e.preventDefault(); setPatientName(''); setPatientId(null); setShowPatDrop(false); }}
-                          className="absolute right-0 text-slate-400 hover:text-slate-600">
-                          <X size={13} />
-                        </button>
-                      )}
-                    </div>
-
-                    {showPatDrop && patientName.trim() && filteredPatients.length > 0 && (
-                      <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-premium-lg z-50 overflow-hidden">
-                        {filteredPatients.map(p => (
-                          <button key={p.id} type="button"
-                            onMouseDown={e => {
-                              e.preventDefault();
-                              setPatientName(p.name);
-                              setPatientId(p.id);
-                              if (p.age != null && p.age !== ('' as any)) setPatientAge(String(p.age));
-                              if (p.address) setPatientAddress(p.address);
-                              setShowPatDrop(false);
-                            }}
-                            className="flex items-center gap-2.5 text-left w-full px-3.5 py-2.5 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                            <div className="w-7 h-7 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-[11px] font-bold shrink-0">
-                              {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-                            </div>
-                            <p className="text-sm font-semibold text-slate-900">{p.name}</p>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ minWidth: '160px' }}>
-                    <label className="block font-bold uppercase text-right" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
-                      {t('receituario_consult_date_label')}
-                    </label>
-                    <input
-                      type="date"
-                      value={date}
-                      onChange={e => setDate(e.target.value)}
-                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors text-right"
-                      style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4 relative" style={{ marginBottom: '18px' }}>
-                  <div style={{ width: '120px' }}>
-                    <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>Idade</label>
-                    <input
-                      type="text"
-                      value={patientAge}
-                      onChange={e => setPatientAge(e.target.value)}
-                      placeholder="—"
-                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
-                      style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
-                    />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>Endereço</label>
-                    <input
-                      type="text"
-                      value={patientAddress}
-                      onChange={e => setPatientAddress(e.target.value)}
-                      placeholder="—"
-                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
-                      style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
-                    />
-                  </div>
-                </div>
-
-                {/* Celular/WhatsApp del paciente — opcional, NO se imprime
-                    (ver PrintReceituarioTemplate.tsx): solo se guarda para
-                    poder usar el botón de WhatsApp en ReceituariosList.tsx. */}
-                <div style={{ maxWidth: '320px', marginBottom: '18px' }}>
+          <div data-receituario-preview className="print-clinic-page mx-auto flex max-w-[760px] flex-col rounded-xl border border-slate-200 bg-white px-4 py-6 shadow-sm sm:px-8">
+            <ReceituarioLetterhead clinicName={clinicName} logo={branding?.clinic === clinicName ? branding.logo : null} />
+            <div className="mb-6 mt-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">{t('print_receituario_title')}</p>
+              <h2 className="mt-1 text-2xl font-semibold text-slate-900">{t('nav_receituario')}</h2>
+            </div>
+            <div className="flex min-w-0 flex-col">
+              {/* Paciente (izq., con búsqueda contra la base de pacientes) +
+                  Data da Consulta (der.) — debajo del título. */}
+              <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between" style={{ marginBottom: '18px' }}>
+                <div style={{ flex: 1, position: 'relative' }}>
                   <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
-                    {t('patient_phone_label')} <span className="normal-case font-normal text-slate-400">({t('optional')})</span>
+                    {t('receituario_patient_name_label')}
                   </label>
                   <div className="relative flex items-center">
-                    <Phone size={13} strokeWidth={1.75} className="absolute left-0 text-slate-400 pointer-events-none" />
+                    <Search size={14} strokeWidth={1.75} className="absolute left-0 text-slate-400 pointer-events-none" />
                     <input
-                      type="tel"
-                      value={patientPhone}
-                      onChange={e => setPatientPhone(e.target.value)}
-                      placeholder={t('patient_phone_placeholder')}
+                      type="text"
+                      value={patientName}
+                      onChange={e => { setPatientName(e.target.value.toLocaleUpperCase()); setPatientId(null); setShowPatDrop(true); }}
+                      onFocus={() => { if (patientName.trim()) setShowPatDrop(true); }}
+                      onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
+                      placeholder={t('receituario_patient_name_placeholder')}
+                      autoComplete="off"
                       className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
-                      style={{ fontSize: '13px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '18px' }}
+                      style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '20px' }}
                     />
+                    {patientName && (
+                      <button type="button"
+                        onMouseDown={e => { e.preventDefault(); setPatientName(''); setPatientId(null); setShowPatDrop(false); }}
+                        className="absolute right-0 text-slate-400 hover:text-slate-600">
+                        <X size={13} />
+                      </button>
+                    )}
                   </div>
-                  <p className="text-slate-400" style={{ fontSize: '10px', marginTop: '3px' }}>{t('receituario_phone_hint')}</p>
-                </div>
 
-                <RichTextField
-                  value={content}
-                  onChange={setContent}
-                  placeholder={t('receituario_content_placeholder')}
-                  className="flex-1 border-0 bg-transparent"
-                  style={{ fontSize: '15px', lineHeight: 1.7, minHeight: '220px', padding: 0 }}
-                />
-                {(profile?.secretaria || profile?.sistema || profile?.address || profile?.phone || profile?.cnpj) && (
-                  <div className="flex justify-end" style={{ marginTop: '14px' }}>
-                    <div className="text-right" style={{ maxWidth: '62%' }}>
-                      {profile?.secretaria && <p className="font-bold" style={{ margin: '0 0 2px 0', fontSize: '10px', color: '#1F2937' }}>{profile.secretaria}</p>}
-                      {profile?.sistema && <p className="font-bold" style={{ margin: '0 0 4px 0', fontSize: '10px', color: '#1F2937' }}>{profile.sistema}</p>}
-                      {profile?.address && <p style={{ margin: '0 0 2px 0', fontSize: '9px', color: '#6B7280', whiteSpace: 'pre-line' }}>{profile.address}</p>}
-                      {profile?.phone && <p style={{ margin: '0 0 2px 0', fontSize: '9px', color: '#6B7280' }}><strong>{t('receta_clinic_phone_label')}:</strong> {profile.phone}</p>}
-                      {profile?.cnpj && <p style={{ margin: 0, fontSize: '9px', color: '#6B7280' }}><strong>CNPJ:</strong> {profile.cnpj}</p>}
+                  {showPatDrop && patientName.trim() && filteredPatients.length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-premium-lg z-50 overflow-hidden">
+                      {filteredPatients.map(p => (
+                        <button key={p.id} type="button"
+                          onMouseDown={e => {
+                            e.preventDefault();
+                            setPatientName(p.name);
+                            setPatientId(p.id);
+                            if (p.age != null && p.age !== ('' as any)) setPatientAge(String(p.age));
+                            if (p.address) setPatientAddress(p.address);
+                            setShowPatDrop(false);
+                          }}
+                          className="flex items-center gap-2.5 text-left w-full px-3.5 py-2.5 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
+                          <div className="w-7 h-7 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-[11px] font-bold shrink-0">
+                            {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <p className="text-sm font-semibold text-slate-900">{p.name}</p>
+                        </button>
+                      ))}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
+                <div style={{ minWidth: '160px' }}>
+                  <label className="block font-bold uppercase text-right" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
+                    {t('receituario_consult_date_label')}
+                  </label>
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={e => setDate(e.target.value)}
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors text-right"
+                    style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
+                  />
+                </div>
               </div>
 
-              <PrintBottomWave
-                gradientId="onda-receituario-preview"
-                stops={RECEITUARIO_WAVE_STOPS}
-                bleedMargin="0 -32px"
-                height="64px"
+              <div className="flex items-start gap-4 relative" style={{ marginBottom: '18px' }}>
+                <div style={{ width: '120px' }}>
+                  <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>Idade</label>
+                  <input
+                    type="text"
+                    value={patientAge}
+                    onChange={e => setPatientAge(e.target.value)}
+                    placeholder="—"
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
+                    style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
+                  />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>Endereço</label>
+                  <input
+                    type="text"
+                    value={patientAddress}
+                    onChange={e => setPatientAddress(e.target.value)}
+                    placeholder="—"
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
+                    style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
+                  />
+                </div>
+              </div>
+
+              <div className="mb-6 border-b border-slate-300 pb-2">
+                <p className="text-xs font-semibold text-slate-600">{t('print_clinic_label')}</p>
+                <p className="mt-1 break-words text-sm font-medium">{clinicName.toUpperCase()}</p>
+                {clinicData.clinicAddress && <p className="whitespace-pre-line break-words text-xs text-slate-600">{clinicData.clinicAddress.toUpperCase()}</p>}
+              </div>
+              <RichTextField
+                value={content}
+                onChange={setContent}
+                placeholder={t('receituario_content_placeholder')}
+                className="flex-1 rounded-lg border border-slate-200 bg-slate-100/50"
+                style={{ fontSize: '15px', lineHeight: 1.7, minHeight: '220px', padding: '12px' }}
               />
             </div>
           </div>
 
+          <div className="mx-auto max-w-[760px] rounded-xl border border-slate-200 bg-white p-4">
+              {/* Celular/WhatsApp del paciente — opcional, NO se imprime
+                  (ver PrintReceituarioTemplate.tsx): solo se guarda para
+                  poder usar el botón de WhatsApp en ReceituariosList.tsx. */}
+              <div className="max-w-sm">
+                <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
+                  {t('patient_phone_label')} <span className="normal-case font-normal text-slate-400">({t('optional')})</span>
+                </label>
+                <div className="relative flex items-center">
+                  <Phone size={13} strokeWidth={1.75} className="absolute left-0 text-slate-400 pointer-events-none" />
+                  <input
+                    type="tel"
+                    value={patientPhone}
+                    onChange={e => setPatientPhone(e.target.value)}
+                    placeholder={t('patient_phone_placeholder')}
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
+                    style={{ fontSize: '13px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '18px' }}
+                  />
+                </div>
+                <p className="text-slate-400" style={{ fontSize: '10px', marginTop: '3px' }}>{t('receituario_phone_hint')}</p>
+              </div>
+
+          </div>
+
           {/* Acciones */}
-          <div className="flex justify-center gap-3">
+          <div className="flex flex-wrap justify-center gap-3">
             <button type="button" onClick={handlePrint} disabled={printing}
               className="flex items-center justify-center gap-2 h-11 px-6 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-sm font-semibold transition-all disabled:opacity-50">
               <Printer size={16} className={printing ? 'animate-pulse' : ''} />

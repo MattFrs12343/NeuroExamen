@@ -1,5 +1,5 @@
 import type { CustomExam, CustomExamFolder } from '../types';
-import { findClinicProfile, isClinicaDaCidade } from '../lib/clinic';
+import { fetchClinicLogo, findClinicProfile, isClinicaDaCidade } from '../lib/clinic';
 import i18n from '../i18n';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import type { ViewType, User, Patient, Exam, Order, OrderStatus, OrderPrintMode, OrderPrintHeader, Receta, MedicationLine, ClinicProfile, Encaminhamento, Atestado, RecetaEspecial, FormulaLeite, Receituario, Laudo, LaudoClinicProfile, LaudoConclusaoOption } from '../types';
@@ -1754,13 +1754,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   ): Promise<PrintRecord<T>> => {
     if (!clinicName?.trim()) return record;
     try {
-      const res = await fetch(`${API}/clinic-logo?name=${encodeURIComponent(clinicName)}`, {
-        headers: authHeaders(),
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!res.ok) throw new Error('Clinic logo request failed');
-      const { logo } = await res.json();
-      return typeof logo === 'string' && logo ? { ...record, printWatermark: logo } : record;
+      const logo = await fetchClinicLogo(clinicName);
+      return logo ? { ...record, printWatermark: logo } : record;
     } catch {
       // La impresión puede continuar cuando el logo no está disponible.
       return record;
