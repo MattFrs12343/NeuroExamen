@@ -321,7 +321,6 @@ export const NewRecetaEspecial: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             {isEdit ? t('new_receta_especial_edit_title') : t('new_receta_especial_title')}
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t('new_receta_especial_desc')}</p>
         </div>
       </div>
 

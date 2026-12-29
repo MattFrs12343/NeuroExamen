@@ -161,7 +161,6 @@ export const LaudosList: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('laudos_title')}</h1>
-          <p className="text-sm text-slate-500 mt-1">{t('laudos_subtitle')}</p>
         </div>
         <Button
           onClick={() => { setActiveLaudoForEdit(null); setCurrentView('new-laudo'); }}
@@ -180,7 +179,6 @@ export const LaudosList: React.FC = () => {
           </div>
           <div>
             <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Filtra por paciente o fecha</p>
           </div>
         </div>
         <div className="p-6">

@@ -404,7 +404,6 @@ export const NewFormulaLeite: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             {isEdit ? t('new_formula_leite_edit_title') : t('new_formula_leite_title')}
           </h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t('new_formula_leite_desc')}</p>
         </div>
       </div>
 

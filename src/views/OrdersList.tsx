@@ -158,7 +158,6 @@ export const OrdersList: React.FC = () => {
           </div>
           <div>
             <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Filtra por paciente, fecha o estado</p>
           </div>
         </div>
         <div className="p-6">

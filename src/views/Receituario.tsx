@@ -156,16 +156,13 @@ export const Receituario: React.FC = () => {
     <div className="space-y-5 animate-fade-in">
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3">
-        <button
+        <button type="button"
           onClick={() => { setActiveReceituarioForEdit(null); setCurrentView('receituarios'); }}
-          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 transition-all"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-slate-100"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} aria-hidden="true" /> {t('history_back')}
         </button>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('nav_receituario')}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t('receituario_desc')}</p>
-        </div>
+        <h1 className="sr-only">{t('nav_receituario')}</h1>
       </div>
 
       {!clinicName ? (
@@ -176,7 +173,6 @@ export const Receituario: React.FC = () => {
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">{t('receituario_select_clinic_title')}</h2>
-            <p className="text-sm text-slate-500 mt-1">{t('receituario_select_clinic_desc')}</p>
           </div>
           <div className="text-left">
             <ClinicProfileField

@@ -16,24 +16,29 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showLang, setShowLang] = useState(false);
 
-  const viewTitle: Record<string, { label: string; sub?: string }> = {
-    'patient-history': { label: t('history_title') },
-    dashboard:   { label: t('nav_dashboard'),     sub: t('nav_dashboard_subtitle') },
-    orders:      { label: t('nav_orders'),        sub: 'Gestión de pedidos médicos' },
-    'new-order': { label: t('new_order_title'),   sub: 'Solicitud de exámenes neurológicos' },
-    profile:     { label: t('nav_profile'),       sub: 'Configuración de cuenta' },
-    patients:    { label: t('nav_patients'),      sub: 'Directorio de pacientes' },
-    recetas:     { label: t('nav_recetas_no_controladas'),       sub: 'Gestión de recetas médicas' },
-    'new-receta': { label: t('new_receta_title'), sub: 'Prescripción de medicamentos' },
-    'recetas-especiais':    { label: t('nav_recetas_controladas'), sub: 'Receita de Controle Especial' },
-    'new-receta-especial':  { label: t('new_receta_especial_title'), sub: 'Receita de Controle Especial' },
-    encaminhamentos:     { label: t('nav_encaminhamentos'),      sub: 'Encaminhamentos para especialistas' },
-    'new-encaminhamento': { label: t('new_encaminhamento_title'), sub: 'Encaminhamento para especialista' },
-    atestados:     { label: t('nav_atestados'),       sub: 'Gestión de atestados médicos' },
-    'new-atestado': { label: t('new_atestado_title'),  sub: 'Emisión de atestado médico' },
+  const viewTitles: Record<string, string> = {
+    dashboard: t('nav_dashboard'),
+    'patient-history': t('history_title'),
+    orders: t('nav_orders'),
+    'new-order': t('new_order_title'),
+    profile: t('nav_profile'),
+    patients: t('nav_patients'),
+    recetas: t('nav_recetas_no_controladas'),
+    'new-receta': t('new_receta_title'),
+    'recetas-especiais': t('nav_recetas_controladas'),
+    'new-receta-especial': t('new_receta_especial_title'),
+    encaminhamentos: t('nav_encaminhamentos'),
+    'new-encaminhamento': t('new_encaminhamento_title'),
+    atestados: t('nav_atestados'),
+    'new-atestado': t('new_atestado_title'),
+    'formula-leite': t('nav_formula_leite'),
+    'new-formula-leite': t('nav_formula_leite'),
+    receituarios: t('nav_receituario'),
+    'new-receituario': t('nav_receituario'),
+    laudos: t('nav_laudos'),
+    'new-laudo': t('nav_laudos'),
   };
-
-  const current = viewTitle[currentView] ?? { label: 'NeuroExames', sub: '' };
+  const currentTitle = viewTitles[currentView] ?? t('nav_dashboard');
 
   const initials = currentUser
     ? currentUser.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -49,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
   return (
     <AppBar position="sticky" color="inherit" elevation={0} className="admin-header no-print">
 
-      {/* Left: hamburger + breadcrumb */}
+      {/* Left: menu + section */}
       <div className="flex items-center gap-3 min-w-0">
         <IconButton
           onClick={onMenuToggle}
@@ -59,16 +64,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
           <Menu size={20} />
         </IconButton>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[13px]">
-            <span className="hidden text-slate-400 sm:block">NeuroExames</span>
-            <span className="hidden text-slate-300 sm:block">›</span>
-            <h1 className="truncate font-semibold tracking-tight text-slate-900">{current.label}</h1>
-          </div>
-          {current.sub && (
-            <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">{current.sub}</p>
-          )}
-        </div>
+        <span className="min-w-0 truncate text-sm font-semibold text-slate-900">{currentTitle}</span>
 
         {(!isOnline || isSyncing || pendingSyncCount > 0) && (
           <div

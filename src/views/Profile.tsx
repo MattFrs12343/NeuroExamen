@@ -100,7 +100,6 @@ export const Profile: React.FC = () => {
       {/* ── Page header ─────────────────────────────────────────────────── */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('prof_title')}</h1>
-        <p className="text-sm text-slate-500 mt-1">{t('prof_subtitle')}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
