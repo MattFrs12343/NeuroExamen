@@ -1,15 +1,14 @@
+import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { Order, OrderStatus } from '../types';
 import {
-  PlusCircle, Search, Calendar, Filter, RefreshCw,
-  Edit3, Printer, FileCheck, User,
+  PlusCircle, Calendar, Edit3, Printer, FileCheck, User,
   Hash, ChevronLeft, ChevronRight, CheckCircle2,
   AlertCircle, XCircle, Activity, Eye, Trash2, Phone,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
 import { RichText } from '../components/RichText';
 import { Select } from '../components/ui/select';
 import { SyncBadge } from '../components/ui/SyncBadge';
@@ -150,59 +149,25 @@ export const OrdersList: React.FC = () => {
         </Button>
       </div>
 
-      {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
-        <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
-            <Filter size={15} className="text-[#1E4A5C]" strokeWidth={2} />
+      <DocumentSearchFilters
+        patient={{ value: filterPatient, onChange: setFilterPatient }}
+        start={{ value: filterStart, onChange: setFilterStart }}
+        end={{ value: filterEnd, onChange: setFilterEnd }}
+        onApply={applyFilters}
+        onClear={clearFilters}
+        extra={
+          <div className="min-w-0 space-y-1.5">
+            <label htmlFor="orders-filter-status" className="block text-sm font-semibold text-slate-700">{t('status')}</label>
+            <Select id="orders-filter-status" value={filterStatus} onChange={event => setFilterStatus(event.target.value)}
+              className="h-12 rounded-lg border-slate-300 bg-white font-normal">
+              <option value="Todos">{t('ord_filter_all_status')}</option>
+              <option value="Pendiente">{t('status_pending')}</option>
+              <option value="Concluido">{t('status_completed')}</option>
+              <option value="Cancelado">{t('status_cancelled')}</option>
+            </Select>
           </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
-          </div>
-        </div>
-        <div className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('print_pat_info')}</label>
-              <div className="relative">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" placeholder={t('ord_filter_pat_placeholder')} value={filterPatient} onChange={e => setFilterPatient(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_start')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterStart} onChange={e => setFilterStart(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_end')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterEnd} onChange={e => setFilterEnd(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('status')}</label>
-              <Select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="h-11 border-slate-200 bg-slate-50/50">
-                <option value="Todos">{t('ord_filter_all_status')}</option>
-                <option value="Pendiente">{t('status_pending')}</option>
-                <option value="Concluido">{t('status_completed')}</option>
-                <option value="Cancelado">{t('status_cancelled')}</option>
-              </Select>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 mt-5 pt-5 border-t border-slate-100">
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="hover:bg-slate-100">
-              <RefreshCw size={14} /> {t('ord_filter_clear')}
-            </Button>
-            <Button size="sm" onClick={applyFilters} className="bg-[#1E4A5C] hover:bg-[#163848]">
-              {t('ord_filter_btn')}
-            </Button>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       {isLoading || failed ? (
         <div className="py-12 text-center text-sm text-slate-600" role={failed ? 'alert' : 'status'}>

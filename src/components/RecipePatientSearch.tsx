@@ -1,11 +1,11 @@
 import Paper from '@mui/material/Paper';
 import { Button } from './ui/button';
-import { ArrowLeft, Search, UserPlus } from 'lucide-react';
+import { ArrowLeft, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Patient } from '../types';
 import { hasIdentity, normalizeSearchText } from '../lib/utils';
-import { Input } from './ui/input';
+import { PatientSearchField } from './PatientSearchField';
 
 interface RecipePatientSearchProps {
   patients: Patient[];
@@ -27,12 +27,7 @@ export function RecipePatientSearch({ patients, selected, newDocumentLabel, onNe
 
   return (
     <Paper component="section" elevation={0} className="space-y-3 rounded-xl border border-slate-200 p-4 sm:p-5">
-      <label htmlFor="recipe-patient-search" className="block text-sm font-semibold">{t('history_search')}</label>
-      <div className="relative">
-        <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
-        <Input id="recipe-patient-search" autoComplete="off" placeholder={t('ord_filter_pat_placeholder')} value={query}
-          className="min-h-11 pl-10" onChange={e => setQuery(e.target.value)} />
-      </div>
+      <PatientSearchField id="recipe-patient-search" value={query} onChange={setQuery} />
       {name && (matches.length ? (
         <ul className="max-h-64 divide-y overflow-auto">
           {matches.map(patient => (

@@ -6,7 +6,7 @@ import type { ViewType } from '../types';
 
 import { DashboardGreeting } from '../components/DashboardGreeting';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
+import { PatientSearchField } from '../components/PatientSearchField';
 import { normalizeSearchText } from '../lib/utils';
 
 const PAGE_SIZE = 10;
@@ -123,15 +123,8 @@ export function PatientHistoryDashboard() {
       )}
       {!detail && (
         <div className="space-y-2 rounded-xl border border-[#1e4a5c]/30 bg-white px-4 py-4 shadow-sm sm:px-5">
-          <label htmlFor="panel-patient-search" className="block text-base font-semibold text-primary">
-            {t('history_search')}
-          </label>
-          <div className="relative">
-            <Search size={20} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-primary" aria-hidden="true" />
-            <Input id="panel-patient-search" type="search" autoComplete="off" placeholder={t('new_order_pat_search')}
-              className="h-12 rounded-lg border-slate-400 bg-white pl-11 text-base focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
-              value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-          </div>
+          <PatientSearchField id="panel-patient-search" type="search" placeholder={t('new_order_pat_search')}
+            value={query} onChange={value => { setQuery(value); setPage(1); }} />
         </div>
       )}
       <div className="overflow-hidden rounded-[1.5rem] border border-slate-200/80 bg-white">

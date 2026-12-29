@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import { PlusCircle, Search, X, User, Users, AlertCircle, Pencil } from 'lucide-react';
+import { PlusCircle, X, User, Users, AlertCircle, Pencil } from 'lucide-react';
+import { PatientSearchField } from '../components/PatientSearchField';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -110,14 +111,8 @@ export const Patients: React.FC = () => {
 
       {/* ── Search + counter ──────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-        <div className="relative w-full sm:max-w-sm sm:flex-1">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-          <Input
-            className="pl-10 h-11 border-slate-200 bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10 shadow-premium"
-            placeholder={t('pat_search_placeholder')}
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
+        <div className="w-full sm:max-w-sm sm:flex-1">
+          <PatientSearchField value={query} onChange={setQuery} placeholder={t('pat_search_placeholder')} />
         </div>
         <div className="flex w-fit items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-premium">
           <Users size={15} className="text-slate-400" />

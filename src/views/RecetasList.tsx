@@ -1,3 +1,4 @@
+import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { PatientDocumentCards } from './PatientHistory';
 import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useState, useMemo } from 'react';
@@ -5,12 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { Receta } from '../types';
 import {
-  PlusCircle, Calendar, Filter, RefreshCw,
-  Edit3, Printer, Pill, User,
+  PlusCircle, Calendar, Edit3, Printer, Pill, User,
   ChevronLeft, ChevronRight, Activity, Eye, Trash2, Building2, Phone,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
 import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { RichText } from '../components/RichText';
 import { DetailDrawer } from '../components/DetailDrawer';
@@ -140,44 +139,12 @@ export const RecetasList: React.FC = () => {
       {patient ? (
         <PatientDocumentCards key={patient.id} patientId={patient.id} origin="recetas" embedded />
       ) : <>
-      {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
-        <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
-            <Filter size={15} className="text-[#1E4A5C]" strokeWidth={2} />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
-            <p className="text-xs text-slate-400 mt-0.5">{t('recipe_history_dates')}</p>
-          </div>
-        </div>
-        <div className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_start')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterStart} onChange={e => setFilterStart(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_end')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterEnd} onChange={e => setFilterEnd(e.target.value)} />
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 mt-5 pt-5 border-t border-slate-100">
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="hover:bg-slate-100">
-              <RefreshCw size={14} /> {t('ord_filter_clear')}
-            </Button>
-            <Button size="sm" onClick={applyFilters} className="bg-[#1E4A5C] hover:bg-[#163848]">
-              {t('ord_filter_btn')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <DocumentSearchFilters
+        start={{ value: filterStart, onChange: setFilterStart }}
+        end={{ value: filterEnd, onChange: setFilterEnd }}
+        onApply={applyFilters}
+        onClear={clearFilters}
+      />
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
