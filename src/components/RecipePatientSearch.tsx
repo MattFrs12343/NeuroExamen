@@ -1,4 +1,6 @@
-import { ArrowLeft } from 'lucide-react';
+import Paper from '@mui/material/Paper';
+import { Button } from './ui/button';
+import { ArrowLeft, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Patient } from '../types';
@@ -8,12 +10,11 @@ import { Input } from './ui/input';
 interface RecipePatientSearchProps {
   patients: Patient[];
   selected?: Patient;
-  compactSelected?: boolean;
   newDocumentLabel: string;
   onSelect: (id: string) => void;
 }
 
-export function RecipePatientSearch({ patients, selected, compactSelected, newDocumentLabel, onSelect }: RecipePatientSearchProps) {
+export function RecipePatientSearch({ patients, selected, newDocumentLabel, onSelect }: RecipePatientSearchProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const name = normalizeSearchText(query.trim());
@@ -24,10 +25,13 @@ export function RecipePatientSearch({ patients, selected, compactSelected, newDo
   }).slice(0, 20) : [];
 
   return (
-    <section className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+    <Paper component="section" elevation={0} className="space-y-3 rounded-xl border border-slate-200 p-4 sm:p-5">
       <label htmlFor="recipe-patient-search" className="block text-sm font-semibold">{t('history_search')}</label>
-      <Input id="recipe-patient-search" autoComplete="off" placeholder={t('ord_filter_pat_placeholder')} value={query}
-        onChange={e => setQuery(e.target.value)} />
+      <div className="relative">
+        <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+        <Input id="recipe-patient-search" autoComplete="off" placeholder={t('ord_filter_pat_placeholder')} value={query}
+          className="min-h-11 pl-10" onChange={e => setQuery(e.target.value)} />
+      </div>
       {name && (matches.length ? (
         <ul className="max-h-64 divide-y overflow-auto">
           {matches.map(patient => (
@@ -41,20 +45,15 @@ export function RecipePatientSearch({ patients, selected, compactSelected, newDo
         </ul>
       ) : null)}
       {selected && (
-        <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-          {!compactSelected && <div className="text-sm">
-            <strong className="block">{selected.name}</strong>
-            {hasIdentity(selected.identityCard) && <span className="block text-slate-600">CPF {selected.identityCard}</span>}
-            {selected.age != null && <span className="block text-slate-600">{t('pat_col_age')} {selected.age}</span>}
-          </div>}
-          <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#1e4a5c]/25 bg-white px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-3">
+          <Button type="button" variant="outline" className="min-h-11 max-w-full whitespace-normal text-left text-primary"
             onClick={() => { setQuery(''); onSelect(''); }}>
             <ArrowLeft size={18} className="shrink-0" aria-hidden="true" />
             {t('recipe_back_to_patients')}
-          </button>
-          <p className="text-sm leading-relaxed text-slate-700">{t('recipe_new_patient_hint', { action: newDocumentLabel })}</p>
+          </Button>
+          <p className="min-w-0 flex-1 basis-64 text-sm leading-relaxed text-slate-600">{t('recipe_new_patient_hint', { action: newDocumentLabel })}</p>
         </div>
       )}
-    </section>
+    </Paper>
   );
 }

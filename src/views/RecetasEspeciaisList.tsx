@@ -1,6 +1,5 @@
 import { PatientDocumentCards } from './PatientHistory';
 import { RecipePatientSearch } from '../components/RecipePatientSearch';
-import { useRecipeHistory } from '../lib/useRecipeHistory';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -27,12 +26,11 @@ const PAGE_SIZE = 15;
 export const RecetasEspeciaisList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    recetasEspeciais, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetasEspeciais, isOnline, setCurrentView, triggerDirectPrintRecetaEspecial,
+    recetasEspeciais, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, setCurrentView, triggerDirectPrintRecetaEspecial,
     deleteRecetaEspecial, setActiveRecetaEspecialForEdit, setRecetaEspecialTemplate,
     sncrPoolStatus, requestSncrNumeros,
   } = useApp();
 
-  const [timeline, setTimeline] = useState(true);
 
   const [selected, setSelected] = useState<RecetaEspecial | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -51,8 +49,7 @@ export const RecetasEspeciaisList: React.FC = () => {
 
 
   const patient = patients.find(item => item.id === recipeHistoryPatientId);
-  const history = useRecipeHistory(timeline ? undefined : patient?.id, recetasEspeciais, isOnline, fetchPatientRecetasEspeciais);
-  const filtered = (patient ? history.rows : recetasEspeciais).filter(r => (!patient || r.patientId === patient.id))
+  const filtered = [...recetasEspeciais]
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -162,29 +159,14 @@ export const RecetasEspeciaisList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} newDocumentLabel={t('recetas_especiais_new_btn')} compactSelected={timeline} selected={patient} onSelect={id => {
+      <RecipePatientSearch patients={patients} newDocumentLabel={t('recetas_especiais_new_btn')} selected={patient} onSelect={id => {
         setRecipeHistoryPatientId(id);
-        setTimeline(true);
         setCurrentPage(1);
       }} />
 
-      {patient && <div className="flex justify-end">
-        <Button type="button" variant="outline" size="sm" onClick={() => setTimeline(value => !value)}>
-          {t(timeline ? 'history_list_view' : 'history_timeline_view')}
-        </Button>
-      </div>}
-      {patient && timeline ? (
+      {patient ? (
         <PatientDocumentCards key={patient.id} patientId={patient.id} origin="recetas-especiais" embedded />
       ) : <>
-      {history.loading && <p role="status" className="text-sm text-slate-600">{t('loading')}</p>}
-      {history.failed && (
-        <div role="alert" className="text-sm text-slate-600">
-          {t('recipe_history_load_error')}
-          <Button variant="ghost" size="sm" onClick={history.retry}>{t('ord_page_retry')}</Button>
-        </div>
-      )}
-      {!history.loading && !history.failed && (
-      <>
       {/* ── Table ──────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
@@ -206,7 +188,7 @@ export const RecetasEspeciaisList: React.FC = () => {
                       <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center">
                         <Pill size={24} className="text-slate-400" />
                       </div>
-                      <p className="text-sm font-semibold text-slate-600">{t(patient ? 'recipe_history_empty' : 'recipe_list_empty')}</p>
+                      <p className="text-sm font-semibold text-slate-600">{t('recipe_list_empty')}</p>
                     </div>
                   </td>
                 </tr>
@@ -289,7 +271,7 @@ export const RecetasEspeciaisList: React.FC = () => {
         <div className="xl:hidden divide-y divide-slate-100">
           {paged.length === 0 ? (
             <div className="px-6 py-16 text-center">
-              <p className="text-sm font-semibold text-slate-600">{t(patient ? 'recipe_history_empty' : 'recipe_list_empty')}</p>
+              <p className="text-sm font-semibold text-slate-600">{t('recipe_list_empty')}</p>
             </div>
           ) : paged.map(receta => (
             <div key={receta.id} className="p-4 active:bg-slate-50" onClick={() => setSelected(receta)}>
@@ -370,8 +352,6 @@ export const RecetasEspeciaisList: React.FC = () => {
         </div>
       </div>
 
-      </>
-      )}
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selected && (

@@ -35,7 +35,6 @@ export const ReceituariosList: React.FC = () => {
     deleteReceituario, setActiveReceituarioForEdit,
   } = useApp();
 
-  const [timeline, setTimeline] = useState(true);
   const [historyPatientId, setHistoryPatientId] = useState('');
   const historyPatient = patients.find(item => item.id === historyPatientId);
 
@@ -148,17 +147,11 @@ export const ReceituariosList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} newDocumentLabel={t('receituarios_new_btn')} compactSelected={timeline} selected={historyPatient} onSelect={id => {
+      <RecipePatientSearch patients={patients} newDocumentLabel={t('receituarios_new_btn')} selected={historyPatient} onSelect={id => {
         setHistoryPatientId(id);
         setCurrentPage(1);
-        setTimeline(true);
       }} />
-      {historyPatient && <div className="flex justify-end">
-        <Button type="button" variant="outline" size="sm" onClick={() => setTimeline(value => !value)}>
-          {t(timeline ? 'history_list_view' : 'history_timeline_view')}
-        </Button>
-      </div>}
-      {historyPatient && timeline ? (
+      {historyPatient ? (
         <PatientDocumentCards key={historyPatient.id} patientId={historyPatient.id} origin="receituarios" embedded />
       ) : <>
 
