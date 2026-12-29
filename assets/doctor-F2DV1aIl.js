@@ -1,0 +1,1 @@
+var e=`Dr(a). Juan Marcelo Cabello Merida`,t=`CRM 161792 SP`,n=`Rua Otacílio de Albuquerque, 95 Vila Maria Alta - São Paulo SP - CEP 02125020`,r=`98001628354706`,i=`748.632.311-72`;export{e as a,t as i,r as n,i as r,n as t};

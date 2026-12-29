@@ -88,12 +88,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $printMode = 'both';
     }
 
+    $clinicWatermark = $printMode !== 'justification'
+        ? getUncapturedClinicWatermark($pdo, $o['clinic_name'] ?? null) : null;
+
+    $verification = capturedSignatureDetails($o);
+
     // Sin lista de exámenes (llamador viejo), sin ningún especializado en
     // este pedido, o en modo "solo pedido": camino de siempre — todas las
     // páginas capturadas se importan tal cual (ver signUploadedPdf()).
-    // Nuevo layout (spec dessing): el pie/QR legal ya va en la plantilla.
+    // La plantilla incluye el QR; el servidor completa los datos de firma.
     if (!$examIds || !$hasSpecialized || $printMode === 'order') {
-        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId);
+        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId, $clinicWatermark, $verification, clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.06));
         exit;
     }
 
@@ -125,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $pdf = new OrderWatermarkFpdi('P', 'mm', 'A4', true, 'UTF-8', false);
+    $pdf->watermarkOpacity = clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.15);
     $pdf->wmBin = $wmBin;
     $pdf->SetCreator('NeuroExames');
     $pdf->SetAuthor(DOCTOR_NAME);
@@ -141,6 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $sig = resolveSigner(DOCTOR_NAME);
+    $signedAt = date('d/m/Y H:i:s');
     $capturedPageIdx = 0; // próxima página SIN USAR del PDF capturado (una por examen, SIEMPRE, incluidos los especializados)
 
     foreach ($examIds as $examId) {
@@ -155,9 +162,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $size = $pdf->getTemplateSize($templateId);
                 $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
                 $pdf->useTemplate($templateId);
+                drawImportedClinicWatermark($pdf, $clinicWatermark, clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.06));
 
-                // Nuevo layout (spec dessing): el pie legal/QR ya está renderizado
-                // en la plantilla capturada de la hoja de pedido. No sobreimprimir.
+                drawCapturedSignaturePanel($pdf, $verification, $capturedPageIdx - 1, $sig, $signedAt);
             }
         }
 

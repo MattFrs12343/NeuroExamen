@@ -115,7 +115,7 @@ if ($method === 'POST') {
     $clinicPhone       = $body['clinicPhone']       ?? null;
     $clinicCnpj        = $body['clinicCnpj']        ?? null;
     $via1              = !empty($body['via1']) ? 1 : 0;
-    $via2              = !empty($body['via2']) ? 1 : 0;
+    $via2              = array_key_exists('via2', $body) ? (int) !empty($body['via2']) : null;
     $patientAddress    = $body['patientAddress']    ?? null;
     $patientCpf        = $body['patientCpf']        ?? null;
     $patientPhone      = $body['patientPhone']      ?? null;
@@ -154,7 +154,7 @@ if ($method === 'POST') {
         $stmt->execute([
             $newId, $patientId, $userId, $date,
             $clinicName, $clinicSecretaria, $clinicSistema, $clinicAddress, $clinicPhone, $clinicCnpj,
-            $via1, $via2,
+            $via1, $via2 ?? 0,
             $patientAddress, $patientCpf, $patientPhone, $identNome, $identDoc, $identAddress,
             $patientOrgEmissor, $patientCity, $patientUf,
             $observations, json_encode($medications),
@@ -198,7 +198,7 @@ if ($method === 'PUT' && $recetaId) {
     $clinicPhone       = $body['clinicPhone']       ?? null;
     $clinicCnpj        = $body['clinicCnpj']        ?? null;
     $via1              = !empty($body['via1']) ? 1 : 0;
-    $via2              = !empty($body['via2']) ? 1 : 0;
+    $via2              = array_key_exists('via2', $body) ? (int) !empty($body['via2']) : null;
     $patientAddress    = $body['patientAddress']    ?? null;
     $patientCpf        = $body['patientCpf']        ?? null;
     $patientPhone      = $body['patientPhone']      ?? null;
@@ -220,7 +220,7 @@ if ($method === 'PUT' && $recetaId) {
     $upd = $pdo->prepare(
         'UPDATE recetas SET
             date=?, clinic_name=?, clinic_secretaria=?, clinic_sistema=?, clinic_address=?, clinic_phone=?, clinic_cnpj=?,
-            via1=?, via2=?,
+            via1=?, via2=COALESCE(?, via2),
             patient_address=?, patient_cpf=?, patient_phone=?, ident_nome=?, ident_doc=?, ident_address=?,
             patient_org_emissor=?, patient_city=?, patient_uf=?,
             observations=?, medications=?

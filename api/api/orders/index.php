@@ -61,6 +61,21 @@ function getExamIds(PDO $pdo, string $orderId): array {
     return array_column($s->fetchAll(), 'exam_id');
 }
 
+// Batch only the orders returned by the current filters. Each order keeps its
+// exam list, including an empty array when it has no exams.
+function getExamIdsByOrder(PDO $pdo, array $orderIds): array {
+    $byOrder = [];
+    foreach (array_chunk($orderIds, 500) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+        $stmt = $pdo->prepare("SELECT order_id, exam_id FROM order_exams WHERE order_id IN ($placeholders) ORDER BY order_id, exam_id");
+        $stmt->execute($chunk);
+        while ($row = $stmt->fetch()) {
+            $byOrder[$row['order_id']][] = $row['exam_id'];
+        }
+    }
+    return $byOrder;
+}
+
 // Helper: generate UUID v4
 function uuidv4(): string {
     return sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
@@ -92,6 +107,7 @@ function upsertExams(PDO $pdo, array $examIds, array $customExamsMap): void {
 if ($method === 'GET' && !$orderId) {
     $params = $_GET;
     $where  = ['1=1'];
+    $paginated = isset($params['page']);
     $bind   = [];
 
     if (!empty($params['status']) && $params['status'] !== 'Todos') {
@@ -109,11 +125,26 @@ if ($method === 'GET' && !$orderId) {
         $bind[]  = $params['endDate'];
     }
 
-    if (!empty($params['patient'])) {
-        $where[] = '(p.name LIKE ? OR p.identity_card LIKE ?)';
-        $like    = '%' . $params['patient'] . '%';
+    $patientQuery = trim(is_string($params['patient'] ?? null) ? $params['patient'] : '');
+    if ($patientQuery !== '') {
+        $where[] = "(p.name LIKE ? ESCAPE '!' OR p.identity_card LIKE ? ESCAPE '!')";
+        $like = '%' . strtr($patientQuery, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $bind[]  = $like;
         $bind[]  = $like;
+    }
+
+    $from = ' FROM orders o
+        JOIN patients p ON p.id = o.patient_id
+        JOIN users u ON u.id = o.user_id
+        WHERE ' . implode(' AND ', $where);
+    $pageSize = 15;
+    if ($paginated) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total = (int) $count->fetchColumn();
+        $requestedPage = filter_var($params['page'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
+        $page = min($requestedPage, max(1, (int) ceil($total / $pageSize)));
+        $offset = ($page - 1) * $pageSize;
     }
 
     $sql = '
@@ -123,27 +154,24 @@ if ($method === 'GET' && !$orderId) {
             o.token, o.access_code, o.validation_url,
             o.observations, o.status, o.custom_exams, o.exam_descriptions, o.print_mode, o.created_at,
             p.name AS patient_name, p.identity_card AS patient_identity_card,
-            u.name AS user_name
-        FROM orders o
-        JOIN patients p ON p.id = o.patient_id
-        JOIN users   u ON u.id = o.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY o.created_at DESC
-    ';
+            u.name AS user_name'
+        . $from . ' ORDER BY o.created_at DESC, o.id DESC';
+    if ($paginated) $sql .= " LIMIT $pageSize OFFSET $offset";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
+    $examIdsByOrder = getExamIdsByOrder($pdo, array_column($rows, 'id'));
     $result = [];
     foreach ($rows as $row) {
-        $examIds          = getExamIds($pdo, $row['id']);
+        $examIds          = $examIdsByOrder[$row['id']] ?? [];
         $examDescriptions = $row['exam_descriptions'] ? json_decode($row['exam_descriptions'], true) : null;
         $customExams      = $row['custom_exams']      ? json_decode($row['custom_exams'],      true) : null;
         $result[]         = formatOrder($row, $examIds, $examDescriptions, $customExams);
     }
 
-    echo json_encode($result);
+    echo json_encode($paginated ? ['items' => $result, 'total' => $total, 'page' => $page] : $result);
     exit;
 }
 

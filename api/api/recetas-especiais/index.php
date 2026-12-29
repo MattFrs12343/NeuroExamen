@@ -21,6 +21,7 @@ $recetaId  = ($lastPart !== 'recetas-especiais' && $lastPart !== 'index.php') ? 
 function formatRecetaEspecial(array $row): array {
     return [
         'id'                      => $row['id'],
+        'via2'                    => (bool) ($row['via2'] ?? false),
         'anvisaNumero'            => $row['anvisa_numero']           ?: null,
         'patientId'               => $row['patient_id'],
         'patientName'             => $row['patient_name'],
@@ -52,7 +53,7 @@ function recetaEspecialPayload(array $body): array {
         'clinicName', 'clinicAddress', 'clinicPhone', 'clinicCnpj',
         'medicationName', 'medicationConcentration', 'medicationForm',
         'medicationQuantity', 'medicationPosology',
-        'token', 'accessCode', 'validationUrl', 'qrContent', 'signedAt',
+        'token', 'accessCode', 'validationUrl', 'qrContent', 'signedAt', 'via2',
     ];
     $payload = [];
     foreach ($keys as $key) {
@@ -184,6 +185,9 @@ if ($method === 'POST') {
             ]);
         }
 
+        if ($payload['via2'] !== null) {
+            $pdo->prepare('UPDATE recetas_especiais SET via2 = ? WHERE id = ?')->execute([(int) (bool) $payload['via2'], $newId]);
+        }
         $pdo->commit();
     } catch (Exception $e) {
         $pdo->rollBack();
@@ -219,14 +223,13 @@ if ($method === 'PUT' && $recetaId) {
     $payload = recetaEspecialPayload($body);
 
     try {
-        // 16 asignaciones SET + 1 WHERE = 17 placeholders / 17 valores.
         $stmt = $pdo->prepare(
             'UPDATE recetas_especiais SET
                 patient_address=?, patient_phone=?,
                 clinic_name=?, clinic_address=?, clinic_phone=?, clinic_cnpj=?,
                 medication_name=?, medication_concentration=?, medication_form=?,
                 medication_quantity=?, medication_posology=?,
-                token=?, access_code=?, validation_url=?, qr_content=?, signed_at=?
+                token=?, access_code=?, validation_url=?, qr_content=?, signed_at=?, via2=COALESCE(?, via2)
              WHERE id=?'
         );
         $stmt->execute([
@@ -235,19 +238,18 @@ if ($method === 'PUT' && $recetaId) {
             $payload['medicationName'], $payload['medicationConcentration'], $payload['medicationForm'],
             $payload['medicationQuantity'], $payload['medicationPosology'],
             $payload['token'], $payload['accessCode'], $payload['validationUrl'], $payload['qrContent'],
-            $payload['signedAt'],
+            $payload['signedAt'], $payload['via2'] === null ? null : (int) (bool) $payload['via2'],
             $recetaId,
         ]);
     } catch (PDOException $e) {
         // Compatibilidad si la migración de columnas de clínica aún no corrió.
         if (stripos($e->getMessage(), 'Unknown column') === false) throw $e;
-        // 12 asignaciones SET + 1 WHERE = 13 placeholders / 13 valores.
         $stmt = $pdo->prepare(
             'UPDATE recetas_especiais SET
                 patient_address=?, patient_phone=?,
                 medication_name=?, medication_concentration=?, medication_form=?,
                 medication_quantity=?, medication_posology=?,
-                token=?, access_code=?, validation_url=?, qr_content=?, signed_at=?
+                token=?, access_code=?, validation_url=?, qr_content=?, signed_at=?, via2=COALESCE(?, via2)
              WHERE id=?'
         );
         $stmt->execute([
@@ -255,7 +257,7 @@ if ($method === 'PUT' && $recetaId) {
             $payload['medicationName'], $payload['medicationConcentration'], $payload['medicationForm'],
             $payload['medicationQuantity'], $payload['medicationPosology'],
             $payload['token'], $payload['accessCode'], $payload['validationUrl'], $payload['qrContent'],
-            $payload['signedAt'],
+            $payload['signedAt'], $payload['via2'] === null ? null : (int) (bool) $payload['via2'],
             $recetaId,
         ]);
     }

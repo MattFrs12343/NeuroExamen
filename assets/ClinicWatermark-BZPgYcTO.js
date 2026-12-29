@@ -1,0 +1,1 @@
+import{t as e}from"./react-vendor-CCIEwYL0.js";import{_ as t}from"./index--EKXI4Vw.js";var n=e();function r({logo:e,clinicName:r}){return e?(0,n.jsx)(`div`,{className:`print-clinic-watermark`,"aria-hidden":`true`,children:(0,n.jsx)(`img`,{src:e,alt:``,style:t(r)?{opacity:.16}:void 0})}):null}export{r as t};

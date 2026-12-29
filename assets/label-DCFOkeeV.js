@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-QTnfLwEv.js";import{i as t,t as n}from"./react-vendor-CCIEwYL0.js";import{o as r}from"./index--EKXI4Vw.js";var i=e(t(),1),a=n(),o=i.forwardRef(({className:e,...t},n)=>(0,a.jsx)(`label`,{ref:n,className:r(`block text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1.5`,e),...t}));o.displayName=`Label`;export{o as t};

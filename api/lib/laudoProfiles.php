@@ -125,6 +125,7 @@ function isLaudoCampinasClinic(?string $templateId, ?string $clinicName = null):
  */
 function laudo_logo_aliases(): array {
     static $map = [
+        'clinicamedicaeodontologicanvltda' => 'saudecampinas',
         'clinicasaoluiz'      => 'clinicamedicaparquesaoluiz',
         'clinicamedicasaoluiz' => 'clinicamedicaparquesaoluiz',
         'docssuaclinicadesaude' => 'clinicadocsaude',

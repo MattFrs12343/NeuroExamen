@@ -29,6 +29,7 @@ require_once __DIR__ . '/../../lib/laudoProfiles.php';
 require_once __DIR__ . '/../../lib/laudoConclusoes.php';
 require_once __DIR__ . '/../../lib/richText.php';
 require_once __DIR__ . '/../../lib/laudoWatermarkPdf.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -199,10 +200,14 @@ $htmlDoctor .= '<p style="text-align:center;font-size:9pt;color:' . $MUTED . ';m
 // de la página 1 y necesita $wmBin ya cargado.
 // Sin logo propio la clínica sale SIN marca de agua (decisión de producto:
 // nunca poner el logo de otra clínica como marca).
-$logoData = getLaudoLogoDataUri($pdo, $r['template_id'], $r['clinic_name']);
+$clinicName = trim((string) ($r['clinic_name'] ?? ''));
+$logoData = $clinicName !== ''
+    ? getOrderClinicLogoDataUri($pdo, $clinicName)
+    : getLaudoLogoDataUri($pdo, $r['template_id']);
 $bin      = $logoData ? base64_decode(substr($logoData, strpos($logoData, ',') + 1)) : null;
 
 $pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->watermarkOpacity = clinicWatermarkOpacity($clinicName, 0.07);
 $pdf->wmBin  = $bin;
 $pdf->SetCreator('NeuroExames');
 $pdf->SetAuthor($r['doctor_name'] ?: 'NeuroExames');

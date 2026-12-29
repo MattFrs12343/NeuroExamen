@@ -70,7 +70,9 @@ resolveVerificationUrl($pdo, 'recetas_especiais', 'recetas-especiais', $recetaId
 // do usuário para Receita de Controle Especial. Allow-list estricta (1 o 2):
 // es la misma opción del checkbox "Imprimir 2 vias" del formulário, nunca
 // debería llegar otro valor, pero no hay que confiar en el query string.
-$vias = (isset($_GET['vias']) && (int) $_GET['vias'] === 2) ? 2 : 1;
+$vias = isset($_GET['vias'])
+    ? ((int) $_GET['vias'] === 2 ? 2 : 1)
+    : (!empty($r['via2']) ? 2 : 1);
 
 $INK       = [20, 26, 34];
 $SECONDARY = [79, 90, 104];
@@ -86,6 +88,7 @@ class ControlledPrescriptionPdf extends TCPDF {
     public ?array $clinicLogoDimensions = null;
     public string $clinicLogoType = '';
     public bool $continuation = false;
+    public float $watermarkOpacity = 0.06;
 
     public function Header() {
         if ($this->clinicLogoDimensions === null) return;
@@ -94,7 +97,7 @@ class ControlledPrescriptionPdf extends TCPDF {
         $scale = min(140 / $width, 160 / $height);
         $watermarkW = $width * $scale;
         $watermarkH = $height * $scale;
-        $this->SetAlpha(0.06);
+        $this->SetAlpha($this->watermarkOpacity);
         $this->Image('@' . $this->clinicLogo, ($this->getPageWidth() - $watermarkW) / 2,
             ($this->getPageHeight() - $watermarkH) / 2, $watermarkW, $watermarkH, $this->clinicLogoType);
         $this->SetAlpha(1.0);
@@ -132,6 +135,7 @@ $bodyBottom = $footerTop - 6;
 $pdf->SetAutoPageBreak(true, $pdf->getPageHeight() - $bodyBottom);
 
 $clinicName = trim((string) ($r['clinic_name'] ?? ''));
+$pdf->watermarkOpacity = clinicWatermarkOpacity($clinicName, 0.06);
 $clinicLogoData = getOrderClinicLogoDataUri($pdo, $clinicName);
 if ($clinicLogoData) {
     $imageBytes = base64_decode(substr($clinicLogoData, strpos($clinicLogoData, ',') + 1), true);

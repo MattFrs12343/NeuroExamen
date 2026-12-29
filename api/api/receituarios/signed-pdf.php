@@ -15,6 +15,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/doctor.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -57,14 +58,15 @@ if (!$r) {
 resolveVerificationUrl($pdo, 'receituarios', 'receituarios', $id, $r);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    respondVerificationInfo($r);
+    respondVerificationInfo($r, [
+        'clinicLogo' => getOrderClinicLogoDataUri($pdo, $r['clinic_name'] ?? null),
+    ]);
     exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Novo layout spec (Receita Médica): o rodapé de assinatura digital/QR já
-    // está na plantilla capturada. Não desenhar footer por cima para evitar
-    // duplicação/sobreposição.
+    $clinicWatermark = getUncapturedClinicWatermark($pdo, $r['clinic_name'] ?? null);
+    // O QR fica na captura; o servidor completa os dados no bloco reservado.
     signUploadedPdf(
         'receituario_' . $id . '_assinado.pdf',
         DOCTOR_NAME,
@@ -76,7 +78,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         footerFontPt: 6.5,
         footerBoxAlign: 'left',
         table: 'receituarios',
-        id: $id
+        id: $id,
+        clinicWatermarkOpacity: clinicWatermarkOpacity($r['clinic_name'] ?? null, 0.06),
+        clinicWatermark: $clinicWatermark,
+        verification: capturedSignatureDetails($r)
     );
     exit;
 }
