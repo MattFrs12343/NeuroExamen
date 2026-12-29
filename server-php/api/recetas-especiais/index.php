@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/sncr.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -67,15 +68,15 @@ function recetaEspecialPayload(array $body): array {
 // GET /api/recetas-especiais
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$recetaId) {
-    $params = $_GET;
-    $where  = ['1=1'];
-    $bind   = [];
+    $params     = $_GET;
+    $where      = ['1=1'];
+    $pagination = pagination_request($params);
+    $bind       = [];
     $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
     if ($patientId !== '') {
         $where[] = 'r.patient_id = ?';
         $bind[] = $patientId;
     }
-
 
     if (!empty($params['startDate'])) {
         $where[] = 'r.created_at >= ?';
@@ -88,29 +89,40 @@ if ($method === 'GET' && !$recetaId) {
     }
 
     if (!empty($params['patient'])) {
-        $where[] = '(p.name LIKE ? OR p.identity_card LIKE ?)';
-        $like    = '%' . $params['patient'] . '%';
+        $where[] = "(p.name LIKE ? ESCAPE '!' OR p.identity_card LIKE ? ESCAPE '!')";
+        $like    = '%' . strtr((string) $params['patient'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $bind[]  = $like;
         $bind[]  = $like;
+    }
+
+    $from = ' FROM recetas_especiais r
+        JOIN patients p ON p.id = r.patient_id
+        JOIN users   u ON u.id = r.user_id
+        WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
     }
 
     $sql = '
         SELECT
             r.*,
             p.name AS patient_name, p.identity_card AS patient_identity_card,
-            u.name AS user_name
-        FROM recetas_especiais r
-        JOIN patients p ON p.id = r.patient_id
-        JOIN users   u ON u.id = r.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY r.created_at DESC
-    ';
+            u.name AS user_name'
+        . $from . '
+        ORDER BY r.created_at DESC, r.id DESC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
-    echo json_encode(array_map('formatRecetaEspecial', $rows));
+    $result = array_map('formatRecetaEspecial', $rows);
+    echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }
 

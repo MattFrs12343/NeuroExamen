@@ -1,3 +1,4 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
 import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,8 @@ import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { DetailDrawer } from '../components/DetailDrawer';
 import { SyncBadge } from '../components/ui/SyncBadge';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { cn, getErrorMessage, hasIdentity, normalizeSearchText } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizePatientNameFields, normalizeSearchText } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { RichText } from '../components/RichText';
 import { isRichTextEmpty } from '../lib/richText';
 import { isoToBRDate, isoToBRDateTime } from '../lib/dates';
@@ -24,7 +26,7 @@ const PAGE_SIZE = 15;
 export const AtestadosList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    atestados, setCurrentView, triggerDirectPrintAtestado, deleteAtestado, setActiveAtestadoForEdit,
+    atestados, fetchDocumentPage, isOnline, isSyncing, setCurrentView, triggerDirectPrintAtestado, deleteAtestado, setActiveAtestadoForEdit,
   } = useApp();
 
   const [filterPatient,  setFilterPatient]  = useState('');
@@ -35,6 +37,7 @@ export const AtestadosList: React.FC = () => {
   const [appliedEnd,     setAppliedEnd]     = useState('');
   const [selectedAtest,  setSelectedAtest]  = useState<Atestado | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+  const [revision,       setRevision]       = useState(0);
 
   const applyFilters = () => {
     setAppliedPatient(filterPatient); setAppliedStart(filterStart); setAppliedEnd(filterEnd);
@@ -47,19 +50,27 @@ export const AtestadosList: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => atestados.filter(a => {
-    if (appliedPatient.trim()) {
-      const q = normalizeSearchText(appliedPatient);
-      if (!normalizeSearchText(a.patientName).includes(q) && !normalizeSearchText(a.patientIdentityCard).includes(q)) return false;
-    }
-    if (appliedStart && a.issuedAt && a.issuedAt < appliedStart) return false;
-    if (appliedEnd   && a.issuedAt && a.issuedAt > appliedEnd)   return false;
-    return true;
-  }), [atestados, appliedPatient, appliedStart, appliedEnd]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<Atestado>({
+    kind: 'atestados',
+    page: currentPage,
+    online: isOnline,
+    params: { patient: appliedPatient, startDate: appliedStart, endDate: appliedEnd },
+    localRecords: atestados,
+    normalize: rows => rows.map(normalizePatientNameFields),
+    filterLocal: a => {
+      if (appliedPatient.trim()) {
+        const q = normalizeSearchText(appliedPatient);
+        if (!normalizeSearchText(a.patientName).includes(q) && !normalizeSearchText(a.patientIdentityCard).includes(q)) return false;
+      }
+      if (appliedStart && a.issuedAt && a.issuedAt < appliedStart) return false;
+      if (appliedEnd   && a.issuedAt && a.issuedAt > appliedEnd)   return false;
+      return true;
+    },
+    fetchDocumentPage,
+    refreshKey: `${atestados.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -77,6 +88,7 @@ export const AtestadosList: React.FC = () => {
     if (!window.confirm(t('atestado_confirm_delete', { name }))) return;
     try {
       await deleteAtestado(id);
+      setRevision(value => value + 1);
       if (selectedAtest?.id === id) setSelectedAtest(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -135,6 +147,7 @@ export const AtestadosList: React.FC = () => {
       />
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
@@ -169,7 +182,7 @@ export const AtestadosList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                         {getInitials(atest.patientName)}
                       </div>
                       <div>
@@ -258,7 +271,7 @@ export const AtestadosList: React.FC = () => {
           ) : paged.map(atest => (
             <div key={atest.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedAtest(atest)}>
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                   {getInitials(atest.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -322,7 +335,7 @@ export const AtestadosList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -350,6 +363,7 @@ export const AtestadosList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selectedAtest && (
@@ -384,7 +398,7 @@ export const AtestadosList: React.FC = () => {
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selectedAtest.patientName)}
                   </div>
                   <div>

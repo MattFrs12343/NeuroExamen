@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -105,14 +106,19 @@ function upsertExams(PDO $pdo, array $examIds, array $customExamsMap): void {
 // GET /api/orders
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$orderId) {
-    $params = $_GET;
-    $where  = ['1=1'];
-    $paginated = isset($params['page']);
-    $bind   = [];
+    $params     = $_GET;
+    $where      = ['1=1'];
+    $pagination = pagination_request($params);
+    $bind       = [];
 
     if (!empty($params['status']) && $params['status'] !== 'Todos') {
         $where[] = 'o.status = ?';
         $bind[]  = $params['status'];
+    }
+
+    if (!empty($params['patientId'])) {
+        $where[] = 'o.patient_id = ?';
+        $bind[]  = trim((string) $params['patientId']);
     }
 
     if (!empty($params['startDate'])) {
@@ -137,14 +143,11 @@ if ($method === 'GET' && !$orderId) {
         JOIN patients p ON p.id = o.patient_id
         JOIN users u ON u.id = o.user_id
         WHERE ' . implode(' AND ', $where);
-    $pageSize = 15;
-    if ($paginated) {
+    if ($pagination) {
         $count = $pdo->prepare('SELECT COUNT(*)' . $from);
         $count->execute($bind);
-        $total = (int) $count->fetchColumn();
-        $requestedPage = filter_var($params['page'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
-        $page = min($requestedPage, max(1, (int) ceil($total / $pageSize)));
-        $offset = ($page - 1) * $pageSize;
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
     }
 
     $sql = '
@@ -156,7 +159,9 @@ if ($method === 'GET' && !$orderId) {
             p.name AS patient_name, p.identity_card AS patient_identity_card,
             u.name AS user_name'
         . $from . ' ORDER BY o.created_at DESC, o.id DESC';
-    if ($paginated) $sql .= " LIMIT $pageSize OFFSET $offset";
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
@@ -171,7 +176,7 @@ if ($method === 'GET' && !$orderId) {
         $result[]         = formatOrder($row, $examIds, $examDescriptions, $customExams);
     }
 
-    echo json_encode($paginated ? ['items' => $result, 'total' => $total, 'page' => $page] : $result);
+    echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }
 

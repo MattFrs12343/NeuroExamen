@@ -1,8 +1,9 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
 import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import type { Laudo } from '../types';
+import type { Laudo, LaudoTipo } from '../types';
 import {
   PlusCircle, Calendar, Edit3, Printer, Scale, User,
   ChevronLeft, ChevronRight, Activity, Eye, Trash2, Building2, Gavel,
@@ -13,9 +14,17 @@ import { DetailDrawer } from '../components/DetailDrawer';
 import { SyncBadge } from '../components/ui/SyncBadge';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
 import { RichText } from '../components/RichText';
-import { cn, getErrorMessage, normalizeSearchText } from '../lib/utils';
+import { cn, getErrorMessage, normalizePatientNameFields, normalizeSearchText } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 import { printSignedPdf } from '../lib/signedPdf';
+import { getLaudoTipo, laudoTipoI18nKey } from '../lib/laudoClinic';
+
+const TIPO_BADGE_CLASS: Record<LaudoTipo, string> = {
+  pericial: 'bg-slate-100 text-slate-600 border-slate-200',
+  medico: 'bg-slate-100 text-slate-600 border-slate-200',
+  livre: 'bg-slate-100 text-slate-600 border-slate-200',
+};
 
 const PAGE_SIZE = 15;
 
@@ -31,7 +40,7 @@ const getInitials = (name?: string | null) =>
 export const LaudosList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    laudos, setCurrentView, triggerDirectPrintLaudo,
+    laudos, fetchDocumentPage, isOnline, isSyncing, setCurrentView, triggerDirectPrintLaudo,
     deleteLaudo, setActiveLaudoForEdit,
     setSignPrintBusy,
   } = useApp();
@@ -44,6 +53,7 @@ export const LaudosList: React.FC = () => {
   const [appliedEnd,     setAppliedEnd]     = useState('');
   const [selected, setSelected] = useState<Laudo | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+  const [revision,       setRevision]       = useState(0);
 
   const applyFilters = () => {
     setAppliedPatient(filterPatient); setAppliedStart(filterStart); setAppliedEnd(filterEnd);
@@ -56,19 +66,27 @@ export const LaudosList: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => laudos.filter(l => {
-    if (appliedPatient.trim()) {
-      const q = normalizeSearchText(appliedPatient);
-      if (!normalizeSearchText(l.patientName).includes(q)) return false;
-    }
-    if (appliedStart && (!l.date || l.date < appliedStart)) return false;
-    if (appliedEnd   && (!l.date || l.date > appliedEnd))   return false;
-    return true;
-  }), [laudos, appliedPatient, appliedStart, appliedEnd]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<Laudo>({
+    kind: 'laudos',
+    page: currentPage,
+    online: isOnline,
+    params: { patient: appliedPatient, startDate: appliedStart, endDate: appliedEnd },
+    localRecords: laudos,
+    normalize: rows => rows.map(normalizePatientNameFields),
+    filterLocal: l => {
+      if (appliedPatient.trim()) {
+        const q = normalizeSearchText(appliedPatient);
+        if (!normalizeSearchText(l.patientName).includes(q)) return false;
+      }
+      if (appliedStart && (!l.date || l.date < appliedStart)) return false;
+      if (appliedEnd   && (!l.date || l.date > appliedEnd))   return false;
+      return true;
+    },
+    fetchDocumentPage,
+    refreshKey: `${laudos.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -89,6 +107,7 @@ export const LaudosList: React.FC = () => {
     if (!window.confirm(t('confirm_delete', { name: name || '—' }))) return;
     try {
       await deleteLaudo(id);
+      setRevision(value => value + 1);
       if (selected?.id === id) setSelected(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -121,6 +140,18 @@ export const LaudosList: React.FC = () => {
       accessCode: l.accessCode,
     });
     if (openWhatsApp(l.patientPhone, message) === 'invalid-phone') { alert(t('whatsapp_phone_invalid')); return; }
+  };
+
+  const tipoBadge = (l: Laudo) => {
+    const tipo = getLaudoTipo(l);
+    return (
+      <span className={cn(
+        'inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap',
+        TIPO_BADGE_CLASS[tipo],
+      )}>
+        {t(laudoTipoI18nKey(tipo))}
+      </span>
+    );
   };
 
   const conclusaoBadge = (l: Laudo) => {
@@ -179,6 +210,7 @@ export const LaudosList: React.FC = () => {
       />
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
@@ -213,13 +245,13 @@ export const LaudosList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                         {getInitials(l.patientName)}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold text-slate-900">{l.patientName || '—'}</p>
-                          {l.modalidade === 'livre' && <p className="text-xs text-slate-500">{t('laudo_modalidade_livre')}</p>}
+                          {tipoBadge(l)}
                           <SyncBadge status={l._syncStatus} />
                         </div>
                         {l.orgao && <p className="text-xs text-slate-400">{l.orgao}</p>}
@@ -309,13 +341,13 @@ export const LaudosList: React.FC = () => {
           ) : paged.map(l => (
             <div key={l.id} className="p-4 active:bg-slate-50" onClick={() => setSelected(l)}>
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                   {getInitials(l.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold text-slate-900 leading-snug">{l.patientName || '—'}</p>
-                          {l.modalidade === 'livre' && <p className="text-xs text-slate-500">{t('laudo_modalidade_livre')}</p>}
+                    {tipoBadge(l)}
                     <SyncBadge status={l._syncStatus} />
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-400">
@@ -375,7 +407,7 @@ export const LaudosList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -403,6 +435,7 @@ export const LaudosList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selected && (
@@ -437,12 +470,13 @@ export const LaudosList: React.FC = () => {
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selected.patientName)}
                   </div>
                   <div>
                     <p className="text-base font-bold text-slate-900">{selected.patientName || '—'}</p>
                     <div className="flex items-center gap-3 mt-1 text-xs text-slate-500">
+                      {tipoBadge(selected)}
                       <span>{formatDateDisplay(selected.date) || '—'}</span>
                       {selected.orgao && <span className="px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-600 font-semibold">{selected.orgao}</span>}
                     </div>

@@ -33,4 +33,5 @@ echo json_encode([
     'crmLicense'       => $user['crm_license'],
     'rqeSpecialty'     => $user['rqe_specialty'],
     'registrationDate' => $user['registration_date'],
+    'profilePhoto'     => $user['profile_photo'] ?? null,
 ]);

@@ -14,6 +14,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/laudoConclusoes.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -93,13 +94,19 @@ function formatLaudo(array $row): array {
 // GET /api/laudos — listado, con filtros opcionales
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$laudoId) {
-    $params = $_GET;
-    $where  = ['1=1'];
-    $bind   = [];
+    $params     = $_GET;
+    $where      = ['1=1'];
+    $pagination = pagination_request($params);
+    $bind       = [];
 
+    $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    if ($patientId !== '') {
+        $where[] = 'l.patient_id = ?';
+        $bind[]  = $patientId;
+    }
     if (!empty($params['patient'])) {
-        $where[] = 'l.patient_name LIKE ?';
-        $bind[]  = '%' . $params['patient'] . '%';
+        $where[] = "l.patient_name LIKE ? ESCAPE '!'";
+        $bind[]  = '%' . strtr((string) $params['patient'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
     }
     if (!empty($params['startDate'])) {
         $where[] = 'l.date >= ?';
@@ -110,18 +117,31 @@ if ($method === 'GET' && !$laudoId) {
         $bind[]  = $params['endDate'];
     }
 
-    $sql = '
-        SELECT l.*, u.name AS user_name
-        FROM laudos l
+    $from = ' FROM laudos l
         JOIN users u ON u.id = l.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY l.created_at DESC
-    ';
+        WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
+    }
+
+    // l.* mantiene compatibilidad con bases a las que les falte alguna
+    // migración de columnas opcionales (formatLaudo ya tolera nulls).
+    $sql = '
+        SELECT l.*, u.name AS user_name'
+        . $from . '
+        ORDER BY l.created_at DESC, l.id DESC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
-    echo json_encode(array_map('formatLaudo', $rows));
+    $result = array_map('formatLaudo', $rows);
+    echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }
 

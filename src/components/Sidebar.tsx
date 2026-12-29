@@ -66,7 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
   };
 
   return (
-    <aside className="admin-sidebar flex h-full w-60 max-w-[calc(100vw-2rem)] flex-col">
+    <aside className="admin-sidebar flex h-full w-72 max-w-[calc(100vw-2rem)] flex-col">
         {/* ── Brand ─────────────────────────────────────────────────────── */}
         <div className="flex h-14 shrink-0 items-center justify-between px-4 border-b border-black/[0.06]">
           <div className="flex items-center gap-3">

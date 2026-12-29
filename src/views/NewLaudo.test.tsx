@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NewLaudo } from './NewLaudo';
@@ -90,6 +90,11 @@ const guardar = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: 'laudo_save_btn' }));
 };
 
+/** Elige el tipo en el modal inicial que ahora antecede al formulario. */
+const pickTipo = (key = 'laudo_tipo_pericial') => {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(key) }));
+};
+
 describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('lista las opciones del catalogo, no las 3 fijas de antes', () => {
     mock.laudoConclusoesCatalog = [
@@ -97,6 +102,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
       { id: 'concl-a1', label: 'Apto(a) com restricao de direcao' },
     ];
     render(<NewLaudo />);
+    pickTipo();
 
     expect(screen.getByRole('radio', { name: 'Apto(a) com restricao de direcao' })).toBeInTheDocument();
     // Las originales que el medico borro del catalogo ya no se ofrecen.
@@ -107,6 +113,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('agrega una conclusion nueva y la deja marcada', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     await user.type(screen.getByPlaceholderText('laudo_conclusao_add_placeholder'), 'Apto(a) com restricoes');
     await user.click(screen.getByRole('button', { name: 'laudo_conclusao_add_btn' }));
@@ -119,6 +126,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('no manda una conclusion en blanco', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     await user.type(screen.getByPlaceholderText('laudo_conclusao_add_placeholder'), '   ');
     expect(screen.getByRole('button', { name: 'laudo_conclusao_add_btn' })).toBeDisabled();
@@ -127,6 +135,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('edita el texto de una conclusion conservando su id', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     await user.click(within(filaDaOpcao(ORIGENALES[2].label)).getByTitle('laudo_conclusao_edit'));
     const campo = screen.getByDisplayValue(ORIGENALES[2].label);
@@ -142,6 +151,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('descarta la edicion si se cancela', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     await user.click(within(filaDaOpcao(ORIGENALES[0].label)).getByTitle('laudo_conclusao_edit'));
     await user.click(screen.getByTitle('laudo_conclusao_edit_cancel'));
@@ -153,6 +163,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('elimina una opcion sin confirmacion', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     await user.click(within(filaDaOpcao(ORIGENALES[0].label)).getByTitle('laudo_conclusao_delete'));
 
@@ -166,6 +177,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
     window.confirm = vi.fn(() => false);
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     await user.click(within(filaDaOpcao(ORIGENALES[0].label)).getByTitle('laudo_conclusao_delete'));
 
@@ -175,6 +187,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('desmarca la conclusion que se acaba de eliminar', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     // 'inapto_temporario' viene marcado por defecto.
     await user.click(within(filaDaOpcao(ORIGENALES[1].label)).getByTitle('laudo_conclusao_delete'));
@@ -191,6 +204,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('guarda el id elegido JUNTO con la lista completa (snapshot para el PDF firmado)', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     await user.click(screen.getByRole('radio', { name: ORIGENALES[0].label }));
     await typePatient(user);
@@ -207,6 +221,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
   it('no manda lista de conclusiones cuando no se elige ninguna (la seccion no se imprime)', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     // 'inapto_temporario' viene marcado por defecto; un segundo click lo quita.
     await user.click(screen.getByRole('radio', { name: ORIGENALES[1].label }));
@@ -227,6 +242,7 @@ describe('NewLaudo — catalogo de Conclusao Pericial', () => {
     mock.laudoConclusoesCatalog = [ORIGENALES[0], ORIGENALES[2]];
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     expect(screen.queryByRole('radio', { name: ORIGENALES[1].label })).not.toBeInTheDocument();
     await typePatient(user);
@@ -273,6 +289,7 @@ describe('NewLaudo — modal de narrativa extendida', () => {
   it('queda acotado a la ventana y con scroll, para poder ver narratives largas', async () => {
     const user = userEvent.setup();
     render(<NewLaudo />);
+    pickTipo();
 
     // El campo de narrativa del formulario abre el modal al hacer clic.
     await user.click(screen.getByText('laudo_narrative_placeholder'));

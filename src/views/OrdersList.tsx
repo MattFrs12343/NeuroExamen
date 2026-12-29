@@ -218,7 +218,7 @@ export const OrdersList: React.FC = () => {
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                           {getInitials(order.patientName)}
                         </div>
                         <div>
@@ -337,7 +337,7 @@ export const OrdersList: React.FC = () => {
             return (
               <div key={order.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedOrder(order)}>
                 <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                     {getInitials(order.patientName)}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -492,7 +492,7 @@ export const OrdersList: React.FC = () => {
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selectedOrder.patientName)}
                   </div>
                   <div>

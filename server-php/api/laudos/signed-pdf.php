@@ -252,11 +252,11 @@ function drawLaudoCheckbox(TCPDF $pdf, bool $checked, string $label, float $font
 }
 
 // ── PÁGINA 1 ──────────────────────────────────────────────────────────────
-// Membrete. El bloque reserva SIEMPRE 30mm (logo 26mm + aire): aunque la
-// clínica todavía no tenga logo, la composición queda idéntica a la de
-// CLINICA SAUDE CAMPINAS — solo cambia la imagen dibujada, no el layout.
+// Membrete: logo de la clínica (o su nombre si no tiene logo) + dirección +
+// línea de acento, mismo criterio que el recetario (ReceituarioLetterhead).
 $logoTop = $pdf->GetY();
 $logoH   = 0;
+$hasLogo = false;
 if ($logoData) {
     // Logo ajustado a la caja 45×29mm PRESERVANDO la proporción real de la
     // imagen: los apaisados (ej: Campinas 262×151) quedan a 45mm de ancho
@@ -271,13 +271,32 @@ if ($logoData) {
         $logoW = $imgDim[0] * $scale;
         $logoH = $imgDim[1] * $scale;
         $pdf->Image('@' . $bin, ($pageWidth - $logoW) / 2, $logoTop, $logoW, $logoH, 'PNG');
+        $hasLogo = true;
     }
 }
-// El título parte SIEMPRE debajo del alto real del logo + aire (30mm
-// mínimo para las clínicas sin logo; con logo, altoReal + 4mm — para el
-// tope actual de 29mm son 33mm): garantiza logo → título → línea sin
-// superponerse con CUALQUIER logo.
-$pdf->SetY($logoTop + max(30, $logoH + 4));
+$clinicAddressPdf = trim((string) ($r['clinic_address'] ?? ''));
+if ($hasLogo) {
+    $cursorY = $logoTop + max(30, $logoH + 4);
+} elseif ($clinicName !== '') {
+    $pdf->SetFont('freesans', 'B', 12.75);
+    $pdf->SetTextColor(17, 24, 39);
+    $pdf->SetXY($leftMargin, $logoTop + 8);
+    $pdf->Cell($contentW, 6, mb_strtoupper($clinicName, 'UTF-8'), 0, 1, 'C');
+    $cursorY = $pdf->GetY() + 3;
+} else {
+    $cursorY = $logoTop + 30;
+}
+if ($clinicAddressPdf !== '') {
+    $pdf->SetFont('freesans', '', 8.5);
+    $pdf->SetTextColor(79, 90, 104);
+    $pdf->SetXY($leftMargin, $cursorY);
+    $pdf->MultiCell($contentW, 4, mb_strtoupper($clinicAddressPdf, 'UTF-8'), 0, 'C', false, 1, $leftMargin, $cursorY);
+    $cursorY = $pdf->GetY() + 3;
+}
+$pdf->SetDrawColor(30, 74, 92);
+$pdf->SetLineWidth(0.5);
+$pdf->Line($leftMargin, $cursorY, $pageWidth - $rightMargin, $cursorY);
+$pdf->SetY($cursorY + 6);
 
 $pdf->writeHTML('<p style="text-align:center;font-size:14pt;font-weight:bold;letter-spacing:1pt;color:' . $INK . ';margin:0;">' . $tituloLaudo . '</p>', true, false, true, false, '');
 $pdf->SetY($pdf->GetY() + 2);

@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -68,13 +69,19 @@ function formatReceituario(array $row): array {
 // GET /api/receituarios — listado, con filtros opcionales
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$receituarioId) {
-    $params = $_GET;
-    $where  = ['1=1'];
-    $bind   = [];
+    $params     = $_GET;
+    $where      = ['1=1'];
+    $pagination = pagination_request($params);
+    $bind       = [];
 
+    $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    if ($patientId !== '') {
+        $where[] = 'r.patient_id = ?';
+        $bind[]  = $patientId;
+    }
     if (!empty($params['patient'])) {
-        $where[] = 'r.patient_name LIKE ?';
-        $bind[]  = '%' . $params['patient'] . '%';
+        $where[] = "r.patient_name LIKE ? ESCAPE '!'";
+        $bind[]  = '%' . strtr((string) $params['patient'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
     }
     if (!empty($params['startDate'])) {
         $where[] = 'r.date >= ?';
@@ -85,18 +92,31 @@ if ($method === 'GET' && !$receituarioId) {
         $bind[]  = $params['endDate'];
     }
 
-    $sql = '
-        SELECT r.*, u.name AS user_name
-        FROM receituarios r
+    $from = ' FROM receituarios r
         JOIN users u ON u.id = r.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY r.created_at DESC
-    ';
+        WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
+    }
+
+    // r.* mantiene compatibilidad con bases sin las migraciones opcionales
+    // de patient_id/patient_age/patient_address (el endpoint ya las tolera).
+    $sql = '
+        SELECT r.*, u.name AS user_name'
+        . $from . '
+        ORDER BY r.created_at DESC, r.id DESC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
-    echo json_encode(array_map('formatReceituario', $rows));
+    $result = array_map('formatReceituario', $rows);
+    echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }
 

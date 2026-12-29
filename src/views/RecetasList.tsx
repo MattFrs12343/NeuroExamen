@@ -1,3 +1,4 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
 import { PatientDocumentCards } from './PatientHistory';
 import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useState, useMemo } from 'react';
@@ -15,7 +16,8 @@ import { DetailDrawer } from '../components/DetailDrawer';
 import { SyncBadge } from '../components/ui/SyncBadge';
 import { MedicationModal } from '../components/MedicationModal';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizePatientNameFields } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { isoToBRDate } from '../lib/dates';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
@@ -23,7 +25,7 @@ const PAGE_SIZE = 15;
 
 export const RecetasList: React.FC = () => {
   const { t } = useTranslation();
-  const { recetas, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, setCurrentView, triggerDirectPrintReceta, triggerSignAndPrint, deleteReceta, setActiveRecetaForEdit, updateReceta } = useApp();
+  const { recetas, fetchDocumentPage, isOnline, isSyncing, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, setCurrentView, triggerDirectPrintReceta, triggerSignAndPrint, deleteReceta, setActiveRecetaForEdit, updateReceta } = useApp();
 
 
   const [filterStart,    setFilterStart]    = useState('');
@@ -33,6 +35,7 @@ export const RecetasList: React.FC = () => {
   const [selectedReceta, setSelectedReceta] = useState<Receta | null>(null);
   const [selectedMedication, setSelectedMedication] = useState<{ id: string; text: string } | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+  const [revision,       setRevision]       = useState(0);
 
   const applyFilters = () => {
     setAppliedStart(filterStart); setAppliedEnd(filterEnd);
@@ -46,13 +49,21 @@ export const RecetasList: React.FC = () => {
   };
 
   const patient = patients.find(item => item.id === recipeHistoryPatientId);
-  const filtered = recetas.filter(r => (!appliedStart || !!r.date && r.date >= appliedStart)
-    && (!appliedEnd || !!r.date && r.date <= appliedEnd))
-    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<Receta>({
+    kind: 'recetas',
+    page: currentPage,
+    online: isOnline,
+    params: { startDate: appliedStart, endDate: appliedEnd },
+    localRecords: recetas,
+    normalize: rows => rows.map(normalizePatientNameFields),
+    filterLocal: r => (!appliedStart || !!r.date && r.date >= appliedStart)
+      && (!appliedEnd || !!r.date && r.date <= appliedEnd),
+    sortLocal: (a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }),
+    fetchDocumentPage,
+    refreshKey: `${recetas.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -70,6 +81,7 @@ export const RecetasList: React.FC = () => {
     if (!window.confirm(t('confirm_delete', { name }))) return;
     try {
       await deleteReceta(id);
+      setRevision(value => value + 1);
       if (selectedReceta?.id === id) setSelectedReceta(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -146,6 +158,7 @@ export const RecetasList: React.FC = () => {
         <PatientDocumentCards key={patient.id} patientId={patient.id} origin="recetas" embedded />
       ) : <>
       {/* ── Table ──────────────────────────────────────────────────────── */}
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
@@ -180,7 +193,7 @@ export const RecetasList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                         {getInitials(receta.patientName)}
                       </div>
                       <div>
@@ -280,7 +293,7 @@ export const RecetasList: React.FC = () => {
           ) : paged.map(receta => (
             <div key={receta.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedReceta(receta)}>
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                   {getInitials(receta.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -346,7 +359,7 @@ export const RecetasList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -374,6 +387,7 @@ export const RecetasList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
 
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
@@ -409,7 +423,7 @@ export const RecetasList: React.FC = () => {
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selectedReceta.patientName)}
                   </div>
                   <div>

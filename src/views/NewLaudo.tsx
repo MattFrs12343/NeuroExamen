@@ -2,16 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import type { LaudoConclusao, Laudo as LaudoDoc, LaudoClinicProfile, LaudoConclusaoOption } from '../types';
+import type { LaudoConclusao, Laudo as LaudoDoc, LaudoClinicProfile, LaudoConclusaoOption, LaudoTipo } from '../types';
 import { ArrowLeft, Printer, FileSignature, Scale, RefreshCw, Search, X, Phone, Pencil, PlusCircle, Trash2, Upload, Check, Building2, Maximize2 } from 'lucide-react';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { Input } from '../components/ui/input';
 import { RichTextField } from '../components/ui/rich-text-field';
 import { ExpandableRichField } from '../components/ExpandableRichField';
 import { RichText } from '../components/RichText';
-import { findClinicProfile, normalizeClinicKey } from '../lib/clinic';
-import { getLaudoOwnProfile, getLaudoProfileFor, laudoTituloI18nKey } from '../lib/laudoClinic';
-import { cn, getErrorMessage, normalizeMixedCaseText } from '../lib/utils';
+import { fetchClinicLogo, findClinicProfile, normalizeClinicKey } from '../lib/clinic';
+import { getLaudoOwnProfile, getLaudoProfileFor, getLaudoTipo, laudoTituloI18nKey, laudoTipoI18nKey } from '../lib/laudoClinic';
+import { LaudoTypeModal } from '../components/LaudoTypeModal';
+import { LaudoLetterhead } from '../components/LaudoLetterhead';
+import { getErrorMessage, normalizeMixedCaseText } from '../lib/utils';
 import { isRichTextEmpty } from '../lib/richText';
 import { printSignedPdf } from '../lib/signedPdf';
 
@@ -40,6 +42,7 @@ export const NewLaudo: React.FC = () => {
   const isEdit = !!activeLaudoForEdit;
 
   const [clinicKey, setClinicKey] = useState(() => normalizeClinicKey(lastClinicName));
+  const [patientId, setPatientId] = useState('');
   const [patientName, setPatientName] = useState('');
   const [orgao, setOrgao] = useState('');
   const [patientIdentityCard, setPatientIdentityCard] = useState('');
@@ -48,9 +51,16 @@ export const NewLaudo: React.FC = () => {
   const [date, setDate] = useState(() => todayLocalStr());
   const [local, setLocal] = useState('');
   const [narrative, setNarrative] = useState('');
-  const [modalidade, setModalidade] = useState<'estruturado' | 'livre'>(activeLaudoForEdit?.modalidade ?? 'estruturado');
+  // En creación el tipo se elige en el modal inicial y queda fijo para todo
+  // el formulario; al editar se respeta el tipo guardado en el laudo.
+  const [creationTipo, setCreationTipo] = useState<LaudoTipo | null>(null);
+  const showTypeModal = !isEdit && !creationTipo;
+  const laudoTipo: LaudoTipo = isEdit && activeLaudoForEdit
+    ? getLaudoTipo(activeLaudoForEdit)
+    : (creationTipo ?? 'pericial');
+  const modalidade: 'estruturado' | 'livre' = laudoTipo === 'livre' ? 'livre' : 'estruturado';
   const isLivre = modalidade === 'livre';
-  const [tituloTipo, setTituloTipo] = useState<'pericial' | 'medico'>('pericial');
+  const tituloTipo: 'pericial' | 'medico' = laudoTipo === 'pericial' ? 'pericial' : 'medico';
   const [cids, setCids] = useState('');
   const [conclusao, setConclusao] = useState<LaudoConclusao | ''>(DEFAULT_CONCLUSAO);
   // Alta/edición/baja del catálogo de conclusiones (ver handle*Conclusao)
@@ -70,6 +80,10 @@ export const NewLaudo: React.FC = () => {
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState<Partial<LaudoClinicProfile>>({});
+  // Logo del membrete resuelto por la API (mismo endpoint que el recetario),
+  // para que cualquier clínica muestre su marca aunque no tenga perfil propio
+  // de laudo cargado en laudo_clinics.
+  const [branding, setBranding] = useState<{ clinic: string; logo: string | null } | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const LOGO_MAX_BYTES = 1_500_000;
 
@@ -104,6 +118,31 @@ export const NewLaudo: React.FC = () => {
   const profileDisplay = useMemo(() => getLaudoProfileFor(laudoClinics, clinicKey), [laudoClinics, clinicKey]);
 
   const clinicLabel = laudoProfile?.clinicNameFiscal || recetaProfile?.name || clinicKey;
+  const clinicAddress = laudoProfile?.clinicAddress || recetaProfile?.address;
+  const logoQueryName = useMemo(() => (
+    recetaProfile?.name
+    || laudoProfile?.name
+    || (normalizeClinicKey(lastClinicName) === clinicKey ? lastClinicName : '')
+    || clinicLabel
+  ), [recetaProfile?.name, laudoProfile?.name, lastClinicName, clinicKey, clinicLabel]);
+
+  useEffect(() => {
+    if (!clinicKey || !logoQueryName.trim()) return;
+    const controller = new AbortController();
+    void fetchClinicLogo(logoQueryName, AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]))
+      .then(logo => {
+        if (!controller.signal.aborted) setBranding({ clinic: clinicKey, logo });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBranding({ clinic: clinicKey, logo: null });
+      });
+    return () => controller.abort();
+  }, [clinicKey, logoQueryName]);
+
+  const clinicLogo = laudoProfile?.logo
+    || (branding?.clinic === clinicKey ? branding.logo : null)
+    || profileDisplay?.logo
+    || null;
 
   // Precarga los campos al editar un laudo existente (viene de LaudosList.tsx).
   useEffect(() => {
@@ -122,6 +161,7 @@ export const NewLaudo: React.FC = () => {
       : normalizeClinicKey(activeLaudoForEdit.templateId || activeLaudoForEdit.clinicName || '');
     // eslint-disable-next-line react-hooks/set-state-in-effect -- prefills the whole form from the edit target
     setClinicKey(clinicKeyOf);
+    setPatientId(activeLaudoForEdit.patientId || '');
     setPatientName(activeLaudoForEdit.patientName || '');
     setOrgao(activeLaudoForEdit.orgao || '');
     setPatientIdentityCard(activeLaudoForEdit.patientIdentityCard || '');
@@ -129,9 +169,7 @@ export const NewLaudo: React.FC = () => {
     setPatientPhone(activeLaudoForEdit.patientPhone || '');
     setDate(activeLaudoForEdit.date || todayLocalStr());
     setLocal(activeLaudoForEdit.local || '');
-    setModalidade(activeLaudoForEdit.modalidade ?? 'estruturado');
     setNarrative(activeLaudoForEdit.narrative || '');
-    setTituloTipo(activeLaudoForEdit.tituloTipo === 'medico' ? 'medico' : 'pericial');
     setCids(activeLaudoForEdit.cids || activeLaudoForEdit.diagnostico || '');
     setConclusao(activeLaudoForEdit.conclusao || '');
     setAfastamentoDias(activeLaudoForEdit.afastamentoDias ? String(activeLaudoForEdit.afastamentoDias) : '');
@@ -235,14 +273,16 @@ export const NewLaudo: React.FC = () => {
   };
 
   const handleChangeClinic = () => {
+    // Si se estaba editando, conservar el tipo elegido para la nueva hoja.
+    if (activeLaudoForEdit) setCreationTipo(getLaudoTipo(activeLaudoForEdit));
     setClinicKey('');
     setLastClinicName('');
     setLocal('');
     setNarrative('');
-    setTituloTipo('pericial');
     setCids('');
     setObservacoes('');
     setAfastamentoDias('');
+    setPatientId('');
     setPatientName('');
     setOrgao('');
     setPatientIdentityCard('');
@@ -325,6 +365,7 @@ export const NewLaudo: React.FC = () => {
   const laudoData = {
     templateId: clinicKey || undefined,
     ...clinicSnapshot(),
+    patientId: patientId || undefined,
     patientName: patientName.trim(),
     orgao: orgao.trim() || undefined,
     patientIdentityCard: patientIdentityCard.trim() || undefined,
@@ -334,7 +375,7 @@ export const NewLaudo: React.FC = () => {
     local: local.trim() || laudoProfile?.local || undefined,
     narrative,
     modalidade,
-    tituloTipo: isLivre ? 'medico' as const : tituloTipo,
+    tituloTipo,
     cids: !isLivre ? cids.trim() || undefined : undefined,
     diagnostico: isLivre ? undefined : activeLaudoForEdit?.diagnostico,
     conclusao: !isLivre ? conclusaoValida || undefined : undefined,
@@ -419,6 +460,16 @@ export const NewLaudo: React.FC = () => {
       setSignPrintBusy(false);
     }
   };
+
+  if (showTypeModal) {
+    return (
+      <LaudoTypeModal
+        open
+        onSelect={setCreationTipo}
+        onClose={() => setCurrentView('laudos')}
+      />
+    );
+  }
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -597,38 +648,19 @@ export const NewLaudo: React.FC = () => {
 
           {/* Hoja — mismo diseño que la plantilla de impresión real (neutra,
               sin membretes de color, como el PDF oficial). */}
-          <div className="rounded-t-2xl shadow-premium-lg overflow-hidden mx-auto border border-slate-200 bg-white"
+          <div className="print-clinic-page rounded-t-2xl shadow-premium-lg overflow-hidden mx-auto border border-slate-200 bg-white"
             style={{ maxWidth: '760px', color: '#1F2937', padding: '28px 32px 20px 32px' }}>
-            {!isEdit ? (
-              <fieldset className="mb-3 flex flex-wrap items-center justify-center gap-2">
-                <legend className="mx-auto text-xs font-semibold text-slate-600">{t('laudo_modalidade_label')}</legend>
-                {(['estruturado', 'livre'] as const).map(option => (
-                  <button key={option} type="button" aria-pressed={modalidade === option}
-                    onClick={() => { setModalidade(option); setEditingConclusaoId(null); }}
-                    className={cn('rounded-full px-3 py-1 text-sm font-semibold',
-                      modalidade === option ? 'bg-[#1E4A5C] text-white' : 'bg-slate-100 text-slate-700')}>
-                    {t(option === 'livre' ? 'laudo_modalidade_livre' : 'laudo_modalidade_estruturado')}
-                  </button>
-                ))}
-              </fieldset>
-            ) : isLivre ? <p className="mb-2 text-center text-sm text-slate-600">{t('laudo_modalidade_livre')}</p> : null}
-            {!isLivre && (
-            <div className="flex items-center justify-center gap-1.5 mb-2.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mr-1">{t('laudo_titulo_label')}:</span>
-              {(['pericial', 'medico'] as const).map(opt => (
-                <button key={opt} type="button" onClick={() => setTituloTipo(opt)}
-                  className={cn(
-                    'px-2.5 h-6 rounded-full text-[11px] font-semibold transition-colors',
-                    tituloTipo === opt
-                      ? 'bg-[#1E4A5C] text-white'
-                      : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                  )}
-                >
-                  {t(laudoTituloI18nKey(opt))}
-                </button>
-              ))}
+            <LaudoLetterhead
+              clinicName={clinicLabel}
+              clinicAddress={clinicAddress}
+              logo={clinicLogo}
+              showWatermark
+            />
+            <div className="mb-3 flex justify-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                {t(laudoTipoI18nKey(laudoTipo))}
+              </span>
             </div>
-            )}
             <p className="text-center font-extrabold uppercase" style={{ fontSize: '17px', letterSpacing: '0.08em', color: '#111827', margin: 0, paddingBottom: '10px', borderBottom: '1px solid #E2E8F0' }}>
               {t(laudoTituloI18nKey(isLivre ? 'medico' : tituloTipo))}
             </p>
@@ -645,7 +677,14 @@ export const NewLaudo: React.FC = () => {
                     <input
                       type="text"
                       value={patientName}
-                      onChange={e => { setPatientName(e.target.value.toLocaleUpperCase()); setShowPatDrop(true); }}
+                      onChange={e => {
+                        if (patientId) {
+                          setPatientId('');
+                          setPatientIdentityCard('');
+                        }
+                        setPatientName(e.target.value.toLocaleUpperCase());
+                        setShowPatDrop(true);
+                      }}
                       onFocus={() => { if (patientName.trim()) setShowPatDrop(true); }}
                       onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                       placeholder={t('laudo_patient_placeholder')}
@@ -655,7 +694,7 @@ export const NewLaudo: React.FC = () => {
                     />
                     {patientName && (
                       <button type="button"
-                        onMouseDown={e => { e.preventDefault(); setPatientName(''); setShowPatDrop(false); }}
+                        onMouseDown={e => { e.preventDefault(); setPatientId(''); setPatientName(''); setPatientIdentityCard(''); setShowPatDrop(false); }}
                         className="absolute right-0 text-slate-400 hover:text-slate-600">
                         <X size={13} />
                       </button>
@@ -667,12 +706,13 @@ export const NewLaudo: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => {
                             e.preventDefault();
+                            setPatientId(p.id);
                             setPatientName(p.name);
                             setPatientIdentityCard(p.identityCard || '');
                             setShowPatDrop(false);
                           }}
                           className="flex items-center gap-2.5 text-left w-full px-3.5 py-2.5 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                          <div className="w-7 h-7 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-[11px] font-bold shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-[11px] font-bold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <p className="text-sm font-semibold text-slate-900">{p.name}</p>
@@ -703,7 +743,10 @@ export const NewLaudo: React.FC = () => {
                   <input
                     type="text"
                     value={patientIdentityCard}
-                    onChange={e => setPatientIdentityCard(e.target.value)}
+                    onChange={e => {
+                      setPatientId('');
+                      setPatientIdentityCard(e.target.value);
+                    }}
                     autoComplete="off"
                     className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                     style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}

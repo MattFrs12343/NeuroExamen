@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -19,8 +20,37 @@ $patientId = ($lastPart !== 'patients' && $lastPart !== 'index.php') ? $lastPart
 // GET /api/patients
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$patientId) {
-    $stmt = $pdo->query('SELECT id, name, identity_card AS identityCard, age, origin, address FROM patients ORDER BY name ASC');
-    echo json_encode($stmt->fetchAll());
+    $params     = $_GET;
+    $pagination = pagination_request($params);
+    $where      = ['1=1'];
+    $bind       = [];
+
+    $search = trim(is_string($params['patient'] ?? $params['search'] ?? null) ? ($params['patient'] ?? $params['search']) : '');
+    if ($search !== '') {
+        $where[] = "(name LIKE ? ESCAPE '!' OR identity_card LIKE ? ESCAPE '!')";
+        $like    = '%' . strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        $bind[]  = $like;
+        $bind[]  = $like;
+    }
+
+    $from = ' FROM patients WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
+    }
+
+    $sql = 'SELECT id, name, identity_card AS identityCard, age, origin, address'
+        . $from . ' ORDER BY name ASC, id ASC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($bind);
+    $rows = $stmt->fetchAll();
+
+    echo json_encode($pagination ? pagination_response($rows, $total, $window) : $rows);
     exit;
 }
 

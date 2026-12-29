@@ -1,3 +1,4 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
 import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +11,8 @@ import {
 import { Button } from '../components/ui/button';
 import { DetailDrawer } from '../components/DetailDrawer';
 import { SyncBadge } from '../components/ui/SyncBadge';
-import { cn, getErrorMessage, normalizeSearchText } from '../lib/utils';
+import { cn, getErrorMessage, normalizePatientNameFields, normalizeSearchText } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { isoToBRDate } from '../lib/dates';
 
 const PAGE_SIZE = 15;
@@ -18,7 +20,7 @@ const PAGE_SIZE = 15;
 export const FormulaLeiteList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    formulaLeites, setCurrentView, triggerDirectPrintFormulaLeite, deleteFormulaLeite, setActiveFormulaLeiteForEdit,
+    formulaLeites, fetchDocumentPage, isOnline, isSyncing, setCurrentView, triggerDirectPrintFormulaLeite, deleteFormulaLeite, setActiveFormulaLeiteForEdit,
   } = useApp();
 
   const [filterPatient,  setFilterPatient]  = useState('');
@@ -29,6 +31,7 @@ export const FormulaLeiteList: React.FC = () => {
   const [appliedEnd,     setAppliedEnd]     = useState('');
   const [selectedDoc,    setSelectedDoc]    = useState<FormulaLeite | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+  const [revision,       setRevision]       = useState(0);
 
   const applyFilters = () => {
     setAppliedPatient(filterPatient); setAppliedStart(filterStart); setAppliedEnd(filterEnd);
@@ -41,19 +44,27 @@ export const FormulaLeiteList: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => formulaLeites.filter(f => {
-    if (appliedPatient.trim()) {
-      const q = normalizeSearchText(appliedPatient);
-      if (!normalizeSearchText(f.patientName).includes(q)) return false;
-    }
-    if (appliedStart && f.firstConsultDate && f.firstConsultDate < appliedStart) return false;
-    if (appliedEnd   && f.firstConsultDate && f.firstConsultDate > appliedEnd)   return false;
-    return true;
-  }), [formulaLeites, appliedPatient, appliedStart, appliedEnd]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<FormulaLeite>({
+    kind: 'formula-leite',
+    page: currentPage,
+    online: isOnline,
+    params: { patient: appliedPatient, startDate: appliedStart, endDate: appliedEnd },
+    localRecords: formulaLeites,
+    normalize: rows => rows.map(normalizePatientNameFields),
+    filterLocal: f => {
+      if (appliedPatient.trim()) {
+        const q = normalizeSearchText(appliedPatient);
+        if (!normalizeSearchText(f.patientName).includes(q)) return false;
+      }
+      if (appliedStart && f.firstConsultDate && f.firstConsultDate < appliedStart) return false;
+      if (appliedEnd   && f.firstConsultDate && f.firstConsultDate > appliedEnd)   return false;
+      return true;
+    },
+    fetchDocumentPage,
+    refreshKey: `${formulaLeites.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -71,6 +82,7 @@ export const FormulaLeiteList: React.FC = () => {
     if (!window.confirm(t('formula_leite_confirm_delete', { name }))) return;
     try {
       await deleteFormulaLeite(id);
+      setRevision(value => value + 1);
       if (selectedDoc?.id === id) setSelectedDoc(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -104,6 +116,7 @@ export const FormulaLeiteList: React.FC = () => {
       />
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
@@ -138,7 +151,7 @@ export const FormulaLeiteList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                         {getInitials(doc.patientName)}
                       </div>
                       <div>
@@ -220,7 +233,7 @@ export const FormulaLeiteList: React.FC = () => {
           ) : paged.map(doc => (
             <div key={doc.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedDoc(doc)}>
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                   {getInitials(doc.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -276,7 +289,7 @@ export const FormulaLeiteList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -304,6 +317,7 @@ export const FormulaLeiteList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selectedDoc && (
@@ -334,7 +348,7 @@ export const FormulaLeiteList: React.FC = () => {
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selectedDoc.patientName)}
                   </div>
                   <div>

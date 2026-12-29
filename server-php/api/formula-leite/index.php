@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -107,9 +108,16 @@ function formulaLeitePayload(array $body): array {
 // GET /api/formula-leite
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$docId) {
-    $params = $_GET;
-    $where  = ['1=1'];
-    $bind   = [];
+    $params     = $_GET;
+    $where      = ['1=1'];
+    $pagination = pagination_request($params);
+    $bind       = [];
+
+    $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    if ($patientId !== '') {
+        $where[] = 'f.patient_id = ?';
+        $bind[]  = $patientId;
+    }
 
     if (!empty($params['startDate'])) {
         $where[] = 'f.created_at >= ?';
@@ -122,29 +130,40 @@ if ($method === 'GET' && !$docId) {
     }
 
     if (!empty($params['patient'])) {
-        $where[] = '(p.name LIKE ? OR p.identity_card LIKE ?)';
-        $like    = '%' . $params['patient'] . '%';
+        $where[] = "(p.name LIKE ? ESCAPE '!' OR p.identity_card LIKE ? ESCAPE '!')";
+        $like    = '%' . strtr((string) $params['patient'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $bind[]  = $like;
         $bind[]  = $like;
+    }
+
+    $from = ' FROM formula_leite f
+        JOIN patients p ON p.id = f.patient_id
+        JOIN users   u ON u.id = f.user_id
+        WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
     }
 
     $sql = '
         SELECT
             f.*,
             p.name AS patient_name,
-            u.name AS user_name
-        FROM formula_leite f
-        JOIN patients p ON p.id = f.patient_id
-        JOIN users   u ON u.id = f.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY f.created_at DESC
-    ';
+            u.name AS user_name'
+        . $from . '
+        ORDER BY f.created_at DESC, f.id DESC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
-    echo json_encode(array_map('formatFormulaLeite', $rows));
+    $result = array_map('formatFormulaLeite', $rows);
+    echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }
 

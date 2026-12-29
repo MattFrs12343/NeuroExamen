@@ -1,4 +1,4 @@
-import { ExternalLink, MessageCircle } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 export function ChatGptShortcut({ sidebarOpen }: { sidebarOpen: boolean }) {
@@ -10,19 +10,15 @@ export function ChatGptShortcut({ sidebarOpen }: { sidebarOpen: boolean }) {
         href="https://chatgpt.com/"
         target="_blank"
         rel="noopener noreferrer"
-        aria-labelledby="chatgpt-link-label"
+        aria-label={t('open_chatgpt')}
         aria-describedby="chatgpt-link-description"
-        className="chatgpt-shortcut flex min-h-12 shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-[#1E4A5C] shadow-md hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 lg:w-36"
+        title={t('open_chatgpt')}
+        className="chatgpt-shortcut flex min-h-11 items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200 bg-white/95 text-[#1E4A5C] shadow-sm backdrop-blur-sm transition-colors hover:border-slate-300 hover:bg-white hover:text-[#1E4A5C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
       >
-        <MessageCircle size={19} className="shrink-0" aria-hidden="true" />
-        <span className="min-w-0">
-          <span id="chatgpt-link-label" className="flex items-center gap-1 text-sm font-semibold leading-tight">
-            {t('open_chatgpt')}
-            <ExternalLink size={12} className="shrink-0" aria-hidden="true" />
-          </span>
-          <span id="chatgpt-link-description" className="mt-0.5 block text-xs leading-tight">
-            {t('chatgpt_new_tab')}
-          </span>
+        <MessageCircle size={18} strokeWidth={1.75} aria-hidden="true" />
+        <span className="flex flex-col leading-tight">
+          <span className="text-xs font-semibold">{t('open_chatgpt')}</span>
+          <span id="chatgpt-link-description" className="text-[11px] text-slate-600">{t('chatgpt_new_tab')}</span>
         </span>
       </a>
     </div>

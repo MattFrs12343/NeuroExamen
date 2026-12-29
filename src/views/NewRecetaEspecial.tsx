@@ -385,7 +385,7 @@ export const NewRecetaEspecial: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
                           className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                          <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-semibold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -406,7 +406,7 @@ export const NewRecetaEspecial: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
                           className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-amber-100/60 transition-colors border-b border-amber-100 last:border-0">
-                          <div className="w-8 h-8 rounded-lg bg-amber-200/60 text-amber-800 flex items-center justify-center text-xs font-bold shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-amber-200/60 text-amber-800 flex items-center justify-center text-xs font-semibold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -552,7 +552,7 @@ export const NewRecetaEspecial: React.FC = () => {
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">{t('pat_col_name')}</p>
                 {patQuery.trim() ? (
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-semibold shrink-0">
                       {patQuery.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                     </div>
                     <div>

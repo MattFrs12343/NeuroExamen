@@ -1,3 +1,4 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
 import { PatientDocumentCards } from './PatientHistory';
 import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useState, useMemo } from 'react';
@@ -12,7 +13,8 @@ import { Button } from '../components/ui/button';
 import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { DetailDrawer } from '../components/DetailDrawer';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizePatientNameFields, normalizeRecetaEspecialMedicationFields } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 import { printSignedPdf } from '../lib/signedPdf';
 
@@ -26,7 +28,7 @@ const PAGE_SIZE = 15;
 export const RecetasEspeciaisList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    recetasEspeciais, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, setCurrentView, triggerDirectPrintRecetaEspecial,
+    recetasEspeciais, fetchDocumentPage, isOnline, isSyncing, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, setCurrentView, triggerDirectPrintRecetaEspecial,
     deleteRecetaEspecial, setActiveRecetaEspecialForEdit, setRecetaEspecialTemplate,
     sncrPoolStatus, requestSncrNumeros,
   } = useApp();
@@ -34,6 +36,7 @@ export const RecetasEspeciaisList: React.FC = () => {
 
   const [selected, setSelected] = useState<RecetaEspecial | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [revision, setRevision] = useState(0);
   const [requestingNumeros, setRequestingNumeros] = useState(false);
 
   const handleRequestNumeros = async () => {
@@ -49,12 +52,19 @@ export const RecetasEspeciaisList: React.FC = () => {
 
 
   const patient = patients.find(item => item.id === recipeHistoryPatientId);
-  const filtered = [...recetasEspeciais]
-    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<RecetaEspecial>({
+    kind: 'recetas-especiais',
+    page: currentPage,
+    online: isOnline,
+    localRecords: recetasEspeciais,
+    normalize: rows => rows.map(row => normalizeRecetaEspecialMedicationFields(normalizePatientNameFields(row))),
+    filterLocal: () => true,
+    sortLocal: (a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }),
+    fetchDocumentPage,
+    refreshKey: `${recetasEspeciais.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -72,6 +82,7 @@ export const RecetasEspeciaisList: React.FC = () => {
     if (!window.confirm(t('confirm_delete', { name }))) return;
     try {
       await deleteRecetaEspecial(id);
+      setRevision(value => value + 1);
       if (selected?.id === id) setSelected(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -172,6 +183,7 @@ export const RecetasEspeciaisList: React.FC = () => {
         <PatientDocumentCards key={patient.id} patientId={patient.id} origin="recetas-especiais" embedded />
       ) : <>
       {/* ── Table ──────────────────────────────────────────────────────── */}
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
@@ -203,7 +215,7 @@ export const RecetasEspeciaisList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                         {getInitials(receta.patientName)}
                       </div>
                       <div>
@@ -280,7 +292,7 @@ export const RecetasEspeciaisList: React.FC = () => {
           ) : paged.map(receta => (
             <div key={receta.id} className="p-4 active:bg-slate-50" onClick={() => setSelected(receta)}>
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                   {getInitials(receta.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -327,7 +339,7 @@ export const RecetasEspeciaisList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -355,6 +367,7 @@ export const RecetasEspeciaisList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
 
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
@@ -393,7 +406,7 @@ export const RecetasEspeciaisList: React.FC = () => {
               <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
+              <div className="w-12 h-12 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                 {getInitials(selected.patientName)}
               </div>
               <div>

@@ -287,6 +287,8 @@ interface AppContextProps {
   patients: Patient[];
   orders: Order[];
   fetchOrdersPage: (params: URLSearchParams, signal: AbortSignal) => Promise<{ items: Order[]; total: number; page: number }>;
+  /** GET genérico de un listado paginado (kind = recetas, laudos, etc.). */
+  fetchDocumentPage: (kind: string, params: URLSearchParams, signal: AbortSignal) => Promise<unknown>;
   recetas: Receta[];
   patientHistory: { id: string; origin: PatientHistoryOrigin } | null;
   openPatientHistory: (id: string, origin: PatientHistoryOrigin) => void;
@@ -608,6 +610,15 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
     const page: { items: Order[]; total: number; page: number } = await response.json();
     return { ...page, items: page.items.map(normalizePatientNameFields) };
+  }, [handleAuthError]);
+
+  const fetchDocumentPage = useCallback(async (kind: string, params: URLSearchParams, signal: AbortSignal) => {
+    const response = await fetch(`${API}/${kind}?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
+    if (!response.ok) {
+      if (!signal.aborted) handleAuthError(response.status);
+      throw new Error(i18n.t('ord_page_error'));
+    }
+    return response.json();
   }, [handleAuthError]);
 
   const fetchPatientRecipeRows = useCallback(async (kind: string, patientId: string, signal: AbortSignal) => {
@@ -2153,7 +2164,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     currentUser, setCurrentUser,
     patientHistory, openPatientHistory, draftReceituarioPatientId, setDraftReceituarioPatientId,
     recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
-    patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
+    patients, orders, fetchOrdersPage, fetchDocumentPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     exams: EXAMS,
     clinics,
     clinicProfiles,
@@ -2206,7 +2217,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     currentView, setCurrentView, currentUser, setCurrentUser,
     patientHistory, openPatientHistory, draftReceituarioPatientId, setDraftReceituarioPatientId,
     recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
-    patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
+    patients, orders, fetchOrdersPage, fetchDocumentPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     clinics, clinicProfiles, laudoClinics, customExamsCatalog, customExamFolders, laudoConclusoesCatalog, medicationsCatalog, specialistsCatalog, loading,
     isOnline, isSyncing, pendingSyncCount,
     selectedOrderForPrint, setSelectedOrderForPrint, orderPendingPrintSelection, confirmPrintSelection, cancelPrintSelection,

@@ -1,5 +1,8 @@
 export type ViewType = 'login' | 'dashboard' | 'patient-history' | 'orders' | 'new-order' | 'profile' | 'patients' | 'recetas' | 'new-receta' | 'recetas-especiais' | 'new-receta-especial' | 'encaminhamentos' | 'new-encaminhamento' | 'atestados' | 'new-atestado' | 'formula-leite' | 'new-formula-leite' | 'receituarios' | 'new-receituario' | 'laudos' | 'new-laudo';
 
+/** Tipo de laudo elegido al crear: variante estructurada o narrativa libre. */
+export type LaudoTipo = 'pericial' | 'medico' | 'livre';
+
 /**
  * Ver src/lib/offline/ — presente solo en memoria/IndexedDB mientras un
  * registro creado o editado sin conexión todavía no se subió al
@@ -20,6 +23,7 @@ export interface User {
   crmLicense?: string;
   rqeSpecialty?: string;
   registrationDate: string;
+  profilePhoto?: string | null;
 }
 
 export interface Patient extends OfflineSyncable {

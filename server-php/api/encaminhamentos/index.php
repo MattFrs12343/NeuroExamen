@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -43,20 +44,40 @@ function formatEncaminhamento(array $row, array $specialistIds): array {
     ];
 }
 
-// Helper: fetch specialist ids for an encaminhamento
-function getSpecialistIds(PDO $pdo, string $encId): array {
-    $s = $pdo->prepare('SELECT specialist_id FROM encaminhamento_specialists WHERE encaminhamento_id = ?');
-    $s->execute([$encId]);
-    return array_column($s->fetchAll(), 'specialist_id');
+// Helper: fetch specialist ids for all encaminhamentos of the page in one
+// round-trip per 500 ids (antes era un SELECT por cada fila: N+1).
+function getSpecialistsByEncaminhamento(PDO $pdo, array $encIds): array {
+    $byEnc = [];
+    foreach (array_chunk($encIds, 500) as $chunk) {
+        $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+        $stmt = $pdo->prepare(
+            "SELECT encaminhamento_id, specialist_id
+             FROM encaminhamento_specialists
+             WHERE encaminhamento_id IN ($placeholders)
+             ORDER BY encaminhamento_id, specialist_id"
+        );
+        $stmt->execute($chunk);
+        while ($row = $stmt->fetch()) {
+            $byEnc[$row['encaminhamento_id']][] = $row['specialist_id'];
+        }
+    }
+    return $byEnc;
 }
 
 // ------------------------------------------------------------------
 // GET /api/encaminhamentos
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$encId) {
-    $params = $_GET;
-    $where  = ['1=1'];
-    $bind   = [];
+    $params     = $_GET;
+    $where      = ['1=1'];
+    $pagination = pagination_request($params);
+    $bind       = [];
+
+    $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    if ($patientId !== '') {
+        $where[] = 'e.patient_id = ?';
+        $bind[]  = $patientId;
+    }
 
     if (!empty($params['startDate'])) {
         $where[] = 'e.date >= ?';
@@ -69,35 +90,51 @@ if ($method === 'GET' && !$encId) {
     }
 
     if (!empty($params['patient'])) {
-        $where[] = '(p.name LIKE ? OR p.identity_card LIKE ?)';
-        $like    = '%' . $params['patient'] . '%';
+        $where[] = "(p.name LIKE ? ESCAPE '!' OR p.identity_card LIKE ? ESCAPE '!')";
+        $like    = '%' . strtr((string) $params['patient'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $bind[]  = $like;
         $bind[]  = $like;
+    }
+
+    if (!empty($params['templateId'])) {
+        $where[] = "COALESCE(e.template_id, 'neuromobius') = ?";
+        $bind[]  = $params['templateId'];
+    }
+
+    $from = ' FROM encaminhamentos e
+        JOIN patients p ON p.id = e.patient_id
+        JOIN users   u ON u.id = e.user_id
+        WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
     }
 
     $sql = '
         SELECT
             e.*,
             p.name AS patient_name, p.identity_card AS patient_identity_card,
-            u.name AS user_name
-        FROM encaminhamentos e
-        JOIN patients p ON p.id = e.patient_id
-        JOIN users   u ON u.id = e.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY e.created_at DESC
-    ';
+            u.name AS user_name'
+        . $from . '
+        ORDER BY e.created_at DESC, e.id DESC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
+    $specialistsByEnc = getSpecialistsByEncaminhamento($pdo, array_column($rows, 'id'));
     $result = [];
     foreach ($rows as $row) {
-        $specialistIds = getSpecialistIds($pdo, $row['id']);
+        $specialistIds = $specialistsByEnc[$row['id']] ?? [];
         $result[]      = formatEncaminhamento($row, $specialistIds);
     }
 
-    echo json_encode($result);
+    echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }
 

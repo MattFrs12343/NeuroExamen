@@ -4,7 +4,10 @@ import Paper from '@mui/material/Paper';
 import IconButton from '@mui/material/IconButton';
 import ListItemButton from '@mui/material/ListItemButton';
 import Tooltip from '@mui/material/Tooltip';
-import { ArrowLeft, FileText, FolderOpen, Plus, Printer, UserRound } from 'lucide-react';
+import {
+  ArrowLeft, FileCheck, FileText, Files, FolderOpen, Milk, NotebookPen, Pill, Plus, Printer,
+  Scale, ShieldAlert, Stethoscope, UserRound, type LucideIcon,
+} from 'lucide-react';
 import { useApp, type PatientHistoryOrigin } from '../context/AppContext';
 import { Button } from '../components/ui/button';
 import { useRecipeHistory } from '../lib/useRecipeHistory';
@@ -24,6 +27,17 @@ const categories = [
 ] as const;
 
 type Category = typeof categories[number][0];
+
+const categoryIcons: Record<Category, LucideIcon> = {
+  recetas: Pill,
+  'recetas-especiais': ShieldAlert,
+  receituarios: NotebookPen,
+  orders: FileText,
+  laudos: Scale,
+  atestados: FileCheck,
+  encaminhamentos: Stethoscope,
+  'formula-leite': Milk,
+};
 type DocumentFields = { id: string; createdBy: string; clinicName?: string };
 type Card = DocumentFields & {
   category: Category;
@@ -101,27 +115,34 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
   add(app.formulaLeites.filter(matches), 'formula-leite', 'new-formula-leite', app.setActiveFormulaLeiteForEdit, app.triggerDirectPrintFormulaLeite,
     row => row.footerDate || row.firstConsultDate, row => richTextToPlain(row.solicitation));
 
-  const filtered = records.filter(record => category === 'all' || record.category === category);
+  // Solo se listan los tipos de documento que el paciente realmente tiene:
+  // el panel queda limpio y sin categorías vacías.
+  const categoryCounts = new Map<Category, number>();
+  for (const record of records) categoryCounts.set(record.category, (categoryCounts.get(record.category) ?? 0) + 1);
   const options = [
-    { value: 'all' as const, label: t('history_documents'), count: records.length },
-    ...categories.map(([value, label]) => ({
-      value, label: t(label), count: records.filter(record => record.category === value).length,
-    })),
+    { value: 'all' as const, label: t('history_documents'), count: records.length, icon: Files },
+    ...categories
+      .filter(([value]) => (categoryCounts.get(value) ?? 0) > 0)
+      .map(([value, label]) => ({
+        value, label: t(label), count: categoryCounts.get(value) ?? 0, icon: categoryIcons[value],
+      })),
   ];
-  const currentCategory = options.find(option => option.value === category)!;
+  const activeCategory = options.some(option => option.value === category) ? category : 'all';
+  const filtered = records.filter(record => activeCategory === 'all' || record.category === activeCategory);
+  const currentCategory = options.find(option => option.value === activeCategory)!;
   filtered.sort((a, b) => sortDate(b.date) - sortDate(a.date) || b.id.localeCompare(a.id, undefined, { numeric: true }));
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const checks = [category === 'all' || category === 'recetas' ? normal : null,
-    category === 'all' || category === 'recetas-especiais' ? controlled : null].filter(item => item !== null);
+  const checks = [activeCategory === 'all' || activeCategory === 'recetas' ? normal : null,
+    activeCategory === 'all' || activeCategory === 'recetas-especiais' ? controlled : null].filter(item => item !== null);
   const loading = checks.some(item => item.loading);
   const failed = checks.filter(item => item.failed);
   const selectCategory = (next: Category | 'all') => { setCategory(next); setPage(1); };
-  const addNew = category === 'recetas'
+  const addNew = activeCategory === 'recetas'
     ? { label: t('recetas_new_btn'), view: 'new-receta' as const, clear: () => app.setActiveRecetaForEdit(null) }
-    : category === 'recetas-especiais'
+    : activeCategory === 'recetas-especiais'
       ? { label: t('new_receta_especial_title'), view: 'new-receta-especial' as const, clear: () => app.setActiveRecetaEspecialForEdit(null) }
-      : category === 'receituarios'
+      : activeCategory === 'receituarios'
         ? { label: t('receituarios_new_btn'), view: 'new-receituario' as const, clear: () => app.setActiveReceituarioForEdit(null) }
         : null;
 
@@ -142,20 +163,20 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
 
       <div className={embedded ? 'grid gap-5' : 'grid items-start gap-5 md:grid-cols-[12rem_minmax(0,1fr)]'}>
         {!embedded && <nav className="hidden space-y-1 rounded-xl border border-slate-200 bg-white p-2 md:block" aria-label={t('history_documents')}>
-          {options.map(option => (
-            <ListItemButton key={option.value} component="button" type="button" selected={category === option.value}
-              aria-pressed={category === option.value} onClick={() => selectCategory(option.value)}
+          {options.map(({ value, label, count, icon: Icon }) => (
+            <ListItemButton key={value} component="button" type="button" selected={activeCategory === value}
+              aria-pressed={activeCategory === value} onClick={() => selectCategory(value)}
               className="min-h-10 w-full gap-2 rounded-md border-l-2 border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium text-slate-700 aria-pressed:border-l-[#1e4a5c]">
-              <FileText size={15} aria-hidden="true" className="shrink-0 text-primary" />
-              <span className="min-w-0 flex-1 break-words leading-tight">{option.label}</span>
-              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums text-slate-600">{option.count}</span>
+              <Icon size={15} strokeWidth={1.8} aria-hidden="true" className="shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 break-words leading-tight">{label}</span>
+              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums text-slate-600">{count}</span>
             </ListItemButton>
           ))}
         </nav>}
         <div className="min-w-0 space-y-4">
           {!embedded && <label className="block space-y-1 md:hidden">
             <span className="text-xs font-semibold text-slate-600">{t('history_documents')}</span>
-            <select value={category} onChange={event => selectCategory(event.target.value as Category | 'all')}
+            <select value={activeCategory} onChange={event => selectCategory(event.target.value as Category | 'all')}
               className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800">
               {options.map(option => <option key={option.value} value={option.value}>{option.label} ({option.count})</option>)}
             </select>
@@ -179,18 +200,19 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
           <ol className="relative ml-2 space-y-3 border-l-2 border-slate-200 pl-5 sm:ml-3 sm:pl-6" aria-label={t('history_documents')}>
             {filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map(record => {
               const kind = categories.find(([key]) => key === record.category)!;
+              const KindIcon = categoryIcons[record.category];
               const date = sortDate(record.date);
               return (
                 <li key={record.category + ':' + record.id} className="relative min-w-0">
                   <span aria-hidden="true" className="absolute -left-[2.1rem] top-3 grid h-6 w-6 place-items-center rounded-full bg-[#dbeaf1] text-primary sm:-left-[2.35rem]">
-                    <FileText size={13} />
+                    <KindIcon size={13} strokeWidth={1.8} />
                   </span>
                   <Paper elevation={0} className="overflow-hidden border border-slate-200">
                     <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 px-3 py-2.5 sm:px-4">
                       <div className="min-w-0 flex-1 basis-36">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <h3 className="break-words text-sm font-semibold text-slate-900">{record.createdBy || t(kind[1])}</h3>
-                          {record.createdBy && <span className="rounded-md bg-[#eaf3f7] px-1.5 py-0.5 text-xs font-medium text-primary">{t(kind[1])}</span>}
+                          {record.createdBy && <span className="inline-flex items-center gap-1 rounded-md bg-[#eaf3f7] px-1.5 py-0.5 text-xs font-medium text-primary"><KindIcon size={12} strokeWidth={1.8} aria-hidden="true" />{t(kind[1])}</span>}
                         </div>
                         {record.clinicName && <p className="mt-1 break-words text-xs text-slate-600">{record.clinicName}</p>}
                       </div>
@@ -207,7 +229,7 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
                         </Tooltip>
                       </div>
                     </header>
-                    {record.summary && <div className="line-clamp-4 whitespace-pre-line break-words px-3 py-3 text-sm leading-relaxed text-slate-800 sm:px-4">{record.summary}</div>}
+                    {record.summary && <div className="whitespace-pre-wrap break-words px-3 py-3 text-sm leading-relaxed text-slate-800 sm:px-4">{record.summary}</div>}
                   </Paper>
                 </li>
               );

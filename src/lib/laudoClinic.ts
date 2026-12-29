@@ -1,4 +1,4 @@
-import type { LaudoClinicProfile } from '../types';
+import type { Laudo, LaudoClinicProfile, LaudoTipo } from '../types';
 import { normalizeClinicKey } from './clinic';
 
 /**
@@ -78,3 +78,22 @@ export const laudoTituloI18nKey = (
   tipo?: string | null,
 ): 'print_laudo_title_pericial' | 'print_laudo_title_medico' =>
   tipo === 'medico' ? 'print_laudo_title_medico' : 'print_laudo_title_pericial';
+
+/**
+ * Deriva el tipo visible del laudo (Pericial / Médico / Livre) a partir de
+ * los campos persistidos. Los laudos viejos sin `tituloTipo`/`modalidade`
+ * caen en 'pericial', que era el único formato histórico.
+ */
+export const getLaudoTipo = (
+  laudo?: Pick<Laudo, 'modalidade' | 'tituloTipo'> | null,
+): LaudoTipo => {
+  if (laudo?.modalidade === 'livre') return 'livre';
+  return laudo?.tituloTipo === 'medico' ? 'medico' : 'pericial';
+};
+
+export const laudoTipoI18nKey = (
+  tipo: LaudoTipo,
+): 'laudo_tipo_pericial' | 'laudo_tipo_medico' | 'laudo_tipo_livre' => {
+  if (tipo === 'livre') return 'laudo_tipo_livre';
+  return tipo === 'medico' ? 'laudo_tipo_medico' : 'laudo_tipo_pericial';
+};

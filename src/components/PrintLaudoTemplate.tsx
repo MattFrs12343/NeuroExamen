@@ -7,6 +7,7 @@ import { LAUDO_PROFILES } from '../data/laudoProfiles';
 import { planDocIntoPanes, PX_PER_MM } from '../lib/printPagination';
 import type { DocBlock, PaneBlock, PanePlan } from '../lib/printPagination';
 import { RichText } from './RichText';
+import { LaudoLetterhead } from './LaudoLetterhead';
 import type { LaudoClinicProfile, LaudoConclusaoOption } from '../types';
 
 // Respaldo estático del perfil de Clínica Saúde Campinas (la única clínica
@@ -215,6 +216,9 @@ export const PrintLaudoTemplate: React.FC = () => {
   const clinicPhone = doc?.clinicPhone || profile?.clinicPhone;
   const doctorName = doc?.doctorName || profile?.doctorName;
   const doctorCrm = doc?.doctorCrm || profile?.doctorCrm;
+  // Logo del membrete: el que resolvió la API al imprimir (cualquier clínica,
+  // igual que el recetario) o el guardado en el perfil de laudo.
+  const brandingLogo = doc?.printWatermark || profile?.logo || undefined;
 
   // ── Plan de hojas ─────────────────────────────────────────────────────────
   // Mide el contenido real (nodo oculto, mismo ancho que la hoja) y calcula en
@@ -298,9 +302,9 @@ export const PrintLaudoTemplate: React.FC = () => {
     // título — antes otros valores fijaban proporciones que lo
     // estiraban o lo dibujaban más alto que el espacio reservado para el
     // título. display:block + margin:auto centran el logo por su cuenta.
-    profile?.logo ? (
-      <div key="logo" style={{ textAlign: 'center', marginBottom: '18px' }}>
-        <img src={doc.printWatermark || profile?.logo || undefined} alt="" style={{ maxWidth: '45mm', maxHeight: '29mm', width: 'auto', height: 'auto', display: 'block', margin: '0 auto' }} />
+    (brandingLogo || clinicName || clinicAddress) ? (
+      <div key="letterhead" style={{ marginBottom: '14px' }}>
+        <LaudoLetterhead clinicName={clinicName} clinicAddress={clinicAddress} logo={brandingLogo} />
       </div>
     ) : null,
     <p key="title" style={{
@@ -521,7 +525,7 @@ export const PrintLaudoTemplate: React.FC = () => {
               {/* Marca de agua: logo de la clínica al fondo de CADA hoja,
                   centrado. Solo cuando la clínica tiene logo (hoy únicamente
                   CLINICA SAUDE CAMPINAS). */}
-              {(doc.printWatermark || profile?.logo) && (
+              {brandingLogo && (
                 <div
                   aria-hidden
                   style={{
@@ -538,7 +542,7 @@ export const PrintLaudoTemplate: React.FC = () => {
                   }}
                 >
                   <img
-                    src={doc.printWatermark || profile?.logo || undefined}
+                    src={brandingLogo}
                     alt=""
                     style={{ width: '140mm', height: 'auto', opacity: isClinicaDaCidade(clinicName) ? 0.16 : 0.07 }}
                   />

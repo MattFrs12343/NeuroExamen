@@ -22,8 +22,13 @@ export function useRecipeHistory<T extends { id: string; patientId: string; _syn
   const local = patientId ? localRecords.filter(item => item.patientId === patientId) : [];
   const pending = local.filter(item => item._syncStatus === 'pending');
   const pendingIds = new Set(pending.map(item => item.id));
+  // El servidor puede devolver el listado completo si ignora el filtro
+  // ?patientId= (backend viejo). Se filtra también acá por seguridad para que
+  // el historial nunca mezcle documentos de otros pacientes.
+  const serverRows = (current?.rows ?? [])
+    .filter(item => item.patientId === patientId && !pendingIds.has(item.id));
   return {
-    rows: online ? [...(current?.rows ?? []).filter(item => !pendingIds.has(item.id)), ...pending] : local,
+    rows: online ? [...serverRows, ...pending] : local,
     loading: !!patientId && online && !current,
     failed: !!patientId && online && current?.failed,
     retry: () => setRequest(value => value + 1),

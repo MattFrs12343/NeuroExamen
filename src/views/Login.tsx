@@ -9,6 +9,7 @@ import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
 import cerebroLogo from '../assets/cerebro.svg';
 import loginImage from '../assets/login-neurology-hd.webp';
+import { markWelcomePending } from '../components/WelcomeOverlay';
 
 const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
 
@@ -53,6 +54,7 @@ export const Login: React.FC = () => {
       if (res.ok) {
         localStorage.setItem('neuro_user',  JSON.stringify(json.user));
         localStorage.setItem('neuro_token', json.token);
+        markWelcomePending();
         setCurrentUser(json.user);
         setCurrentView('dashboard');
       } else {

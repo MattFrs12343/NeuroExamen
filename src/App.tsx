@@ -8,6 +8,7 @@ import { OfflineUnavailable } from './components/OfflineUnavailable';
 const PatientHistoryDashboard = lazy(() => import('./views/PatientHistoryDashboard').then(module => ({ default: module.PatientHistoryDashboard })));
 import { BrandSpinner } from './components/BrandSpinner';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { WelcomeOverlay } from './components/WelcomeOverlay';
 import './App.css';
 
 // Plantillas de impresión y modal: solo se cargan/montan cuando se necesitan.
@@ -147,6 +148,7 @@ const AppContent: React.FC = () => {
         {orderPendingPrintSelection && createPortal(<ErrorBoundary><PrintSelectionModal /></ErrorBoundary>, document.body)}
       </Suspense>
       {createPortal(<SignPrintOverlay />, document.body)}
+      {createPortal(<WelcomeOverlay />, document.body)}
     </>
   );
 };

@@ -1,3 +1,4 @@
+import { UserAvatar } from './UserAvatar';
 import AppBar from '@mui/material/AppBar';
 import IconButton from '@mui/material/IconButton';
 import { useState } from 'react';
@@ -39,10 +40,6 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
     'new-laudo': t('nav_laudos'),
   };
   const currentTitle = viewTitles[currentView] ?? t('nav_dashboard');
-
-  const initials = currentUser
-    ? currentUser.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
-    : 'DR';
 
   const langs = [
     { code: 'pt', flag: '🇧🇷', label: 'Português' },
@@ -127,15 +124,15 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
 
         <div className="relative">
           <button
+            aria-label={currentUser?.name || t('nav_profile')}
+            aria-expanded={showMenu}
             onClick={() => { setShowMenu(!showMenu); setShowLang(false); }}
             className={cn(
               'flex items-center gap-2 rounded-lg py-1 pl-1 pr-2',
               'hover:bg-black/[0.04] active:bg-black/[0.06] transition-colors'
             )}
           >
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-slate-200 to-slate-300 text-[11px] font-semibold text-slate-700">
-              {initials}
-            </div>
+            <UserAvatar user={currentUser} className="h-7 w-7 bg-slate-200 text-xs" />
             <span className="hidden max-w-[140px] truncate text-[13px] font-medium text-slate-700 sm:block">
               {currentUser?.name ?? ''}
             </span>
@@ -148,9 +145,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
               <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-black/[0.06] bg-white/90 shadow-lg shadow-black/5 backdrop-blur-sm animate-fade-in">
                 <div className="border-b border-black/[0.06] px-4 py-3.5">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-b from-slate-200 to-slate-300 text-xs font-semibold text-slate-700">
-                      {initials}
-                    </div>
+                    <UserAvatar user={currentUser} className="h-9 w-9 bg-slate-200 text-xs" />
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-semibold text-slate-900">{currentUser?.name}</p>
                       <p className="truncate text-xs text-slate-500">{currentUser?.email}</p>

@@ -157,7 +157,7 @@ export const Patients: React.FC = () => {
                   className="hover:bg-[#1E4A5C]/5 transition-colors group cursor-pointer">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-xs font-bold shrink-0">
                         {initials(p.name)}
                       </div>
                       <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{p.name}</p>
@@ -206,7 +206,7 @@ export const Patients: React.FC = () => {
             <button key={p.id} type="button" onClick={() => openEdit(p)}
               className="w-full p-4 text-left active:bg-slate-50 transition-colors">
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold shrink-0">
                   {initials(p.name)}
                 </div>
                 <div className="flex-1 min-w-0">

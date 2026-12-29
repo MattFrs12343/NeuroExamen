@@ -1,3 +1,4 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
 import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,8 @@ import { DetailDrawer } from '../components/DetailDrawer';
 import { SyncBadge } from '../components/ui/SyncBadge';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
 import { encUi, getEncProfile, withAlpha } from '../data/encaminhamentoProfiles';
-import { cn, getErrorMessage, hasIdentity, normalizeSearchText } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizePatientNameFields, normalizeSearchText } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { isoToBRDate } from '../lib/dates';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
@@ -37,7 +39,7 @@ const ClinicBadge: React.FC<{ templateId?: string }> = ({ templateId }) => {
 export const EncaminhamentosList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    encaminhamentos, specialistsCatalog, setCurrentView,
+    encaminhamentos, specialistsCatalog, fetchDocumentPage, isOnline, isSyncing, setCurrentView,
     triggerDirectPrintEncaminhamento, triggerSignAndPrint, deleteEncaminhamento, setActiveEncaminhamentoForEdit,
     activeEncProfile,
   } = useApp();
@@ -52,6 +54,7 @@ export const EncaminhamentosList: React.FC = () => {
   const [appliedEnd,     setAppliedEnd]     = useState('');
   const [selectedEnc,    setSelectedEnc]    = useState<Encaminhamento | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+  const [revision,       setRevision]       = useState(0);
 
   const specialistName = (id: string) => specialistsCatalog.find(s => s.id === id)?.name ?? id;
 
@@ -66,20 +69,31 @@ export const EncaminhamentosList: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => encaminhamentos.filter(e => {
-    if ((e.templateId ?? 'neuromobius') !== activeEncProfile) return false;
-    if (appliedPatient.trim()) {
-      const q = normalizeSearchText(appliedPatient);
-      if (!normalizeSearchText(e.patientName).includes(q) && !normalizeSearchText(e.patientIdentityCard).includes(q)) return false;
-    }
-    if (appliedStart && (!e.date || e.date < appliedStart)) return false;
-    if (appliedEnd   && (!e.date || e.date > appliedEnd))   return false;
-    return true;
-  }), [encaminhamentos, activeEncProfile, appliedPatient, appliedStart, appliedEnd]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<Encaminhamento>({
+    kind: 'encaminhamentos',
+    page: currentPage,
+    online: isOnline,
+    params: {
+      patient: appliedPatient, startDate: appliedStart, endDate: appliedEnd,
+      templateId: activeEncProfile,
+    },
+    localRecords: encaminhamentos,
+    normalize: rows => rows.map(normalizePatientNameFields),
+    filterLocal: e => {
+      if ((e.templateId ?? 'neuromobius') !== activeEncProfile) return false;
+      if (appliedPatient.trim()) {
+        const q = normalizeSearchText(appliedPatient);
+        if (!normalizeSearchText(e.patientName).includes(q) && !normalizeSearchText(e.patientIdentityCard).includes(q)) return false;
+      }
+      if (appliedStart && (!e.date || e.date < appliedStart)) return false;
+      if (appliedEnd   && (!e.date || e.date > appliedEnd))   return false;
+      return true;
+    },
+    fetchDocumentPage,
+    refreshKey: `${encaminhamentos.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -97,6 +111,7 @@ export const EncaminhamentosList: React.FC = () => {
     if (!window.confirm(t('confirm_delete', { name }))) return;
     try {
       await deleteEncaminhamento(id);
+      setRevision(value => value + 1);
       if (selectedEnc?.id === id) setSelectedEnc(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -155,6 +170,7 @@ export const EncaminhamentosList: React.FC = () => {
       />
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
@@ -189,7 +205,7 @@ export const EncaminhamentosList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl ${ui.avatar} text-xs font-bold flex items-center justify-center shrink-0`}>
+                      <div className={`w-10 h-10 rounded-full ${ui.avatar} text-xs font-bold flex items-center justify-center shrink-0`}>
                         {getInitials(enc.patientName)}
                       </div>
                       <div>
@@ -292,7 +308,7 @@ export const EncaminhamentosList: React.FC = () => {
           ) : paged.map(enc => (
             <div key={enc.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedEnc(enc)}>
               <div className="flex items-start gap-3">
-                <div className={`w-11 h-11 rounded-xl ${ui.avatar} text-sm font-bold flex items-center justify-center shrink-0`}>
+                <div className={`w-11 h-11 rounded-full ${ui.avatar} text-sm font-bold flex items-center justify-center shrink-0`}>
                   {getInitials(enc.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -359,7 +375,7 @@ export const EncaminhamentosList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -387,6 +403,7 @@ export const EncaminhamentosList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selectedEnc && (
@@ -422,7 +439,7 @@ export const EncaminhamentosList: React.FC = () => {
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className={`w-12 h-12 rounded-xl ${ui.avatar} flex items-center justify-center text-sm font-bold`}>
+                  <div className={`w-12 h-12 rounded-full ${ui.avatar} flex items-center justify-center text-sm font-bold`}>
                     {getInitials(selectedEnc.patientName)}
                   </div>
                   <div>
@@ -475,7 +492,7 @@ export const EncaminhamentosList: React.FC = () => {
                 <div className="space-y-2 max-h-72 overflow-y-auto">
                   {selectedEnc.specialists.map((sid, idx) => (
                     <div key={sid} className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white">
-                      <div className={`w-6 h-6 rounded-lg ${ui.avatar} flex items-center justify-center text-[11px] font-bold shrink-0`}>
+                      <div className={`w-6 h-6 rounded-full ${ui.avatar} flex items-center justify-center text-[11px] font-bold shrink-0`}>
                         {idx + 1}
                       </div>
                       <p className="flex-1 min-w-0 text-xs text-slate-700 leading-snug">{specialistName(sid)}</p>

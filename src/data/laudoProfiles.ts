@@ -10,7 +10,7 @@
 // de CLINICA SAUDE CAMPINAS (la del PDF Ludos.pdf), cuyo seed vive en
 // server-php/sql/migration_laudo_clinics.sql.
 
-import logoSaudeCampinas from '../assets/logo-saude-campinas.png';
+import logoSaudeCampinas from '../assets/logo-saude-campinas.webp';
 
 export type LaudoProfileKey = 'clinica_saude_campinas';
 
