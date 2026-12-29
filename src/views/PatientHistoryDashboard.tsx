@@ -140,7 +140,7 @@ export function PatientHistoryDashboard() {
               </div>
               <div className="relative w-full sm:w-64">
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
-                <Input className="rounded-xl border-transparent bg-slate-100 pl-9 hover:border-transparent focus:bg-white" type="search" aria-label={t('history_search')} placeholder={t('history_search')}
+                <Input className="rounded-xl border-transparent bg-slate-100 pl-9 hover:border-transparent focus:bg-white" type="search" autoComplete="off" aria-label={t('history_search')} placeholder={t('history_search')}
                   value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
               </div>
             </>

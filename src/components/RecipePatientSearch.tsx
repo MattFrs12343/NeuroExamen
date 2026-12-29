@@ -26,7 +26,7 @@ export function RecipePatientSearch({ patients, selected, compactSelected, newDo
   return (
     <section className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
       <label htmlFor="recipe-patient-search" className="block text-sm font-semibold">{t('history_search')}</label>
-      <Input id="recipe-patient-search" placeholder={t('ord_filter_pat_placeholder')} value={query}
+      <Input id="recipe-patient-search" autoComplete="off" placeholder={t('ord_filter_pat_placeholder')} value={query}
         onChange={e => setQuery(e.target.value)} />
       {name && (matches.length ? (
         <ul className="max-h-64 divide-y overflow-auto">
