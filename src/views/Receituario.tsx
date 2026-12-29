@@ -85,7 +85,7 @@ export const Receituario: React.FC = () => {
     clinicName: clinicName.trim() || undefined,
     clinicSecretaria: profile?.secretaria || undefined,
     clinicSistema: profile?.sistema || undefined,
-    clinicAddress: profile?.address || undefined,
+    clinicAddress: profile?.address || (activeReceituarioForEdit?.clinicName === clinicName ? activeReceituarioForEdit.clinicAddress : undefined),
     clinicPhone: profile?.phone || undefined,
     clinicCnpj: profile?.cnpj || undefined,
   };
@@ -207,8 +207,8 @@ export const Receituario: React.FC = () => {
             </div>
           )}
 
-          <div data-receituario-preview className="print-clinic-page mx-auto flex max-w-[760px] flex-col rounded-xl border border-slate-200 bg-white px-4 py-6 shadow-sm sm:px-8">
-            <ReceituarioLetterhead clinicName={clinicName} logo={branding?.clinic === clinicName ? branding.logo : null} />
+          <div data-receituario-preview className="print-clinic-page mx-auto flex max-w-[900px] flex-col rounded-xl border border-slate-200 bg-white px-4 py-6 shadow-sm sm:px-8">
+            <ReceituarioLetterhead clinicName={clinicName} clinicAddress={clinicData.clinicAddress} logo={branding?.clinic === clinicName ? branding.logo : null} />
             <div className="mb-6 mt-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">{t('print_receituario_title')}</p>
               <h2 className="mt-1 text-2xl font-semibold text-slate-900">{t('nav_receituario')}</h2>
@@ -304,43 +304,27 @@ export const Receituario: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mb-6 border-b border-slate-300 pb-2">
-                <p className="text-xs font-semibold text-slate-600">{t('print_clinic_label')}</p>
-                <p className="mt-1 break-words text-sm font-medium">{clinicName.toUpperCase()}</p>
-                {clinicData.clinicAddress && <p className="whitespace-pre-line break-words text-xs text-slate-600">{clinicData.clinicAddress.toUpperCase()}</p>}
+              <div className="no-print mb-6 max-w-sm">
+                <label htmlFor="receituario-patient-phone" className="mb-1 block text-sm font-semibold text-slate-700">
+                  {t('patient_phone_label')} <span className="font-normal text-slate-600">({t('optional')})</span>
+                </label>
+                <div className="relative">
+                  <Phone size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+                  <input id="receituario-patient-phone" type="tel" value={patientPhone}
+                    onChange={e => setPatientPhone(e.target.value)}
+                    placeholder={t('patient_phone_placeholder')} aria-describedby="receituario-patient-phone-hint"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25" />
+                </div>
+                <p id="receituario-patient-phone-hint" className="mt-1 text-xs text-slate-600">{t('receituario_phone_hint')}</p>
               </div>
               <RichTextField
                 value={content}
                 onChange={setContent}
                 placeholder={t('receituario_content_placeholder')}
                 className="flex-1 rounded-lg border border-slate-200 bg-slate-100/50"
-                style={{ fontSize: '15px', lineHeight: 1.7, minHeight: '220px', padding: '12px' }}
+                style={{ fontSize: '16px', lineHeight: 1.7, minHeight: '250px', padding: '12px' }}
               />
             </div>
-          </div>
-
-          <div className="mx-auto max-w-[760px] rounded-xl border border-slate-200 bg-white p-4">
-              {/* Celular/WhatsApp del paciente — opcional, NO se imprime
-                  (ver PrintReceituarioTemplate.tsx): solo se guarda para
-                  poder usar el botón de WhatsApp en ReceituariosList.tsx. */}
-              <div className="max-w-sm">
-                <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
-                  {t('patient_phone_label')} <span className="normal-case font-normal text-slate-400">({t('optional')})</span>
-                </label>
-                <div className="relative flex items-center">
-                  <Phone size={13} strokeWidth={1.75} className="absolute left-0 text-slate-400 pointer-events-none" />
-                  <input
-                    type="tel"
-                    value={patientPhone}
-                    onChange={e => setPatientPhone(e.target.value)}
-                    placeholder={t('patient_phone_placeholder')}
-                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
-                    style={{ fontSize: '13px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '18px' }}
-                  />
-                </div>
-                <p className="text-slate-400" style={{ fontSize: '10px', marginTop: '3px' }}>{t('receituario_phone_hint')}</p>
-              </div>
-
           </div>
 
           {/* Acciones */}

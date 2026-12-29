@@ -33,7 +33,7 @@ const SectionTitle: React.FC<{ children: React.ReactNode; right?: React.ReactNod
   </div>
 );
 
-const Field: React.FC<{ label: string; value?: string | null; span?: number; secondary?: string | null }> = ({ label, value, span = 1, secondary }) => {
+const Field: React.FC<{ label: string; value?: string | null; span?: number }> = ({ label, value, span = 1 }) => {
   const isEmpty = value == null || String(value).trim() === '';
   return (
     <div style={{ gridColumn: `span ${span}`, minWidth: 0 }}>
@@ -42,9 +42,6 @@ const Field: React.FC<{ label: string; value?: string | null; span?: number; sec
       <div style={{ fontSize: '11.25pt', fontWeight: 500, color: isEmpty ? COLORS.empty : COLORS.text, lineHeight: 1.2, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
         {isEmpty ? '—' : value?.toUpperCase()}
       </div>
-      {secondary && secondary.trim() ? (
-        <div style={{ fontSize: '9pt', fontWeight: 400, color: COLORS.secondary, lineHeight: 1.3, marginTop: MM(0.8) }}>{secondary.toUpperCase()}</div>
-      ) : null}
       <div style={{ height: MM(2.1) }} />
       <div style={{ borderBottom: `0.26mm solid ${COLORS.fieldLine}` }} />
     </div>
@@ -86,7 +83,7 @@ export const PrintReceituarioTemplate: React.FC = () => {
           overflow: 'hidden',
         }}
       >
-        <ReceituarioLetterhead clinicName={doc.clinicName} logo={doc.printWatermark} />
+        <ReceituarioLetterhead clinicName={doc.clinicName} clinicAddress={doc.clinicAddress} logo={doc.printWatermark} />
 
         {/* 2. Título */}
         <div style={{ height: MM(8.5) }} />
@@ -110,7 +107,7 @@ export const PrintReceituarioTemplate: React.FC = () => {
           <Field label="Nome" value={doc.patientName} span={2} />
           <Field label="Idade" value={doc.patientAge} span={1} />
           <Field label="Endereço" value={doc.patientAddress} span={1} />
-          <Field label="Clínica / Instituição" value={doc.clinicName} span={4} secondary={doc.clinicAddress} />
+          <Field label="Clínica / Instituição" value={doc.clinicName} span={4} />
         </div>
 
         {/* 4. Prescrição */}
