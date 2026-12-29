@@ -278,13 +278,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                         selected={isEncActive && activeProfile}
                         aria-current={isEncActive && activeProfile ? 'page' : undefined}
                         onClick={() => openEncProfile(key)}
-                        className={cn(
-                          'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium',
-                          'transition-colors duration-150',
-                          activeProfile
-                            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-black/[0.04]'
-                            : 'text-slate-600 hover:bg-black/[0.04] hover:text-slate-900'
-                        )}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150"
                       >
                         <span
                           className="h-2 w-2 shrink-0 rounded-full"
