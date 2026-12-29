@@ -57,6 +57,10 @@
   background: #263e52;
 }
 
+.admin-sidebar button:is(:hover, .Mui-focusVisible) svg[class] {
+  color: #fff;
+}
+
 .admin-sidebar button.Mui-selected,
 .admin-sidebar button.Mui-selected:hover {
   color: #fff;
