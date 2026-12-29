@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { ViewType } from '../types';
 import { LayoutDashboard, FileText, LogOut, X, Pill, ShieldAlert, Stethoscope, ChevronDown, FileCheck, Milk, NotebookPen, Scale } from 'lucide-react';
+import ListItemButton from '@mui/material/ListItemButton';
+import IconButton from '@mui/material/IconButton';
 import { cn } from '../lib/utils';
 import { ENC_PROFILES, ENC_PROFILE_KEYS } from '../data/encaminhamentoProfiles';
 import cerebroLogo from '../assets/cerebro.svg';
@@ -64,22 +66,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
   };
 
   return (
-    <>
-      {/* Mobile overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/30 backdrop-blur-sm lg:hidden"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
-
-      <aside className={cn(
-        'fixed top-0 bottom-0 left-0 z-50 flex w-[272px] flex-col',
-        'border-r border-black/[0.06] bg-[rgba(242,242,247,0.78)] backdrop-blur-sm backdrop-saturate-150',
-        'transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:translate-x-0',
-        isOpen ? 'translate-x-0 shadow-2xl shadow-black/10' : '-translate-x-full'
-      )}>
-
+    <aside className="admin-sidebar flex h-full w-60 max-w-[calc(100vw-2rem)] flex-col">
         {/* ── Brand ─────────────────────────────────────────────────────── */}
         <div className="flex h-14 shrink-0 items-center justify-between px-4 border-b border-black/[0.06]">
           <div className="flex items-center gap-3">
@@ -91,12 +78,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
               <p className="text-[10px] font-medium text-slate-500">Medical Platform</p>
             </div>
           </div>
-          <button
-            onClick={() => setIsOpen(false)}
-            className="lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-black/[0.05] transition-colors"
-          >
-            <X size={16} />
-          </button>
+          {isOpen && (
+            <IconButton aria-label={t('cancel')} onClick={() => setIsOpen(false)} size="small" className="admin-nav-close">
+              <X size={18} />
+            </IconButton>
+          )}
         </div>
 
         {/* ── Navigation ────────────────────────────────────────────────── */}
@@ -107,8 +93,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
           {topItems.map(({ id, label, icon: Icon }) => {
             const active = isActive(id);
             return (
-              <button
+              <ListItemButton component="button" type="button"
                 key={id}
+                selected={active}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => { setCurrentView(id); setEncOpen(false); setRecetasOpen(false); setIsOpen(false); }}
                 className={cn(
                   'relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium',
@@ -127,13 +115,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                   )}
                 />
                 <span>{label}</span>
-              </button>
+              </ListItemButton>
             );
           })}
 
           {/* ── Recetas — submenú controladas / no controladas ──────────── */}
           <div className="pt-0.5">
-            <button
+            <ListItemButton component="button" type="button"
+              aria-expanded={recetasExpanded}
+              selected={isRecetasActive}
               onClick={() => { setRecetasOpen(o => !o); setEncOpen(false); }}
               className={cn(
                 'relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium',
@@ -160,10 +150,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                   recetasExpanded ? 'rotate-180' : ''
                 )}
               />
-            </button>
+            </ListItemButton>
 
             <div
               data-testid="recetas-submenu"
+              inert={!recetasExpanded}
               className={cn(
                 'grid transition-all duration-300 ease-out overflow-hidden',
                 recetasExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
@@ -176,8 +167,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                       (id === 'recetas' && currentView === 'new-receta') ||
                       (id === 'recetas-especiais' && currentView === 'new-receta-especial');
                     return (
-                      <button
+                      <ListItemButton component="button" type="button"
                         key={id}
+                        selected={activeSub}
+                        aria-current={activeSub ? 'page' : undefined}
                         onClick={() => openRecetasView(id)}
                         className={cn(
                           'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium',
@@ -196,7 +189,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                           )}
                         />
                         <span>{label}</span>
-                      </button>
+                      </ListItemButton>
                     );
                   })}
                 </div>
@@ -207,8 +200,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
           {bottomItems.map(({ id, label, icon: Icon }) => {
             const active = isActive(id);
             return (
-              <button
+              <ListItemButton component="button" type="button"
                 key={id}
+                selected={active}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => { setCurrentView(id); setEncOpen(false); setRecetasOpen(false); setIsOpen(false); }}
                 className={cn(
                   'relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium',
@@ -227,13 +222,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                   )}
                 />
                 <span>{label}</span>
-              </button>
+              </ListItemButton>
             );
           })}
 
           {/* ── Encaminhamentos — submenú de clínicas ───────────────────── */}
           <div className="pt-0.5">
-            <button
+            <ListItemButton component="button" type="button"
+              aria-expanded={encExpanded}
+              selected={isEncActive}
               onClick={() => { setEncOpen(o => !o); setRecetasOpen(false); }}
               className={cn(
                 'relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium',
@@ -260,10 +257,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                   encExpanded ? 'rotate-180' : ''
                 )}
               />
-            </button>
+            </ListItemButton>
 
             <div
               data-testid="enc-submenu"
+              inert={!encExpanded}
               className={cn(
                 'grid transition-all duration-300 ease-out overflow-hidden',
                 encExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
@@ -275,8 +273,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                     const p = ENC_PROFILES[key];
                     const activeProfile = key === activeEncProfile;
                     return (
-                      <button
+                      <ListItemButton component="button" type="button"
                         key={key}
+                        selected={isEncActive && activeProfile}
+                        aria-current={isEncActive && activeProfile ? 'page' : undefined}
                         onClick={() => openEncProfile(key)}
                         className={cn(
                           'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium',
@@ -291,7 +291,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
                           style={{ backgroundColor: p.primary, opacity: activeProfile ? 1 : 0.8 }}
                         />
                         <span>{p.label}</span>
-                      </button>
+                      </ListItemButton>
                     );
                   })}
                 </div>
@@ -310,7 +310,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, setIsOpen }) => {
             {t('logout')}
           </button>
         </div>
-      </aside>
-    </>
+    </aside>
   );
 };

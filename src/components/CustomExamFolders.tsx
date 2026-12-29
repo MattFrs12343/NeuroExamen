@@ -81,7 +81,7 @@ export function CustomExamFolders({ selected, onToggle, onDelete }: Props) {
             <span className="rounded-full bg-slate-100 px-2 py-0.5">{exams.length}</span>
           </button>
           {folder && (
-            <div className="flex flex-wrap gap-1 text-xs">
+            <div className="flex basis-full flex-wrap justify-end gap-1 text-xs sm:basis-auto">
               <button type="button" disabled={busy} className="p-1.5 text-[#1E4A5C]"
                 onClick={() => setDraft(folder)}>{t('custom_exam_folder_rename')}</button>
               <button type="button" disabled={busy} className="p-1.5 text-red-700" onClick={() => {

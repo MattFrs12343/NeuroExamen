@@ -7,10 +7,11 @@ import { Input } from './ui/input';
 interface RecipePatientSearchProps {
   patients: Patient[];
   selected?: Patient;
+  compactSelected?: boolean;
   onSelect: (id: string) => void;
 }
 
-export function RecipePatientSearch({ patients, selected, onSelect }: RecipePatientSearchProps) {
+export function RecipePatientSearch({ patients, selected, compactSelected, onSelect }: RecipePatientSearchProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const name = normalizeSearchText(query.trim());
@@ -36,14 +37,14 @@ export function RecipePatientSearch({ patients, selected, onSelect }: RecipePati
             </li>
           ))}
         </ul>
-      ) : <p className="text-sm text-slate-500" role="status">{t('recipe_patient_empty')}</p>)}
+      ) : null)}
       {selected && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm">
-          <div>
+        <div className={compactSelected ? 'flex justify-end text-sm' : 'flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm'}>
+          {!compactSelected && <div>
             <strong className="block">{selected.name}</strong>
             {hasIdentity(selected.identityCard) && <span className="block text-slate-600">CPF {selected.identityCard}</span>}
             {selected.age != null && <span className="block text-slate-600">{t('pat_col_age')} {selected.age}</span>}
-          </div>
+          </div>}
           <button type="button" className="rounded px-2 py-1 text-sm underline" onClick={() => onSelect('')}>
             {t('ord_filter_clear')}
           </button>

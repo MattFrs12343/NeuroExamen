@@ -1,3 +1,4 @@
+import Paper from '@mui/material/Paper';
 import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
@@ -63,8 +64,8 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#f2f2f7] px-4 py-5 sm:px-8 sm:py-10">
-      <div className="grid w-full max-w-[68rem] overflow-hidden rounded-[2rem] border border-white/90 bg-[radial-gradient(ellipse_at_95%_5%,#c6e5ed,transparent_55%),radial-gradient(ellipse_at_65%_100%,#e6e0f4,transparent_55%),#edf3f6] shadow-[0_12px_45px_rgba(21,32,45,0.09)] md:grid-cols-2">
+    <main className="flex min-h-dvh items-center justify-center bg-[#eaf0f6] px-4 py-5 sm:px-8 sm:py-10">
+      <Paper elevation={0} className="grid w-full max-w-[64rem] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl md:grid-cols-2">
         <div className="relative h-44 overflow-hidden bg-[#1e4a5c] sm:h-56 md:h-auto md:min-h-[35rem]">
           <img src={loginImage} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_42%]" />
         </div>
@@ -184,7 +185,7 @@ export const Login: React.FC = () => {
           </form>
           </div>
         </div>
-      </div>
+      </Paper>
     </main>
   );
 };

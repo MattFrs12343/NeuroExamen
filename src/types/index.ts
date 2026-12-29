@@ -1,4 +1,4 @@
-export type ViewType = 'login' | 'dashboard' | 'orders' | 'new-order' | 'profile' | 'patients' | 'recetas' | 'new-receta' | 'recetas-especiais' | 'new-receta-especial' | 'encaminhamentos' | 'new-encaminhamento' | 'atestados' | 'new-atestado' | 'formula-leite' | 'new-formula-leite' | 'receituarios' | 'new-receituario' | 'laudos' | 'new-laudo';
+export type ViewType = 'login' | 'dashboard' | 'patient-history' | 'orders' | 'new-order' | 'profile' | 'patients' | 'recetas' | 'new-receta' | 'recetas-especiais' | 'new-receta-especial' | 'encaminhamentos' | 'new-encaminhamento' | 'atestados' | 'new-atestado' | 'formula-leite' | 'new-formula-leite' | 'receituarios' | 'new-receituario' | 'laudos' | 'new-laudo';
 
 /**
  * Ver src/lib/offline/ — presente solo en memoria/IndexedDB mientras un
@@ -217,14 +217,11 @@ export interface RecetaEspecial {
   signedAt?: string;
 }
 
-/**
- * Hoja de receituário libre — ver Receituario.tsx (formulario) y
- * ReceituariosList.tsx (listado/histórico): o médico escolhe uma clínica,
- * escreve texto livre e (opcionalmente) nome/telefone/data do paciente
- * como texto solto (sem vínculo a um registro de Patient). Sem PUT: cada
- * guardado cria uma fila nova.
+/** Receituario libre con vinculo opcional a un paciente registrado.
+ * Los datos de impresion se guardan como copia del formulario.
  */
 export interface Receituario extends OfflineSyncable {
+  patientId?: string | null;
   id: string;
   clinicName?: string;
   clinicSecretaria?: string;

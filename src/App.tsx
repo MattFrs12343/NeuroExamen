@@ -24,6 +24,7 @@ const PrintSelectionModal = lazy(() => import('./components/PrintSelectionModal'
 // Cada vista se descarga solo cuando el usuario navega a ella — reduce el
 // bundle inicial. Dashboard y Login quedan eager porque son la primera
 // pantalla que ve cualquier usuario (logueado o no).
+const PatientHistory = lazy(() => import('./views/PatientHistory').then(m => ({ default: m.PatientHistory })));
 const OrdersList          = lazy(() => import('./views/OrdersList').then(m => ({ default: m.OrdersList })));
 const NewOrder             = lazy(() => import('./views/NewOrder').then(m => ({ default: m.NewOrder })));
 const Profile              = lazy(() => import('./views/Profile').then(m => ({ default: m.Profile })));
@@ -96,6 +97,7 @@ const AppContent: React.FC = () => {
 
     switch (currentView) {
       case 'dashboard': return <PatientHistoryDashboard />;
+      case 'patient-history': return <PatientHistory />;
       case 'orders':    return <OrdersList />;
       case 'new-order': return <NewOrder />;
       case 'profile':   return <Profile />;

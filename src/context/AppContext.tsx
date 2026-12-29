@@ -22,15 +22,19 @@ const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-
 
 // The history needs all document collections. Other views wait only for
 // the data they use, while the sidebar remains available.
+export type PatientHistoryOrigin = 'dashboard' | 'recetas' | 'recetas-especiais' | 'receituarios';
+const patientHistoryData = ['patients', 'orders', 'encaminhamentos', 'atestados', 'formulaLeites', 'receituarios', 'laudos'] as const;
+
 const INITIAL_VIEW_DATA: Partial<Record<ViewType, readonly string[]>> = {
+  'patient-history': patientHistoryData,
   dashboard: ['patients', 'orders', 'recetas', 'recetasEspeciais', 'encaminhamentos', 'atestados', 'formulaLeites', 'receituarios', 'laudos'],
   patients: ['patients'],
-  recetas: ['patients'],
-  'recetas-especiais': ['patients'],
+  recetas: ['patients', 'recetas'],
+  'recetas-especiais': ['patients', 'recetasEspeciais'],
   encaminhamentos: ['encaminhamentos'],
   atestados: ['atestados'],
   'formula-leite': ['formulaLeites'],
-  receituarios: ['receituarios'],
+  receituarios: ['patients', 'receituarios'],
   laudos: ['laudos'],
   'new-order': ['patients', 'clinicProfiles', 'customExams'],
   'new-receta': ['patients', 'clinicProfiles', 'recetas'],
@@ -284,6 +288,10 @@ interface AppContextProps {
   orders: Order[];
   fetchOrdersPage: (params: URLSearchParams, signal: AbortSignal) => Promise<{ items: Order[]; total: number; page: number }>;
   recetas: Receta[];
+  patientHistory: { id: string; origin: PatientHistoryOrigin } | null;
+  openPatientHistory: (id: string, origin: PatientHistoryOrigin) => void;
+  draftReceituarioPatientId: string;
+  setDraftReceituarioPatientId: (id: string) => void;
   recipeHistoryPatientId: string;
   setRecipeHistoryPatientId: (id: string) => void;
   fetchPatientRecetas: (id: string, signal: AbortSignal) => Promise<Receta[]>;
@@ -367,6 +375,7 @@ interface AppContextProps {
     clinicPhone?: string;
     clinicCnpj?: string;
     patientName?: string;
+    patientId?: string | null;
     patientAge?: string;
     patientAddress?: string;
     patientPhone?: string;
@@ -492,6 +501,12 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [patientHistory, setPatientHistory] = useState<{ id: string; origin: PatientHistoryOrigin } | null>(null);
+  const [draftReceituarioPatientId, setDraftReceituarioPatientId] = useState('');
+  const openPatientHistory = useCallback((id: string, origin: PatientHistoryOrigin) => {
+    setPatientHistory({ id, origin });
+    setCurrentView('patient-history');
+  }, []);
   const [recipeHistoryPatientId, setRecipeHistoryPatientId] = useState('');
   const [recetas, setRecetas] = useState<Receta[]>([]);
   const [encaminhamentos, setEncaminhamentos] = useState<Encaminhamento[]>([]);
@@ -559,6 +574,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       localStorage.removeItem('neuro_token');
       setCurrentUser(null);
       setRecipeHistoryPatientId('');
+      setPatientHistory(null);
+      setDraftReceituarioPatientId('');
       setPatients([]);
       setOrders([]);
       setRecetas([]);
@@ -881,6 +898,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem('neuro_token');
     setCurrentUser(null);
     setRecipeHistoryPatientId('');
+    setPatientHistory(null);
+    setDraftReceituarioPatientId('');
     setPatients([]);
     setOrders([]);
     setRecetas([]);
@@ -1540,6 +1559,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     clinicPhone?: string;
     clinicCnpj?: string;
     patientName?: string;
+    patientId?: string | null;
     patientAge?: string;
     patientAddress?: string;
     patientPhone?: string;
@@ -1570,6 +1590,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       clinicPhone: updated.clinicPhone || null,
       clinicCnpj: updated.clinicCnpj || null,
       patientName: updated.patientName ? formatPatientName(updated.patientName) : null,
+      patientId: updated.patientId ?? null,
       patientAge: updated.patientAge || null,
       patientAddress: updated.patientAddress || null,
       patientPhone: updated.patientPhone || null,
@@ -2135,6 +2156,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo(() => ({
     currentView, setCurrentView,
     currentUser, setCurrentUser,
+    patientHistory, openPatientHistory, draftReceituarioPatientId, setDraftReceituarioPatientId,
     recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
     patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     exams: EXAMS,
@@ -2187,6 +2209,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     triggerDownloadPdf,
   }), [
     currentView, setCurrentView, currentUser, setCurrentUser,
+    patientHistory, openPatientHistory, draftReceituarioPatientId, setDraftReceituarioPatientId,
     recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
     patients, orders, fetchOrdersPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     clinics, clinicProfiles, laudoClinics, customExamsCatalog, customExamFolders, laudoConclusoesCatalog, medicationsCatalog, specialistsCatalog, loading,

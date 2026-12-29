@@ -2,11 +2,8 @@
 /**
  * /api/receituarios — GET (listado + filtros), POST, PUT /:id, DELETE /:id.
  *
- * A diferencia de Recetas/Atestados/etc., Receituário no vincula un
- * patientId real de la tabla `patients` (patient_name/patient_phone son
- * texto libre — ver Receituario.tsx). El listado (ReceituariosList.tsx)
- * sigue el mismo patrón que RecetasList: se trae todo (con filtros
- * opcionales de paciente/fecha) y se pagina/filtra en el cliente.
+ * patient_id se guarda cuando se selecciona un paciente registrado.
+ * Los datos impresos siguen siendo una copia de los campos del formulario.
  */
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
@@ -25,6 +22,25 @@ $pathParts      = explode('/', trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_P
 $lastPart       = end($pathParts);
 $receituarioId  = ($lastPart !== 'receituarios' && $lastPart !== 'index.php') ? $lastPart : null;
 
+function receituarioPatientId(PDO $pdo, array $body): ?string {
+    $patientId = $body['patientId'] ?? null;
+    if ($patientId !== null) {
+        if (!is_string($patientId) || $patientId === '' || strlen($patientId) > 36) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Paciente inválido.']);
+            exit;
+        }
+        $patient = $pdo->prepare('SELECT id FROM patients WHERE id = ?');
+        $patient->execute([$patientId]);
+        if (!$patient->fetchColumn()) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Paciente não encontrado.']);
+            exit;
+        }
+    }
+    return $patientId;
+}
+
 function formatReceituario(array $row): array {
     return [
         'id'               => $row['id'],
@@ -34,6 +50,7 @@ function formatReceituario(array $row): array {
         'clinicAddress'    => $row['clinic_address']    ?: null,
         'clinicPhone'      => $row['clinic_phone']      ?: null,
         'clinicCnpj'       => $row['clinic_cnpj']       ?: null,
+        'patientId'        => $row['patient_id']        ?? null,
         'patientName'      => $row['patient_name']      ?: null,
         'patientAge'       => $row['patient_age']       ?? null,
         'patientAddress'   => $row['patient_address']   ?? null,
@@ -88,6 +105,7 @@ if ($method === 'GET' && !$receituarioId) {
 // ------------------------------------------------------------------
 if ($method === 'POST') {
     $body       = json_decode(file_get_contents('php://input'), true) ?? [];
+    $patientId = receituarioPatientId($pdo, $body);
     $clinicName = $body['clinicName']       ?? null;
     $secretaria = $body['clinicSecretaria'] ?? null;
     $sistema    = $body['clinicSistema']    ?? null;
@@ -120,16 +138,19 @@ if ($method === 'POST') {
             $stmt = $pdo->prepare(
                 'INSERT INTO receituarios (
                     id, user_id, clinic_name, clinic_secretaria, clinic_sistema,
-                    clinic_address, clinic_phone, clinic_cnpj, patient_name, patient_age, patient_address, patient_phone, date, content
-                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    clinic_address, clinic_phone, clinic_cnpj, patient_name, patient_age, patient_address, patient_phone, date, content'
+                . ($patientId !== null ? ', patient_id' : '')
+                . ') VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?'
+                . ($patientId !== null ? ', ?' : '') . ')'
             );
             $stmt->execute([
                 $newId, $userId, $clinicName, $secretaria, $sistema,
                 $address, $phone, $cnpj, $patientName, $patientAge, $patientAddress, $patientPhone, $date, $content,
+                ...($patientId !== null ? [$patientId] : []),
             ]);
         } catch (PDOException $e) {
             // Compatibilidad si la migración de patient_age/patient_address aún no se aplicó.
-            if (stripos($e->getMessage(), 'Unknown column') === false) throw $e;
+            if ($patientId !== null || stripos($e->getMessage(), 'Unknown column') === false) throw $e;
             $stmt = $pdo->prepare(
                 'INSERT INTO receituarios (
                     id, user_id, clinic_name, clinic_secretaria, clinic_sistema,
@@ -171,6 +192,7 @@ if ($method === 'POST') {
 // ------------------------------------------------------------------
 if ($method === 'PUT' && $receituarioId) {
     $body       = json_decode(file_get_contents('php://input'), true) ?? [];
+    $patientId = receituarioPatientId($pdo, $body);
     $clinicName = $body['clinicName']       ?? null;
     $secretaria = $body['clinicSecretaria'] ?? null;
     $sistema    = $body['clinicSistema']    ?? null;
@@ -192,21 +214,22 @@ if ($method === 'PUT' && $receituarioId) {
         exit;
     }
 
+    $updatePatient = array_key_exists('patientId', $body);
     try {
         $upd = $pdo->prepare(
             'UPDATE receituarios SET
                 clinic_name=?, clinic_secretaria=?, clinic_sistema=?, clinic_address=?, clinic_phone=?, clinic_cnpj=?,
-                patient_name=?, patient_age=?, patient_address=?, patient_phone=?, date=?, content=?
-             WHERE id=?'
+                patient_name=?, patient_age=?, patient_address=?, patient_phone=?, date=?, content=?'
+                . ($updatePatient ? ', patient_id=?' : '') . ' WHERE id=?'
         );
         $upd->execute([
             $clinicName, $secretaria, $sistema, $address, $phone, $cnpj,
             $patientName, $patientAge, $patientAddress, $patientPhone, $date, $content,
-            $receituarioId,
+            ...($updatePatient ? [$patientId] : []), $receituarioId,
         ]);
     } catch (PDOException $e) {
         // Compatibilidad si la migración de patient_age/patient_address aún no se aplicó.
-        if (stripos($e->getMessage(), 'Unknown column') === false) {
+        if ($patientId !== null || stripos($e->getMessage(), 'Unknown column') === false) {
             http_response_code(500);
             echo json_encode(['error' => 'Erro ao atualizar receituário: ' . $e->getMessage()]);
             exit;

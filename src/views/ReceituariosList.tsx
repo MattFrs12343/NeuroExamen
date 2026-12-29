@@ -1,3 +1,5 @@
+import { PatientDocumentCards } from './PatientHistory';
+import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -29,9 +31,13 @@ const formatDateDisplay = (iso?: string | null): string | undefined => {
 export const ReceituariosList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    receituarios, setCurrentView, triggerDirectPrintReceituario, triggerSignAndPrint,
+    receituarios, patients, setDraftReceituarioPatientId, setCurrentView, triggerDirectPrintReceituario, triggerSignAndPrint,
     deleteReceituario, setActiveReceituarioForEdit,
   } = useApp();
+
+  const [timeline, setTimeline] = useState(true);
+  const [historyPatientId, setHistoryPatientId] = useState('');
+  const historyPatient = patients.find(item => item.id === historyPatientId);
 
   const [filterPatient,  setFilterPatient]  = useState('');
   const [filterStart,    setFilterStart]    = useState('');
@@ -54,6 +60,7 @@ export const ReceituariosList: React.FC = () => {
   };
 
   const filtered = useMemo(() => receituarios.filter(r => {
+    if (historyPatientId && r.patientId !== historyPatientId) return false;
     if (appliedPatient.trim()) {
       const q = normalizeSearchText(appliedPatient);
       if (!normalizeSearchText(r.patientName).includes(q)) return false;
@@ -61,7 +68,7 @@ export const ReceituariosList: React.FC = () => {
     if (appliedStart && (!r.date || r.date < appliedStart)) return false;
     if (appliedEnd   && (!r.date || r.date > appliedEnd))   return false;
     return true;
-  }), [receituarios, appliedPatient, appliedStart, appliedEnd]);
+  }), [receituarios, historyPatientId, appliedPatient, appliedStart, appliedEnd]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage   = Math.min(currentPage, totalPages);
@@ -133,13 +140,27 @@ export const ReceituariosList: React.FC = () => {
           <p className="text-sm text-slate-500 mt-1">{t('receituarios_subtitle')}</p>
         </div>
         <Button
-          onClick={() => { setActiveReceituarioForEdit(null); setCurrentView('new-receituario'); }}
+          onClick={() => { setDraftReceituarioPatientId(historyPatientId); setActiveReceituarioForEdit(null); setCurrentView('new-receituario'); }}
           className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
           <PlusCircle size={16} strokeWidth={2} />
           {t('receituarios_new_btn')}
         </Button>
       </div>
+
+      <RecipePatientSearch patients={patients} compactSelected={timeline} selected={historyPatient} onSelect={id => {
+        setHistoryPatientId(id);
+        setCurrentPage(1);
+        setTimeline(true);
+      }} />
+      {historyPatient && <div className="flex justify-end">
+        <Button type="button" variant="outline" size="sm" onClick={() => setTimeline(value => !value)}>
+          {t(timeline ? 'history_list_view' : 'history_timeline_view')}
+        </Button>
+      </div>}
+      {historyPatient && timeline ? (
+        <PatientDocumentCards key={historyPatient.id} patientId={historyPatient.id} origin="receituarios" embedded />
+      ) : <>
 
       {/* ── Filters ─────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
@@ -503,6 +524,7 @@ export const ReceituariosList: React.FC = () => {
         }}
         onClose={() => { if (!signingId) setPrintTarget(null); }}
       />
+          </>}
     </div>
   );
 };

@@ -1,3 +1,5 @@
+import AppBar from '@mui/material/AppBar';
+import IconButton from '@mui/material/IconButton';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -15,6 +17,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
   const [showLang, setShowLang] = useState(false);
 
   const viewTitle: Record<string, { label: string; sub?: string }> = {
+    'patient-history': { label: t('history_title') },
     dashboard:   { label: t('nav_dashboard'),     sub: t('nav_dashboard_subtitle') },
     orders:      { label: t('nav_orders'),        sub: 'Gestión de pedidos médicos' },
     'new-order': { label: t('new_order_title'),   sub: 'Solicitud de exámenes neurológicos' },
@@ -44,17 +47,17 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
   const currentLang = langs.find(l => l.code === i18n.language) ?? langs[0];
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/[0.06] bg-white/70 px-4 backdrop-blur-sm backdrop-saturate-150 sm:px-6 lg:px-8 no-print">
+    <AppBar position="sticky" color="inherit" elevation={0} className="admin-header no-print">
 
       {/* Left: hamburger + breadcrumb */}
       <div className="flex items-center gap-3 min-w-0">
-        <button
+        <IconButton
           onClick={onMenuToggle}
-          className="lg:hidden -ml-1 inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-black/[0.04] active:bg-black/[0.06] transition-colors"
+          className="admin-menu-toggle"
           aria-label="Menú"
         >
-          <Menu size={18} />
-        </button>
+          <Menu size={20} />
+        </IconButton>
 
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[13px]">
@@ -180,6 +183,6 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
           )}
         </div>
       </div>
-    </header>
+    </AppBar>
   );
 };

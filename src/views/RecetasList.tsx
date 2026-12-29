@@ -1,3 +1,4 @@
+import { PatientDocumentCards } from './PatientHistory';
 import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useRecipeHistory } from '../lib/useRecipeHistory';
 import { useState, useMemo } from 'react';
@@ -27,6 +28,8 @@ export const RecetasList: React.FC = () => {
   const { t } = useTranslation();
   const { recetas, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, isOnline, setCurrentView, triggerDirectPrintReceta, triggerSignAndPrint, deleteReceta, setActiveRecetaForEdit, updateReceta } = useApp();
 
+  const [timeline, setTimeline] = useState(true);
+
   const [filterStart,    setFilterStart]    = useState('');
   const [filterEnd,      setFilterEnd]      = useState('');
   const [appliedStart,   setAppliedStart]   = useState('');
@@ -47,8 +50,8 @@ export const RecetasList: React.FC = () => {
   };
 
   const patient = patients.find(item => item.id === recipeHistoryPatientId);
-  const history = useRecipeHistory(patient?.id, recetas, isOnline, fetchPatientRecetas);
-  const filtered = history.rows.filter(r => r.patientId === patient?.id
+  const history = useRecipeHistory(timeline ? undefined : patient?.id, recetas, isOnline, fetchPatientRecetas);
+  const filtered = (patient ? history.rows : recetas).filter(r => (!patient || r.patientId === patient.id)
     && (!appliedStart || !!r.date && r.date >= appliedStart)
     && (!appliedEnd || !!r.date && r.date <= appliedEnd))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }));
@@ -121,7 +124,7 @@ export const RecetasList: React.FC = () => {
           <p className="text-sm text-slate-500 mt-1">{t('recetas_subtitle')}</p>
         </div>
         <Button
-          disabled={!patient}
+          type="button"
           onClick={() => { setActiveRecetaForEdit(null); setCurrentView('new-receta'); }}
           className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
@@ -130,10 +133,20 @@ export const RecetasList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} selected={patient} onSelect={id => {
+      <RecipePatientSearch patients={patients} compactSelected={timeline} selected={patient} onSelect={id => {
         setRecipeHistoryPatientId(id);
+        setTimeline(true);
         setCurrentPage(1);
       }} />
+
+      {patient && <div className="flex justify-end">
+        <Button type="button" variant="outline" size="sm" onClick={() => setTimeline(value => !value)}>
+          {t(timeline ? 'history_list_view' : 'history_timeline_view')}
+        </Button>
+      </div>}
+      {patient && timeline ? (
+        <PatientDocumentCards key={patient.id} patientId={patient.id} origin="recetas" embedded />
+      ) : <>
       {history.loading && <p role="status" className="text-sm text-slate-600">{t('loading')}</p>}
       {history.failed && (
         <div role="alert" className="text-sm text-slate-600">
@@ -141,7 +154,7 @@ export const RecetasList: React.FC = () => {
           <Button variant="ghost" size="sm" onClick={history.retry}>{t('ord_page_retry')}</Button>
         </div>
       )}
-      {patient && !history.loading && !history.failed && (
+      {!history.loading && !history.failed && (
       <>
       {/* ── Filters ─────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
@@ -204,7 +217,7 @@ export const RecetasList: React.FC = () => {
                         <Pill size={24} className="text-slate-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-600">{t('recipe_history_empty')}</p>
+                        <p className="text-sm font-semibold text-slate-600">{t(patient ? 'recipe_history_empty' : 'recipe_list_empty')}</p>
                         <p className="text-xs text-slate-400 mt-0.5">Ajusta los filtros o crea una nueva receta</p>
                       </div>
                     </div>
@@ -309,7 +322,7 @@ export const RecetasList: React.FC = () => {
                   <Pill size={24} className="text-slate-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-600">{t('recipe_history_empty')}</p>
+                  <p className="text-sm font-semibold text-slate-600">{t(patient ? 'recipe_history_empty' : 'recipe_list_empty')}</p>
                   <p className="text-xs text-slate-400 mt-0.5">Ajusta los filtros o crea una nueva receta</p>
                 </div>
               </div>
@@ -554,7 +567,8 @@ title={t('receta_med_modal_title')}
          }}
          onClose={() => { if (!signingId) setPrintTarget(null); }}
        />
-     </div>
+           </>}
+    </div>
    );
  };
 

@@ -6,7 +6,7 @@ export function ChatGptShortcut({ sidebarOpen }: { sidebarOpen: boolean }) {
   const label = t('open_chatgpt');
 
   return (
-    <div className={`no-print z-20 flex shrink-0 justify-end bg-[#F7F8FA] pr-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:fixed lg:right-0 lg:bottom-3 lg:bg-transparent lg:py-0 ${sidebarOpen ? 'invisible lg:visible' : ''}`}>
+    <div className={`no-print z-20 flex shrink-0 justify-end bg-[#edf2f7] pr-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:fixed lg:right-0 lg:bottom-3 lg:bg-transparent lg:py-0 ${sidebarOpen ? 'invisible lg:visible' : ''}`}>
       <a
         href="https://chatgpt.com/"
         target="_blank"

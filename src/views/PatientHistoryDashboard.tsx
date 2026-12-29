@@ -43,7 +43,7 @@ export function PatientHistoryDashboard() {
   const history = new Map<string, HistoryEntry>();
   const unmatched: HistoryDocument[] = [];
 
-  function add<T extends { id: string; patientName?: string; patientId?: string; patientIdentityCard?: string }>(
+  function add<T extends { id: string; patientName?: string; patientId?: string | null; patientIdentityCard?: string }>(
     items: T[],
     label: string,
     viewType: ViewType,
@@ -89,7 +89,11 @@ export function PatientHistoryDashboard() {
   add(app.encaminhamentos, 'nav_encaminhamentos', 'new-encaminhamento', app.setActiveEncaminhamentoForEdit, item => item.date);
   add(app.formulaLeites, 'nav_formula_leite', 'new-formula-leite', app.setActiveFormulaLeiteForEdit, item => item.footerDate || item.firstConsultDate);
 
-  const byDate = (a: HistoryDocument, b: HistoryDocument) => (b.date ?? '').localeCompare(a.date ?? '');
+  for (const patient of app.patients) {
+    if (!history.has(patient.id)) history.set(patient.id, { name: patient.name, documents: [] });
+  }
+
+  const byDate = (a?: HistoryDocument, b?: HistoryDocument) => (b?.date ?? '').localeCompare(a?.date ?? '');
   for (const entry of history.values()) entry.documents.sort(byDate);
   unmatched.sort(byDate);
 
@@ -163,14 +167,14 @@ export function PatientHistoryDashboard() {
               {visibleRows.map(([id, entry]) => (
                 <li key={id}>
                   <button type="button" className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary active:bg-slate-100 motion-reduce:transition-none sm:gap-4 sm:px-6"
-                    aria-label={view + " - " + entry.name} onClick={() => setSelected(id)}>
+                    aria-label={view + " - " + entry.name} onClick={() => app.openPatientHistory(id, 'dashboard')}>
                     <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                       {entry.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase(language)}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-sm font-semibold text-slate-900">{entry.name}</span>
                       <span className="mt-0.5 block text-xs tabular-nums text-slate-600">
-                        {t('history_latest')} {formatDate(entry.documents[0].date)}
+                        {t('history_latest')} {formatDate(entry.documents[0]?.date)}
                       </span>
                     </span>
                     <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs tabular-nums text-slate-700">

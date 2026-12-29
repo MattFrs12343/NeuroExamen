@@ -24,7 +24,7 @@ const todayLocalStr = () => {
 export const Receituario: React.FC = () => {
   const { t } = useTranslation();
   const {
-    setCurrentView, clinicProfiles, setLastClinicName, lastClinicName, patients,
+    setCurrentView, clinicProfiles, setLastClinicName, lastClinicName, patients, draftReceituarioPatientId, setDraftReceituarioPatientId,
     triggerDirectPrintReceituario, triggerSignAndPrint, addReceituario,
     activeReceituarioForEdit, setActiveReceituarioForEdit, updateReceituario,
   } = useApp();
@@ -33,9 +33,12 @@ export const Receituario: React.FC = () => {
 
   const [clinicName, setClinicName] = useState(lastClinicName); // global shared
   const [content, setContent] = useState('');
-  const [patientName, setPatientName] = useState('');
-  const [patientAge, setPatientAge] = useState('');
-  const [patientAddress, setPatientAddress] = useState('');
+  const draftPatient = !isEdit ? patients.find(p => p.id === draftReceituarioPatientId) : undefined;
+  const [patientId, setPatientId] = useState<string | null>(draftPatient?.id ?? null);
+  const [patientName, setPatientName] = useState(draftPatient?.name ?? '');
+  const [patientAge, setPatientAge] = useState(draftPatient?.age?.toString() ?? '');
+  const [patientAddress, setPatientAddress] = useState(draftPatient?.address ?? '');
+  useEffect(() => { setDraftReceituarioPatientId(''); }, [setDraftReceituarioPatientId]);
   const [patientPhone, setPatientPhone] = useState('');
   const [showPatDrop, setShowPatDrop] = useState(false);
   const [date, setDate] = useState(() => todayLocalStr());
@@ -51,6 +54,7 @@ export const Receituario: React.FC = () => {
     setClinicName(activeReceituarioForEdit.clinicName || '');
     setContent(activeReceituarioForEdit.content || '');
     setPatientName(activeReceituarioForEdit.patientName || '');
+    setPatientId(activeReceituarioForEdit.patientId ?? null);
     setPatientAge(activeReceituarioForEdit.patientAge || '');
     setPatientAddress(activeReceituarioForEdit.patientAddress || '');
     setPatientPhone(activeReceituarioForEdit.patientPhone || '');
@@ -59,10 +63,6 @@ export const Receituario: React.FC = () => {
 
   const profile = useMemo(() => findClinicProfile(clinicProfiles, clinicName), [clinicProfiles, clinicName]);
 
-  // Sugerencias de pacientes ya registrados en la base — el receituário no
-  // vincula un patientId real (sigue siendo texto libre, sin ficha ni
-  // historial), pero buscar contra los pacientes existentes evita errores
-  // de tipeo y reutiliza nombres ya cargados.
   const filteredPatients = useMemo(() => {
     if (!patientName.trim()) return [];
     const q = normalizeClinicKey(patientName);
@@ -79,6 +79,7 @@ export const Receituario: React.FC = () => {
   };
 
   const patientData = {
+    patientId,
     patientName: patientName.trim() || undefined,
     patientAge: patientAge.trim() || undefined,
     patientAddress: patientAddress.trim() || undefined,
@@ -97,6 +98,7 @@ export const Receituario: React.FC = () => {
 
     setContent('');
     setPatientName('');
+    setPatientId(null);
     setPatientAge('');
     setPatientAddress('');
     setPatientPhone('');
@@ -258,7 +260,7 @@ export const Receituario: React.FC = () => {
                       <input
                         type="text"
                         value={patientName}
-                        onChange={e => { setPatientName(e.target.value.toLocaleUpperCase()); setShowPatDrop(true); }}
+                        onChange={e => { setPatientName(e.target.value.toLocaleUpperCase()); setPatientId(null); setShowPatDrop(true); }}
                         onFocus={() => { if (patientName.trim()) setShowPatDrop(true); }}
                         onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                         placeholder={t('receituario_patient_name_placeholder')}
@@ -268,7 +270,7 @@ export const Receituario: React.FC = () => {
                       />
                       {patientName && (
                         <button type="button"
-                          onMouseDown={e => { e.preventDefault(); setPatientName(''); setShowPatDrop(false); }}
+                          onMouseDown={e => { e.preventDefault(); setPatientName(''); setPatientId(null); setShowPatDrop(false); }}
                           className="absolute right-0 text-slate-400 hover:text-slate-600">
                           <X size={13} />
                         </button>
@@ -282,6 +284,7 @@ export const Receituario: React.FC = () => {
                             onMouseDown={e => {
                               e.preventDefault();
                               setPatientName(p.name);
+                              setPatientId(p.id);
                               if (p.age != null && p.age !== ('' as any)) setPatientAge(String(p.age));
                               if (p.address) setPatientAddress(p.address);
                               setShowPatDrop(false);
