@@ -2,10 +2,6 @@
   .chatgpt-shortcut {
     @apply border-slate-600 bg-slate-800 text-white hover:bg-slate-700 focus-visible:outline-sky-300;
   }
-
-  .chatgpt-shortcut > span {
-    @apply bg-white text-slate-900;
-  }
 }
 
 /* Administrative chrome and shared screen surfaces. */

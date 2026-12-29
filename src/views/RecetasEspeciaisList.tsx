@@ -162,7 +162,7 @@ export const RecetasEspeciaisList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} compactSelected={timeline} selected={patient} onSelect={id => {
+      <RecipePatientSearch patients={patients} newDocumentLabel={t('recetas_especiais_new_btn')} compactSelected={timeline} selected={patient} onSelect={id => {
         setRecipeHistoryPatientId(id);
         setTimeline(true);
         setCurrentPage(1);

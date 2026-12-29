@@ -148,7 +148,7 @@ export const ReceituariosList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} compactSelected={timeline} selected={historyPatient} onSelect={id => {
+      <RecipePatientSearch patients={patients} newDocumentLabel={t('receituarios_new_btn')} compactSelected={timeline} selected={historyPatient} onSelect={id => {
         setHistoryPatientId(id);
         setCurrentPage(1);
         setTimeline(true);

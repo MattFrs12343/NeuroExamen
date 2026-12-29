@@ -25,6 +25,9 @@ const resources = {
       history_unlinked: "Documentos sin paciente vinculado",
       // General
       open_chatgpt: "Abrir ChatGPT",
+      chatgpt_new_tab: "Abre en otra pestaña",
+      recipe_back_to_patients: "Volver a la lista de pacientes",
+      recipe_new_patient_hint: "Para registrar a un paciente nuevo, vuelve a la lista y pulsa «{{action}}».",
       logout: "Cerrar Sesión",
       system: "Sistema",
       loading: "Ingresando...",
@@ -741,6 +744,9 @@ const resources = {
       history_unlinked: "Documentos sem paciente vinculado",
       // General
       open_chatgpt: "Abrir ChatGPT",
+      chatgpt_new_tab: "Abre em outra aba",
+      recipe_back_to_patients: "Voltar à lista de pacientes",
+      recipe_new_patient_hint: "Para cadastrar um novo paciente, volte à lista e toque em «{{action}}».",
       logout: "Sair",
       system: "Sistema",
       loading: "Entrando...",
@@ -1460,6 +1466,9 @@ const resources = {
       history_unlinked: "Documents without a linked patient",
       // General
       open_chatgpt: "Open ChatGPT",
+      chatgpt_new_tab: "Opens in a new tab",
+      recipe_back_to_patients: "Back to the patient list",
+      recipe_new_patient_hint: "To register a new patient, go back to the list and choose “{{action}}”.",
       logout: "Log Out",
       system: "System",
       loading: "Signing in...",

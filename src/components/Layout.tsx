@@ -31,7 +31,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [&>header]:shrink-0 lg:overflow-visible lg:pl-60">
         <Header onMenuToggle={() => setSidebarOpen(true)} />
-        <div className="flex flex-1 lg:pr-16">
+        <div className="flex flex-1 lg:pr-40">
           <main className="admin-content uppercase-form-values min-w-0 flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fade-in no-print">
             {children}
           </main>
