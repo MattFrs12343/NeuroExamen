@@ -1,3 +1,4 @@
+import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ChevronRight, Search, Users, FileText } from 'lucide-react';
@@ -122,10 +123,10 @@ export function PatientHistoryDashboard() {
         </Button>
       )}
       {!detail && (
-        <div className="space-y-2 rounded-xl border border-[#1e4a5c]/30 bg-white px-4 py-4 shadow-sm sm:px-5">
+        <DocumentSearchFilters patientControl={
           <PatientSearchField id="panel-patient-search" type="search" placeholder={t('new_order_pat_search')}
             value={query} onChange={value => { setQuery(value); setPage(1); }} />
-        </div>
+        } />
       )}
       <div className="overflow-hidden rounded-[1.5rem] border border-slate-200/80 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-slate-100 px-5 py-5 sm:px-6">

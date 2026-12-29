@@ -1,4 +1,3 @@
-import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { PatientDocumentCards } from './PatientHistory';
 import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useState, useMemo } from 'react';
@@ -145,7 +144,15 @@ export const ReceituariosList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} newDocumentLabel={t('receituarios_new_btn')} selected={historyPatient} onSelect={id => {
+      <RecipePatientSearch patients={patients}
+        filters={{
+          start: { value: filterStart, onChange: setFilterStart },
+          end: { value: filterEnd, onChange: setFilterEnd },
+          onApply: applyFilters,
+          onClear: clearFilters,
+        }}
+        listQuery={{ value: filterPatient, onChange: setFilterPatient }}
+        newDocumentLabel={t('receituarios_new_btn')} selected={historyPatient} onSelect={id => {
         setHistoryPatientId(id);
         setCurrentPage(1);
       }} onNewPatient={() => {
@@ -157,14 +164,6 @@ export const ReceituariosList: React.FC = () => {
       {historyPatient ? (
         <PatientDocumentCards key={historyPatient.id} patientId={historyPatient.id} origin="receituarios" embedded />
       ) : <>
-
-      <DocumentSearchFilters
-        patient={{ value: filterPatient, onChange: setFilterPatient }}
-        start={{ value: filterStart, onChange: setFilterStart }}
-        end={{ value: filterEnd, onChange: setFilterEnd }}
-        onApply={applyFilters}
-        onClear={clearFilters}
-      />
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">

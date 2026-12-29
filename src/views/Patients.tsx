@@ -1,3 +1,4 @@
+import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -112,7 +113,7 @@ export const Patients: React.FC = () => {
       {/* ── Search + counter ──────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <div className="w-full sm:max-w-sm sm:flex-1">
-          <PatientSearchField value={query} onChange={setQuery} placeholder={t('pat_search_placeholder')} />
+          <DocumentSearchFilters patientControl={<PatientSearchField value={query} onChange={setQuery} placeholder={t('pat_search_placeholder')} />} />
         </div>
         <div className="flex w-fit items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-premium">
           <Users size={15} className="text-slate-400" />

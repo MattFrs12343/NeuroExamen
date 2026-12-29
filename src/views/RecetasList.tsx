@@ -1,4 +1,3 @@
-import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { PatientDocumentCards } from './PatientHistory';
 import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useState, useMemo } from 'react';
@@ -127,7 +126,14 @@ export const RecetasList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} newDocumentLabel={t('recetas_new_btn')} selected={patient} onSelect={id => {
+      <RecipePatientSearch patients={patients}
+        filters={{
+          start: { value: filterStart, onChange: setFilterStart },
+          end: { value: filterEnd, onChange: setFilterEnd },
+          onApply: applyFilters,
+          onClear: clearFilters,
+        }}
+        newDocumentLabel={t('recetas_new_btn')} selected={patient} onSelect={id => {
         setRecipeHistoryPatientId(id);
         setCurrentPage(1);
       }} onNewPatient={() => {
@@ -139,13 +145,6 @@ export const RecetasList: React.FC = () => {
       {patient ? (
         <PatientDocumentCards key={patient.id} patientId={patient.id} origin="recetas" embedded />
       ) : <>
-      <DocumentSearchFilters
-        start={{ value: filterStart, onChange: setFilterStart }}
-        end={{ value: filterEnd, onChange: setFilterEnd }}
-        onApply={applyFilters}
-        onClear={clearFilters}
-      />
-
       {/* ── Table ──────────────────────────────────────────────────────── */}
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
