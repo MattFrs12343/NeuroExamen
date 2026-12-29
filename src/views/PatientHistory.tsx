@@ -59,7 +59,6 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
   const { t, i18n } = useTranslation();
   const patient = app.patients.find(row => row.id === patientId)!;
   const [category, setCategory] = useState<Category | 'all'>(origin === 'dashboard' ? 'all' : origin);
-  const [author, setAuthor] = useState('');
   const [page, setPage] = useState(1);
   const [printError, setPrintError] = useState(false);
   const normal = useRecipeHistory(!embedded || origin === 'recetas' ? patientId : undefined, app.recetas, app.isOnline, app.fetchPatientRecetas);
@@ -102,10 +101,7 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
   add(app.formulaLeites.filter(matches), 'formula-leite', 'new-formula-leite', app.setActiveFormulaLeiteForEdit, app.triggerDirectPrintFormulaLeite,
     row => row.footerDate || row.firstConsultDate, row => richTextToPlain(row.solicitation));
 
-  const categoryRecords = records.filter(record => category === 'all' || record.category === category);
-  const authors = [...new Set(categoryRecords.map(record => record.createdBy).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, i18n.language));
-  const filtered = categoryRecords.filter(record => !author || record.createdBy === author);
+  const filtered = records.filter(record => category === 'all' || record.category === category);
   const options = [
     { value: 'all' as const, label: t('history_documents'), count: records.length },
     ...categories.map(([value, label]) => ({
@@ -120,7 +116,7 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
     category === 'all' || category === 'recetas-especiais' ? controlled : null].filter(item => item !== null);
   const loading = checks.some(item => item.loading);
   const failed = checks.filter(item => item.failed);
-  const selectCategory = (next: Category | 'all') => { setCategory(next); setAuthor(''); setPage(1); };
+  const selectCategory = (next: Category | 'all') => { setCategory(next); setPage(1); };
   const addNew = category === 'recetas'
     ? { label: t('recetas_new_btn'), view: 'new-receta' as const, clear: () => app.setActiveRecetaForEdit(null) }
     : category === 'recetas-especiais'
@@ -173,14 +169,6 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
               app.setCurrentView(addNew.view);
             }}><Plus size={15} />{addNew.label}</Button>}
           </Paper>}
-          {authors.length > 1 && <div className="flex justify-end">
-            <select aria-label={t('history_professional')} value={author}
-              onChange={event => { setAuthor(event.target.value); setPage(1); }}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 sm:max-w-64">
-              <option value="">{t('history_all_professionals')}</option>
-              {authors.map(name => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>}
           {loading && <p role="status" className="text-sm text-slate-600">{t('loading')}</p>}
           {failed.length > 0 && <div role="alert" className="text-sm text-red-700">{t('recipe_history_load_error')}{' '}
             <Button type="button" variant="ghost" onClick={() => failed.forEach(item => item.retry())}>{t('ord_page_retry')}</Button>

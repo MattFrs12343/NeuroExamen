@@ -162,6 +162,11 @@ export const RecetasEspeciaisList: React.FC = () => {
       <RecipePatientSearch patients={patients} newDocumentLabel={t('recetas_especiais_new_btn')} selected={patient} onSelect={id => {
         setRecipeHistoryPatientId(id);
         setCurrentPage(1);
+      }} onNewPatient={() => {
+        setRecipeHistoryPatientId('');
+        setActiveRecetaEspecialForEdit(null);
+        setRecetaEspecialTemplate(null);
+        setCurrentView('new-receta-especial');
       }} />
 
       {patient ? (

@@ -1,6 +1,6 @@
 import Paper from '@mui/material/Paper';
 import { Button } from './ui/button';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, Search, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Patient } from '../types';
@@ -11,10 +11,11 @@ interface RecipePatientSearchProps {
   patients: Patient[];
   selected?: Patient;
   newDocumentLabel: string;
+  onNewPatient: () => void;
   onSelect: (id: string) => void;
 }
 
-export function RecipePatientSearch({ patients, selected, newDocumentLabel, onSelect }: RecipePatientSearchProps) {
+export function RecipePatientSearch({ patients, selected, newDocumentLabel, onNewPatient, onSelect }: RecipePatientSearchProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const name = normalizeSearchText(query.trim());
@@ -45,13 +46,16 @@ export function RecipePatientSearch({ patients, selected, newDocumentLabel, onSe
         </ul>
       ) : null)}
       {selected && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-3">
+        <div className="grid gap-2 border-t border-slate-200 pt-3 sm:flex sm:flex-wrap">
           <Button type="button" variant="outline" className="min-h-11 max-w-full whitespace-normal text-left text-primary"
             onClick={() => { setQuery(''); onSelect(''); }}>
             <ArrowLeft size={18} className="shrink-0" aria-hidden="true" />
             {t('recipe_back_to_patients')}
           </Button>
-          <p className="min-w-0 flex-1 basis-64 text-sm leading-relaxed text-slate-600">{t('recipe_new_patient_hint', { action: newDocumentLabel })}</p>
+          <Button type="button" className="min-h-11 max-w-full whitespace-normal text-left" onClick={onNewPatient}>
+            <UserPlus size={18} className="shrink-0" aria-hidden="true" />
+            {t('recipe_new_patient_action', { action: newDocumentLabel })}
+          </Button>
         </div>
       )}
     </Paper>

@@ -132,6 +132,10 @@ export const RecetasList: React.FC = () => {
       <RecipePatientSearch patients={patients} newDocumentLabel={t('recetas_new_btn')} selected={patient} onSelect={id => {
         setRecipeHistoryPatientId(id);
         setCurrentPage(1);
+      }} onNewPatient={() => {
+        setRecipeHistoryPatientId('');
+        setActiveRecetaForEdit(null);
+        setCurrentView('new-receta');
       }} />
 
       {patient ? (

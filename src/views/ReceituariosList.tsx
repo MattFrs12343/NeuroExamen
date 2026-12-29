@@ -150,6 +150,11 @@ export const ReceituariosList: React.FC = () => {
       <RecipePatientSearch patients={patients} newDocumentLabel={t('receituarios_new_btn')} selected={historyPatient} onSelect={id => {
         setHistoryPatientId(id);
         setCurrentPage(1);
+      }} onNewPatient={() => {
+        setHistoryPatientId('');
+        setDraftReceituarioPatientId('');
+        setActiveReceituarioForEdit(null);
+        setCurrentView('new-receituario');
       }} />
       {historyPatient ? (
         <PatientDocumentCards key={historyPatient.id} patientId={historyPatient.id} origin="receituarios" embedded />
