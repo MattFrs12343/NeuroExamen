@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -19,8 +20,37 @@ $patientId = ($lastPart !== 'patients' && $lastPart !== 'index.php') ? $lastPart
 // GET /api/patients
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$patientId) {
-    $stmt = $pdo->query('SELECT id, name, identity_card AS identityCard, age, origin, address FROM patients ORDER BY name ASC');
-    echo json_encode($stmt->fetchAll());
+    $params     = $_GET;
+    $pagination = pagination_request($params);
+    $where      = ['1=1'];
+    $bind       = [];
+
+    $search = trim(is_string($params['patient'] ?? $params['search'] ?? null) ? ($params['patient'] ?? $params['search']) : '');
+    if ($search !== '') {
+        $where[] = "(name LIKE ? ESCAPE '!' OR identity_card LIKE ? ESCAPE '!')";
+        $like    = '%' . strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        $bind[]  = $like;
+        $bind[]  = $like;
+    }
+
+    $from = ' FROM patients WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
+    }
+
+    $sql = 'SELECT id, name, identity_card AS identityCard, age, origin, address'
+        . $from . ' ORDER BY name ASC, id ASC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($bind);
+    $rows = $stmt->fetchAll();
+
+    echo json_encode($pagination ? pagination_response($rows, $total, $window) : $rows);
     exit;
 }
 
@@ -29,7 +59,7 @@ if ($method === 'GET' && !$patientId) {
 // ------------------------------------------------------------------
 if ($method === 'POST') {
     $body         = json_decode(file_get_contents('php://input'), true) ?? [];
-    $name         = trim($body['name']         ?? '');
+    $name         = mb_strtoupper(trim($body['name'] ?? ''), 'UTF-8');
     $identityCard = trim($body['identityCard'] ?? '');
     $age          = isset($body['age']) && $body['age'] !== '' ? (int)$body['age'] : null;
     $origin       = in_array($body['origin'] ?? null, ['neuromobius', 'neuroisbe'], true)
@@ -49,11 +79,22 @@ if ($method === 'POST') {
         ? null : $identityCard;
 
     if ($identityCard !== null) {
-        $stmt = $pdo->prepare('SELECT id FROM patients WHERE identity_card = ?');
+        $stmt = $pdo->prepare('SELECT id, name, identity_card, age, origin, address FROM patients WHERE identity_card = ?');
         $stmt->execute([$identityCard]);
-        if ($stmt->fetch()) {
-            http_response_code(400);
-            echo json_encode(['error' => 'Ya existe un paciente con ese documento.']);
+        $existing = $stmt->fetch();
+        if ($existing) {
+            // El documento ya existe: no es un error. Devolvemos el paciente
+            // existente (200) para que el formulario que se estaba guardando
+            // lo reutilice en vez de mostrar "Ya existe un paciente...".
+            http_response_code(200);
+            echo json_encode([
+                'id'           => $existing['id'],
+                'name'         => $existing['name'],
+                'identityCard' => $existing['identity_card'],
+                'age'          => $existing['age'] !== null ? (int)$existing['age'] : null,
+                'origin'       => $existing['origin'],
+                'address'      => $existing['address'],
+            ]);
             exit;
         }
     }
@@ -79,7 +120,7 @@ if ($method === 'POST') {
 // ------------------------------------------------------------------
 if ($method === 'PUT' && $patientId) {
     $body         = json_decode(file_get_contents('php://input'), true) ?? [];
-    $name         = trim($body['name']         ?? '');
+    $name         = mb_strtoupper(trim($body['name'] ?? ''), 'UTF-8');
     $identityCard = trim($body['identityCard'] ?? '');
     $age          = isset($body['age']) && $body['age'] !== '' ? (int)$body['age'] : null;
     $address      = trim($body['address'] ?? '');

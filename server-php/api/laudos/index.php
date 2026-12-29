@@ -14,6 +14,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/laudoConclusoes.php';
+require_once __DIR__ . '/../../lib/pagination.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -48,6 +49,14 @@ function snapshotConclusaoOpcoes($opcoes): ?string {
     return json_encode(laudo_conclusoes_parse(json_encode($opcoes)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
+function applyLaudoMode(array &$data, string $mode): void {
+    if ($mode !== 'livre') return;
+    $data['tituloTipo'] = 'medico';
+    foreach (['cids', 'diagnostico', 'conclusao', 'conclusaoOpcoes', 'afastamentoDias', 'observacoes'] as $field) {
+        $data[$field] = null;
+    }
+}
+
 function formatLaudo(array $row): array {
     return [
         'id'                    => $row['id'],
@@ -72,6 +81,7 @@ function formatLaudo(array $row): array {
         'doctorName'            => $row['doctor_name']            ?: null,
         'doctorCrm'             => $row['doctor_crm']             ?: null,
         'templateId'            => $row['template_id']            ?: null,
+        'modalidade'            => $row['modalidade'] ?? 'estruturado',
         'tituloTipo'            => $row['titulo_tipo']             ?: 'pericial',
         'createdBy'             => $row['user_name'],
         'token'                 => $row['token']                  ?: null,
@@ -84,13 +94,19 @@ function formatLaudo(array $row): array {
 // GET /api/laudos — listado, con filtros opcionales
 // ------------------------------------------------------------------
 if ($method === 'GET' && !$laudoId) {
-    $params = $_GET;
-    $where  = ['1=1'];
-    $bind   = [];
+    $params     = $_GET;
+    $where      = ['1=1'];
+    $pagination = pagination_request($params);
+    $bind       = [];
 
+    $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    if ($patientId !== '') {
+        $where[] = 'l.patient_id = ?';
+        $bind[]  = $patientId;
+    }
     if (!empty($params['patient'])) {
-        $where[] = 'l.patient_name LIKE ?';
-        $bind[]  = '%' . $params['patient'] . '%';
+        $where[] = "l.patient_name LIKE ? ESCAPE '!'";
+        $bind[]  = '%' . strtr((string) $params['patient'], ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
     }
     if (!empty($params['startDate'])) {
         $where[] = 'l.date >= ?';
@@ -101,18 +117,31 @@ if ($method === 'GET' && !$laudoId) {
         $bind[]  = $params['endDate'];
     }
 
-    $sql = '
-        SELECT l.*, u.name AS user_name
-        FROM laudos l
+    $from = ' FROM laudos l
         JOIN users u ON u.id = l.user_id
-        WHERE ' . implode(' AND ', $where) . '
-        ORDER BY l.created_at DESC
-    ';
+        WHERE ' . implode(' AND ', $where);
+    if ($pagination) {
+        $count = $pdo->prepare('SELECT COUNT(*)' . $from);
+        $count->execute($bind);
+        $total  = (int) $count->fetchColumn();
+        $window = pagination_window($pagination, $total);
+    }
+
+    // l.* mantiene compatibilidad con bases a las que les falte alguna
+    // migración de columnas opcionales (formatLaudo ya tolera nulls).
+    $sql = '
+        SELECT l.*, u.name AS user_name'
+        . $from . '
+        ORDER BY l.created_at DESC, l.id DESC';
+    if ($pagination) {
+        $sql .= ' LIMIT ' . $window['pageSize'] . ' OFFSET ' . $window['offset'];
+    }
     $stmt = $pdo->prepare($sql);
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
-    echo json_encode(array_map('formatLaudo', $rows));
+    $result = array_map('formatLaudo', $rows);
+    echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }
 
@@ -135,15 +164,19 @@ if ($method === 'POST') {
     foreach ($fields as $f) {
         $data[$f] = $body[$f] ?? null;
     }
-    $data['narrative'] = trim((string)($data['narrative'] ?? ''));
+    $data['narrative'] = (string) ($data['narrative'] ?? '');
+    $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
+    $mode = ($body['modalidade'] ?? null) === 'livre' ? 'livre' : 'estruturado';
+    applyLaudoMode($data, $mode);
+    if ($mode === 'estruturado') $data['narrative'] = trim($data['narrative']);
 
-    if ($data['narrative'] === '') {
+    if (trim($data['narrative']) === '') {
         http_response_code(400);
         echo json_encode(['error' => 'A narrativa clínica do laudo é obrigatória.']);
         exit;
     }
-    if (empty($data['patientName'])) {
+    if ($data['patientName'] === '') {
         http_response_code(400);
         echo json_encode(['error' => 'O nome do paciente é obrigatório.']);
         exit;
@@ -167,8 +200,8 @@ if ($method === 'POST') {
                 patient_birth_date, patient_phone, orgao, date, local, narrative,
                 cids, diagnostico, conclusao, conclusao_opcoes, afastamento_dias, observacoes,
                 clinic_name, clinic_address, clinic_phone,
-                doctor_name, doctor_crm, template_id, titulo_tipo
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                doctor_name, doctor_crm, template_id, titulo_tipo, modalidade
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $newId, $userId,
@@ -194,6 +227,7 @@ if ($method === 'POST') {
             $data['doctorCrm'],
             $data['templateId'],
             $data['tituloTipo'],
+            $mode,
         ]);
 
         $pdo->commit();
@@ -237,15 +271,27 @@ if ($method === 'PUT' && $laudoId) {
     foreach ($fields as $f) {
         $data[$f] = $body[$f] ?? null;
     }
-    $data['narrative'] = trim((string)($data['narrative'] ?? ''));
+    $data['narrative'] = (string) ($data['narrative'] ?? '');
+    $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
+    // Keep the mode of the stored report, including updates from older clients.
+    $existing = $pdo->prepare('SELECT modalidade FROM laudos WHERE id = ?');
+    $existing->execute([$laudoId]);
+    $mode = $existing->fetchColumn();
+    if ($mode === false) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Laudo não encontrado.']);
+        exit;
+    }
+    applyLaudoMode($data, $mode);
+    if ($mode === 'estruturado') $data['narrative'] = trim($data['narrative']);
 
-    if ($data['narrative'] === '') {
+    if (trim($data['narrative']) === '') {
         http_response_code(400);
         echo json_encode(['error' => 'A narrativa clínica do laudo é obrigatória.']);
         exit;
     }
-    if (empty($data['patientName'])) {
+    if ($data['patientName'] === '') {
         http_response_code(400);
         echo json_encode(['error' => 'O nome do paciente é obrigatório.']);
         exit;

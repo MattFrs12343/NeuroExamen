@@ -43,7 +43,7 @@ const decodeEntities = (s: string): string => {
  * HTML seguro que solo contiene <b>, <u> y <br>. Es idempotente: aplicarlo dos
  * veces sobre el mismo valor produce exactamente el mismo HTML.
  */
-export const richTextToHtml = (value: string | null | undefined): string => {
+export const richTextToHtml = (value: string | null | undefined, uppercase = false): string => {
   const raw = String(value ?? '');
   if (!raw) return '';
 
@@ -74,6 +74,8 @@ export const richTextToHtml = (value: string | null | undefined): string => {
   s = s.replace(/<\/?[a-zA-Z][^>]*>/g, m =>
     /^<\/?(b|u|br|strong)(\s*\/?)>$/i.test(m) ? m : '',
   );
+
+  if (uppercase) s = s.toUpperCase();
 
   // 1) Escapa TODO (incluidos los ángulos de etiquetas).
   s = s

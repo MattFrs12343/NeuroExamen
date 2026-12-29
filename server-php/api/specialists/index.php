@@ -6,16 +6,23 @@ require_once __DIR__ . '/../../middleware/auth.php';
 setCorsHeaders();
 header('Content-Type: application/json');
 
-/** Convierte a Title Case: "cirugia cardiaca" → "Cirugia Cardiaca", "NEUROLOGIA" → "Neurologia". */
+/** Convierte a Title Case solo si el texto está TODO en MAYÚSCULAS (evita descompaginar). */
 function toTitleCase(string $s): string {
     $s = trim($s);
     $s = preg_replace('/\s+/', ' ', $s); // colapsa espacios múltiples
+    if ($s === '') return $s;
+
+    $upper = mb_strtoupper($s, 'UTF-8');
+    $lower = mb_strtolower($s, 'UTF-8');
+    // Solo normaliza si fue creado en MAYÚSCULA completa (tiene letras y todas son mayúsculas)
+    if ($s !== $upper || $s === $lower) return $s;
+
     $words = explode(' ', $s);
     $out = [];
     foreach ($words as $w) {
         if ($w === '') continue;
-        $out[] = mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8') .
-                 mb_strtolower(mb_substr($w, 1, null, 'UTF-8'), 'UTF-8');
+        $wl = mb_strtolower($w, 'UTF-8');
+        $out[] = mb_strtoupper(mb_substr($wl, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($wl, 1, null, 'UTF-8');
     }
     return implode(' ', $out);
 }
@@ -58,13 +65,40 @@ if ($method === 'POST') {
         exit;
     }
 
-    $id = 'spec-' . bin2hex(random_bytes(8));
+    // Serialize the lookup and insert across profiles. The catalog can contain
+    // shared records, so simultaneous saves must check the same shared scope.
+    $lockName = "CONCAT(LEFT(DATABASE(), 40), ':specialist-catalog')";
+    if ((int) $pdo->query("SELECT GET_LOCK($lockName, 5)")->fetchColumn() !== 1) {
+        http_response_code(503);
+        echo json_encode(['error' => 'O cadastro de especialistas está ocupado. Tente novamente.']);
+        exit;
+    }
 
-    $stmt = $pdo->prepare('INSERT INTO specialist_catalog (id, name, clinic_profile, created_by) VALUES (?, ?, ?, ?)');
-    $stmt->execute([$id, $name, $profile, $userId]);
+    try {
+        $find = $pdo->prepare(
+            'SELECT id, name, clinic_profile AS clinicProfile FROM specialist_catalog
+             WHERE CONVERT(name USING utf8mb4) COLLATE utf8mb4_unicode_ci = ?
+               AND (clinic_profile IS NULL OR clinic_profile = ?)
+             ORDER BY clinic_profile IS NULL, id LIMIT 1'
+        );
+        $find->execute([$name, $profile]);
+        $existing = $find->fetch();
+        if ($existing) {
+            $result = $existing;
+            $status = 200;
+        } else {
+            $id = 'spec-' . bin2hex(random_bytes(8));
+            $stmt = $pdo->prepare('INSERT INTO specialist_catalog (id, name, clinic_profile, created_by) VALUES (?, ?, ?, ?)');
+            $stmt->execute([$id, $name, $profile, $userId]);
+            $result = ['id' => $id, 'name' => $name, 'clinicProfile' => $profile];
+            $status = 201;
+        }
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK($lockName)");
+    }
 
-    http_response_code(201);
-    echo json_encode(['id' => $id, 'name' => $name, 'clinicProfile' => $profile]);
+    http_response_code($status);
+    echo json_encode($result);
     exit;
 }
 

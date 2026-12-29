@@ -1,20 +1,23 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
+import { PatientDocumentCards } from './PatientHistory';
+import { RecipePatientSearch } from '../components/RecipePatientSearch';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { Receta } from '../types';
 import {
-  PlusCircle, Search, Calendar, Filter, RefreshCw,
-  Edit3, Printer, Pill, User,
+  PlusCircle, Calendar, Edit3, Printer, Pill, User,
   ChevronLeft, ChevronRight, Activity, Eye, Trash2, Building2, Phone,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
 import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { RichText } from '../components/RichText';
 import { DetailDrawer } from '../components/DetailDrawer';
+import { SyncBadge } from '../components/ui/SyncBadge';
 import { MedicationModal } from '../components/MedicationModal';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizePatientNameFields } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { isoToBRDate } from '../lib/dates';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
@@ -22,42 +25,45 @@ const PAGE_SIZE = 15;
 
 export const RecetasList: React.FC = () => {
   const { t } = useTranslation();
-  const { recetas, setCurrentView, triggerDirectPrintReceta, triggerSignAndPrint, deleteReceta, setActiveRecetaForEdit, updateReceta } = useApp();
+  const { recetas, fetchDocumentPage, isOnline, isSyncing, patients, recipeHistoryPatientId, setRecipeHistoryPatientId, setCurrentView, triggerDirectPrintReceta, triggerSignAndPrint, deleteReceta, setActiveRecetaForEdit, updateReceta } = useApp();
 
-  const [filterPatient,  setFilterPatient]  = useState('');
+
   const [filterStart,    setFilterStart]    = useState('');
   const [filterEnd,      setFilterEnd]      = useState('');
-  const [appliedPatient, setAppliedPatient] = useState('');
   const [appliedStart,   setAppliedStart]   = useState('');
   const [appliedEnd,     setAppliedEnd]     = useState('');
   const [selectedReceta, setSelectedReceta] = useState<Receta | null>(null);
   const [selectedMedication, setSelectedMedication] = useState<{ id: string; text: string } | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+  const [revision,       setRevision]       = useState(0);
 
   const applyFilters = () => {
-    setAppliedPatient(filterPatient); setAppliedStart(filterStart); setAppliedEnd(filterEnd);
+    setAppliedStart(filterStart); setAppliedEnd(filterEnd);
     setCurrentPage(1);
   };
 
   const clearFilters = () => {
-    setFilterPatient(''); setFilterStart(''); setFilterEnd('');
-    setAppliedPatient(''); setAppliedStart(''); setAppliedEnd('');
+    setFilterStart(''); setFilterEnd('');
+    setAppliedStart(''); setAppliedEnd('');
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => recetas.filter(r => {
-    if (appliedPatient.trim()) {
-      const q = appliedPatient.toLowerCase();
-      if (!r.patientName.toLowerCase().includes(q) && !(r.patientIdentityCard || '').includes(q)) return false;
-    }
-    if (appliedStart && (!r.date || r.date < appliedStart)) return false;
-    if (appliedEnd   && (!r.date || r.date > appliedEnd))   return false;
-    return true;
-  }), [recetas, appliedPatient, appliedStart, appliedEnd]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const patient = patients.find(item => item.id === recipeHistoryPatientId);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<Receta>({
+    kind: 'recetas',
+    page: currentPage,
+    online: isOnline,
+    params: { startDate: appliedStart, endDate: appliedEnd },
+    localRecords: recetas,
+    normalize: rows => rows.map(normalizePatientNameFields),
+    filterLocal: r => (!appliedStart || !!r.date && r.date >= appliedStart)
+      && (!appliedEnd || !!r.date && r.date <= appliedEnd),
+    sortLocal: (a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id.localeCompare(a.id, undefined, { numeric: true }),
+    fetchDocumentPage,
+    refreshKey: `${recetas.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -75,6 +81,7 @@ export const RecetasList: React.FC = () => {
     if (!window.confirm(t('confirm_delete', { name }))) return;
     try {
       await deleteReceta(id);
+      setRevision(value => value + 1);
       if (selectedReceta?.id === id) setSelectedReceta(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -120,65 +127,39 @@ export const RecetasList: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('recetas_title')}</h1>
-          <p className="text-sm text-slate-500 mt-1">{t('recetas_subtitle')}</p>
         </div>
         <Button
+          type="button"
           onClick={() => { setActiveRecetaForEdit(null); setCurrentView('new-receta'); }}
-          className="self-start sm:self-auto bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm hover:shadow-md transition-all"
+          className="self-start sm:self-auto bg-[#1E4A5C] hover:bg-[#163848] shadow-sm hover:shadow-md transition-all"
         >
           <PlusCircle size={16} strokeWidth={2} />
           {t('recetas_new_btn')}
         </Button>
       </div>
 
-      {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
-        <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
-          <div className="p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-            <Filter size={15} className="text-[#0F4C81]" strokeWidth={2} />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Filtra por paciente o fecha</p>
-          </div>
-        </div>
-        <div className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('print_pat_info')}</label>
-              <div className="relative">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" placeholder={t('ord_filter_pat_placeholder')} value={filterPatient} onChange={e => setFilterPatient(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_start')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterStart} onChange={e => setFilterStart(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_end')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterEnd} onChange={e => setFilterEnd(e.target.value)} />
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 mt-5 pt-5 border-t border-slate-100">
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="hover:bg-slate-100">
-              <RefreshCw size={14} /> {t('ord_filter_clear')}
-            </Button>
-            <Button size="sm" onClick={applyFilters} className="bg-[#0F4C81] hover:bg-[#0a3a63]">
-              {t('ord_filter_btn')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <RecipePatientSearch patients={patients}
+        filters={{
+          start: { value: filterStart, onChange: setFilterStart },
+          end: { value: filterEnd, onChange: setFilterEnd },
+          onApply: applyFilters,
+          onClear: clearFilters,
+        }}
+        newDocumentLabel={t('recetas_new_btn')} selected={patient} onSelect={id => {
+        setRecipeHistoryPatientId(id);
+        setCurrentPage(1);
+      }} onNewPatient={() => {
+        setRecipeHistoryPatientId('');
+        setActiveRecetaForEdit(null);
+        setCurrentView('new-receta');
+      }} />
 
+      {patient ? (
+        <PatientDocumentCards key={patient.id} patientId={patient.id} origin="recetas" embedded />
+      ) : <>
       {/* ── Table ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
             <thead>
@@ -199,7 +180,7 @@ export const RecetasList: React.FC = () => {
                         <Pill size={24} className="text-slate-400" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-600">{t('recetas_no_found')}</p>
+                        <p className="text-sm font-semibold text-slate-600">{t('recipe_list_empty')}</p>
                         <p className="text-xs text-slate-400 mt-0.5">Ajusta los filtros o crea una nueva receta</p>
                       </div>
                     </div>
@@ -212,11 +193,14 @@ export const RecetasList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] text-xs font-bold flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-xs font-bold flex items-center justify-center shrink-0">
                         {getInitials(receta.patientName)}
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{receta.patientName}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900">{receta.patientName}</p>
+                          <SyncBadge status={receta._syncStatus} />
+                        </div>
                         <p className="text-xs text-slate-400">{hasIdentity(receta.patientIdentityCard) ? `DNI: ${receta.patientIdentityCard}` : ''}</p>
                       </div>
                     </div>
@@ -252,7 +236,7 @@ export const RecetasList: React.FC = () => {
                       <button
                         title={t('ord_tooltip_view')}
                         onClick={e => { e.stopPropagation(); setSelectedReceta(receta); }}
-                        className="p-2 rounded-lg text-slate-400 hover:text-[#0F4C81] hover:bg-[#0F4C81]/8 transition-all"
+                        className="p-2 rounded-lg text-slate-400 hover:text-[#1E4A5C] hover:bg-[#1E4A5C]/8 transition-all"
                       >
                         <Eye size={15} />
                       </button>
@@ -301,7 +285,7 @@ export const RecetasList: React.FC = () => {
                   <Pill size={24} className="text-slate-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-600">{t('recetas_no_found')}</p>
+                  <p className="text-sm font-semibold text-slate-600">{t('recipe_list_empty')}</p>
                   <p className="text-xs text-slate-400 mt-0.5">Ajusta los filtros o crea una nueva receta</p>
                 </div>
               </div>
@@ -309,11 +293,14 @@ export const RecetasList: React.FC = () => {
           ) : paged.map(receta => (
             <div key={receta.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedReceta(receta)}>
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] text-sm font-bold flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] text-sm font-bold flex items-center justify-center shrink-0">
                   {getInitials(receta.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 leading-snug">{receta.patientName}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900 leading-snug">{receta.patientName}</p>
+                    <SyncBadge status={receta._syncStatus} />
+                  </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-400">
                     <span className="inline-flex items-center gap-1"><Calendar size={11} />{isoToBRDate(receta.date) || '—'}</span>
                     {hasIdentity(receta.patientIdentityCard) && <span>DNI: {receta.patientIdentityCard}</span>}
@@ -330,7 +317,7 @@ export const RecetasList: React.FC = () => {
                 <button
                   aria-label={t('ord_tooltip_view')}
                   onClick={() => setSelectedReceta(receta)}
-                  className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-slate-500 bg-slate-50 active:bg-[#0F4C81]/10 active:text-[#0F4C81] transition-colors"
+                  className="flex-1 flex items-center justify-center py-2.5 rounded-xl text-slate-500 bg-slate-50 active:bg-[#1E4A5C]/10 active:text-[#1E4A5C] transition-colors"
                 >
                   <Eye size={18} />
                 </button>
@@ -372,7 +359,7 @@ export const RecetasList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -387,7 +374,7 @@ export const RecetasList: React.FC = () => {
                   : <button key={p} onClick={() => setCurrentPage(p as number)}
                       className={cn('w-9 h-9 flex items-center justify-center rounded-xl text-sm font-semibold border transition-all',
                         safePage === p
-                          ? 'bg-[#0F4C81] text-white border-[#0F4C81] shadow-sm'
+                          ? 'bg-[#1E4A5C] text-white border-[#1E4A5C] shadow-sm'
                           : 'text-slate-600 border-transparent hover:bg-white hover:border-slate-200')}>
                       {p}
                     </button>
@@ -400,13 +387,15 @@ export const RecetasList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
+
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selectedReceta && (
         <DetailDrawer
           open={true}
           onClose={() => setSelectedReceta(null)}
-          icon={<Pill size={18} className="text-[#0F4C81]" />}
+          icon={<Pill size={18} className="text-[#1E4A5C]" />}
           eyebrow={t('recetas_details_title')}
           title={`#${selectedReceta.id}`}
           footer={<>
@@ -418,7 +407,7 @@ export const RecetasList: React.FC = () => {
               onClick={() => handleSendWhatsApp(selectedReceta)}>
               <WhatsAppIcon size={14} /> {t('whatsapp_send_btn')}
             </Button>
-            <Button size="sm" className="bg-[#0F4C81] hover:bg-[#0a3a63]"
+            <Button size="sm" className="bg-[#1E4A5C] hover:bg-[#163848]"
               onClick={() => { setActiveRecetaForEdit(selectedReceta); setCurrentView('new-receta'); setSelectedReceta(null); }}>
               <Edit3 size={14} /> {t('edit')}
             </Button>
@@ -430,11 +419,11 @@ export const RecetasList: React.FC = () => {
         >
               <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-5">
                 <div className="flex items-center gap-2 mb-4">
-                  <User size={14} className="text-[#0F4C81]" />
+                  <User size={14} className="text-[#1E4A5C]" />
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-sm font-bold">
+                  <div className="w-12 h-12 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-sm font-bold">
                     {getInitials(selectedReceta.patientName)}
                   </div>
                   <div>
@@ -459,7 +448,7 @@ export const RecetasList: React.FC = () => {
               {selectedReceta.clinicName && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <Building2 size={14} className="text-[#06B6D4]" />
+                    <Building2 size={14} className="text-[#4F5A68]" />
                     <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('print_clinic_label')}</p>
                   </div>
                   <p className="text-sm text-slate-700">{selectedReceta.clinicName}</p>
@@ -540,6 +529,8 @@ title={t('receta_med_modal_title')}
          }}
          onClose={() => { if (!signingId) setPrintTarget(null); }}
        />
-     </div>
+           </>}
+    </div>
    );
  };
+

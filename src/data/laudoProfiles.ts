@@ -10,7 +10,7 @@
 // de CLINICA SAUDE CAMPINAS (la del PDF Ludos.pdf), cuyo seed vive en
 // server-php/sql/migration_laudo_clinics.sql.
 
-import logoSaudeCampinas from '../assets/logo-saude-campinas.png';
+import logoSaudeCampinas from '../assets/logo-saude-campinas.webp';
 
 export type LaudoProfileKey = 'clinica_saude_campinas';
 
@@ -43,8 +43,8 @@ export const LAUDO_PROFILES: Record<LaudoProfileKey, LaudoProfile> = {
   clinica_saude_campinas: {
     key: 'clinica_saude_campinas',
     label: 'Clínica Saúde Campinas',
-    primary: '#0F4C81',
-    primaryDark: '#0a3a63',
+    primary: '#1E4A5C',
+    primaryDark: '#163848',
     logo: logoSaudeCampinas,
     // Razón social + dirección + teléfono tal cual figuran en el pie del
     // laudo real (Ludos.pdf) — es el nombre FISCAL de la clínica, distinto

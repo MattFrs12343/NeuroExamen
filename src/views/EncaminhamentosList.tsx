@@ -1,20 +1,22 @@
+import { DocumentPageStatus } from '../components/DocumentPageStatus';
+import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import type { Encaminhamento } from '../types';
 import {
-  PlusCircle, Search, Calendar, Filter, RefreshCw,
-  Edit3, Printer, Stethoscope, User,
+  PlusCircle, Calendar, Edit3, Printer, Stethoscope, User,
   ChevronLeft, ChevronRight, Activity, Eye, Trash2, FileText, Building2, Phone,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
 import { WhatsAppIcon } from '../components/icons/WhatsAppIcon';
 import { RichText } from '../components/RichText';
 import { DetailDrawer } from '../components/DetailDrawer';
+import { SyncBadge } from '../components/ui/SyncBadge';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
 import { encUi, getEncProfile, withAlpha } from '../data/encaminhamentoProfiles';
-import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizePatientNameFields, normalizeSearchText } from '../lib/utils';
+import { usePagedDocuments } from '../lib/usePagedDocuments';
 import { isoToBRDate } from '../lib/dates';
 import { openWhatsApp, buildDocumentWhatsAppMessage, stripDoctorPrefix } from '../lib/whatsapp';
 
@@ -37,7 +39,7 @@ const ClinicBadge: React.FC<{ templateId?: string }> = ({ templateId }) => {
 export const EncaminhamentosList: React.FC = () => {
   const { t } = useTranslation();
   const {
-    encaminhamentos, specialistsCatalog, setCurrentView,
+    encaminhamentos, specialistsCatalog, fetchDocumentPage, isOnline, isSyncing, setCurrentView,
     triggerDirectPrintEncaminhamento, triggerSignAndPrint, deleteEncaminhamento, setActiveEncaminhamentoForEdit,
     activeEncProfile,
   } = useApp();
@@ -52,6 +54,7 @@ export const EncaminhamentosList: React.FC = () => {
   const [appliedEnd,     setAppliedEnd]     = useState('');
   const [selectedEnc,    setSelectedEnc]    = useState<Encaminhamento | null>(null);
   const [currentPage,    setCurrentPage]    = useState(1);
+  const [revision,       setRevision]       = useState(0);
 
   const specialistName = (id: string) => specialistsCatalog.find(s => s.id === id)?.name ?? id;
 
@@ -66,20 +69,31 @@ export const EncaminhamentosList: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const filtered = useMemo(() => encaminhamentos.filter(e => {
-    if ((e.templateId ?? 'neuromobius') !== activeEncProfile) return false;
-    if (appliedPatient.trim()) {
-      const q = appliedPatient.toLowerCase();
-      if (!e.patientName.toLowerCase().includes(q) && !(e.patientIdentityCard || '').includes(q)) return false;
-    }
-    if (appliedStart && (!e.date || e.date < appliedStart)) return false;
-    if (appliedEnd   && (!e.date || e.date > appliedEnd))   return false;
-    return true;
-  }), [encaminhamentos, activeEncProfile, appliedPatient, appliedStart, appliedEnd]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(currentPage, totalPages);
-  const paged      = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const {
+    items: paged, total, page: safePage, totalPages, loading, failed, retry,
+  } = usePagedDocuments<Encaminhamento>({
+    kind: 'encaminhamentos',
+    page: currentPage,
+    online: isOnline,
+    params: {
+      patient: appliedPatient, startDate: appliedStart, endDate: appliedEnd,
+      templateId: activeEncProfile,
+    },
+    localRecords: encaminhamentos,
+    normalize: rows => rows.map(normalizePatientNameFields),
+    filterLocal: e => {
+      if ((e.templateId ?? 'neuromobius') !== activeEncProfile) return false;
+      if (appliedPatient.trim()) {
+        const q = normalizeSearchText(appliedPatient);
+        if (!normalizeSearchText(e.patientName).includes(q) && !normalizeSearchText(e.patientIdentityCard).includes(q)) return false;
+      }
+      if (appliedStart && (!e.date || e.date < appliedStart)) return false;
+      if (appliedEnd   && (!e.date || e.date > appliedEnd))   return false;
+      return true;
+    },
+    fetchDocumentPage,
+    refreshKey: `${encaminhamentos.length}:${revision}:${isSyncing}`,
+  });
 
   const pageNumbers = useMemo(() => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -97,6 +111,7 @@ export const EncaminhamentosList: React.FC = () => {
     if (!window.confirm(t('confirm_delete', { name }))) return;
     try {
       await deleteEncaminhamento(id);
+      setRevision(value => value + 1);
       if (selectedEnc?.id === id) setSelectedEnc(null);
     } catch (err) { alert('Error: ' + getErrorMessage(err)); }
   };
@@ -135,8 +150,7 @@ export const EncaminhamentosList: React.FC = () => {
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('encaminhamentos_title')}</h1>
-          <p className="text-sm text-slate-500 mt-1">{t('encaminhamentos_subtitle')}</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{activeEncProfile === 'neuroisbe' ? getEncProfile(activeEncProfile).label : t('encaminhamentos_title')}</h1>
         </div>
         <Button
           onClick={() => { setActiveEncaminhamentoForEdit(null); setCurrentView('new-encaminhamento'); }}
@@ -147,54 +161,17 @@ export const EncaminhamentosList: React.FC = () => {
         </Button>
       </div>
 
-      {/* ── Filters ─────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
-        <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-100">
-          <div className={`p-2.5 rounded-xl ${ui.iconBox}`}>
-            <Filter size={15} className={ui.iconCls} strokeWidth={2} />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900">{t('ord_filter_title')}</p>
-            <p className="text-xs text-slate-400 mt-0.5">Filtra por paciente o fecha</p>
-          </div>
-        </div>
-        <div className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('print_pat_info')}</label>
-              <div className="relative">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" placeholder={t('ord_filter_pat_placeholder')} value={filterPatient} onChange={e => setFilterPatient(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_start')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterStart} onChange={e => setFilterStart(e.target.value)} />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">{t('ord_filter_end')}</label>
-              <div className="relative">
-                <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" strokeWidth={1.75} />
-                <Input type="date" className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white" value={filterEnd} onChange={e => setFilterEnd(e.target.value)} />
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 mt-5 pt-5 border-t border-slate-100">
-            <Button variant="ghost" size="sm" onClick={clearFilters} className="hover:bg-slate-100">
-              <RefreshCw size={14} /> {t('ord_filter_clear')}
-            </Button>
-            <Button size="sm" onClick={applyFilters} className={ui.solidBtn}>
-              {t('ord_filter_btn')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <DocumentSearchFilters
+        patient={{ value: filterPatient, onChange: setFilterPatient }}
+        start={{ value: filterStart, onChange: setFilterStart }}
+        end={{ value: filterEnd, onChange: setFilterEnd }}
+        onApply={applyFilters}
+        onClear={clearFilters}
+      />
 
       {/* ── Table ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+      <DocumentPageStatus loading={loading} failed={failed} retry={retry} hasItems={paged.length > 0}>
+      <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left data-table">
             <thead>
@@ -228,11 +205,14 @@ export const EncaminhamentosList: React.FC = () => {
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl ${ui.avatar} text-xs font-bold flex items-center justify-center shrink-0`}>
+                      <div className={`w-10 h-10 rounded-full ${ui.avatar} text-xs font-bold flex items-center justify-center shrink-0`}>
                         {getInitials(enc.patientName)}
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{enc.patientName}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900">{enc.patientName}</p>
+                          <SyncBadge status={enc._syncStatus} />
+                        </div>
                         <p className="text-xs text-slate-400">{hasIdentity(enc.patientIdentityCard) ? `DNI: ${enc.patientIdentityCard}` : ''}</p>
                       </div>
                     </div>
@@ -328,12 +308,15 @@ export const EncaminhamentosList: React.FC = () => {
           ) : paged.map(enc => (
             <div key={enc.id} className="p-4 active:bg-slate-50" onClick={() => setSelectedEnc(enc)}>
               <div className="flex items-start gap-3">
-                <div className={`w-11 h-11 rounded-xl ${ui.avatar} text-sm font-bold flex items-center justify-center shrink-0`}>
+                <div className={`w-11 h-11 rounded-full ${ui.avatar} text-sm font-bold flex items-center justify-center shrink-0`}>
                   {getInitials(enc.patientName)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-900 leading-snug">{enc.patientName}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold text-slate-900 leading-snug">{enc.patientName}</p>
+                      <SyncBadge status={enc._syncStatus} />
+                    </div>
                     <ClinicBadge templateId={enc.templateId} />
                   </div>
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1.5 text-xs text-slate-400">
@@ -392,7 +375,7 @@ export const EncaminhamentosList: React.FC = () => {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-400" />
             <span className="text-xs text-slate-500">
-              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)}`} de {filtered.length}
+              Mostrando {paged.length === 0 ? 0 : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, total)}`} de {total}
             </span>
           </div>
           {totalPages > 1 && (
@@ -420,6 +403,7 @@ export const EncaminhamentosList: React.FC = () => {
           )}
         </div>
       </div>
+      </DocumentPageStatus>
 
       {/* ── Detail Drawer ───────────────────────────────────────────────── */}
       {selectedEnc && (
@@ -455,7 +439,7 @@ export const EncaminhamentosList: React.FC = () => {
                   <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('ord_details_patient')}</p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className={`w-12 h-12 rounded-xl ${ui.avatar} flex items-center justify-center text-sm font-bold`}>
+                  <div className={`w-12 h-12 rounded-full ${ui.avatar} flex items-center justify-center text-sm font-bold`}>
                     {getInitials(selectedEnc.patientName)}
                   </div>
                   <div>
@@ -490,7 +474,7 @@ export const EncaminhamentosList: React.FC = () => {
               {selectedEnc.hd && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <FileText size={14} className="text-[#06B6D4]" />
+                    <FileText size={14} className="text-[#4F5A68]" />
                     <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">{t('encaminhamento_hd_label')}</p>
                   </div>
                   <p className="text-sm text-slate-700">{selectedEnc.hd}</p>
@@ -508,7 +492,7 @@ export const EncaminhamentosList: React.FC = () => {
                 <div className="space-y-2 max-h-72 overflow-y-auto">
                   {selectedEnc.specialists.map((sid, idx) => (
                     <div key={sid} className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white">
-                      <div className={`w-6 h-6 rounded-lg ${ui.avatar} flex items-center justify-center text-[11px] font-bold shrink-0`}>
+                      <div className={`w-6 h-6 rounded-full ${ui.avatar} flex items-center justify-center text-[11px] font-bold shrink-0`}>
                         {idx + 1}
                       </div>
                       <p className="flex-1 min-w-0 text-xs text-slate-700 leading-snug">{specialistName(sid)}</p>
@@ -554,3 +538,4 @@ export const EncaminhamentosList: React.FC = () => {
     </div>
   );
 };
+

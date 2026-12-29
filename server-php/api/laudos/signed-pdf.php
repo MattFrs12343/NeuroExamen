@@ -29,6 +29,7 @@ require_once __DIR__ . '/../../lib/laudoProfiles.php';
 require_once __DIR__ . '/../../lib/laudoConclusoes.php';
 require_once __DIR__ . '/../../lib/richText.php';
 require_once __DIR__ . '/../../lib/laudoWatermarkPdf.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -75,7 +76,7 @@ resolveVerificationUrl($pdo, 'laudos', 'laudos', $laudoId, $r);
 // ------------------------------------------------------------------
 // Datos formateados
 // ------------------------------------------------------------------
-$esc = fn($v) => htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8');
+$esc = fn($v) => htmlspecialchars(mb_strtoupper((string) ($v ?? ''), 'UTF-8'), ENT_QUOTES, 'UTF-8');
 
 $formatDate = function (?string $iso): ?string {
     if (!$iso) return null;
@@ -91,7 +92,8 @@ $cids        = trim((string)($r['cids'] ?? ''));
 $diagnostico = trim((string)($r['diagnostico'] ?? ''));
 $diagLine    = $cids !== '' ? 'CID: ' . $esc($cids) : ($diagnostico !== '' ? $esc($diagnostico) : '—');
 
-$conclusao = $r['conclusao'] ?? '';
+$isLivre = ($r['modalidade'] ?? '') === 'livre';
+$conclusao = $isLivre ? '' : ($r['conclusao'] ?? '');
 // Catálogo administrable de conclusiones — se lee del snapshot del laudo para
 // que el PDF firmado no cambie si la opción se edita o borra después.
 $conclusaoOpcoes = laudo_conclusoes_parse($r['conclusao_opcoes'] ?? null);
@@ -103,7 +105,7 @@ $LINE  = '#CBD5E1';
 // Título elegido por el médico para ESTE laudo (ver Laudo.tituloTipo en
 // types/index.ts) — default 'pericial' mantiene el título histórico para
 // laudos viejos sin el campo.
-$tituloLaudo = ($r['titulo_tipo'] ?? '') === 'medico' ? 'LAUDO MÉDICO' : 'LAUDO MÉDICO PERICIAL';
+$tituloLaudo = ($isLivre || ($r['titulo_tipo'] ?? '') === 'medico') ? 'LAUDO MÉDICO' : 'LAUDO MÉDICO PERICIAL';
 
 // ------------------------------------------------------------------
 // HTML del documento — fiel al diseño ya aprobado en PrintLaudoTemplate.tsx
@@ -118,7 +120,7 @@ $htmlPatient .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0;"><b>Docu
 $baseInfo = getLaudoBaseInfo($pdo, $r['template_id'], $r['clinic_name']);
 $htmlBody  = '<p style="font-size:9.5pt;font-weight:bold;color:' . $INK . ';margin:0 0 1mm 0;">Base de informações:</p>';
 if ($baseInfo !== '') {
-    $htmlBody .= '<p style="font-size:9.5pt;line-height:1.5;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($baseInfo) . '</p>';
+    $htmlBody .= '<p style="font-size:9.5pt;line-height:1.5;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($baseInfo, true) . '</p>';
 } else {
     $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">&nbsp;</p>';
 }
@@ -129,10 +131,10 @@ $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;">' 
 $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">' . $esc($formattedDate ?: '') . '</p>';
 
 $htmlBody .= '<p style="font-size:9.5pt;font-weight:bold;color:' . $INK . ';margin:0 0 2mm 0;">Ao medico-perito</p>';
-$htmlBody .= '<p style="font-size:9.5pt;line-height:1.55;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($r['narrative']) . '</p>';
+$htmlBody .= '<p style="font-size:9.5pt;line-height:1.55;color:' . $INK . ';margin:0 0 3mm 0;">' . richTextToHtml($r['narrative'], !$isLivre) . '</p>';
 $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 3mm 0;">grato</p>';
 
-$htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;"><b>Diagnóstico:</b> ' . $diagLine . '</p>';
+if (!$isLivre) $htmlBody .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm 0;"><b>Diagnóstico:</b> ' . $diagLine . '</p>';
 
 // LA PÁGINA 1 TERMINA CON EL LABEL "Conclusão Pericial:" (igual que la página
 // 1 de PrintLaudoTemplate.tsx); los checkboxes van al inicio de la página 2.
@@ -156,7 +158,7 @@ $htmlAfastamento .= '<p style="font-size:9.5pt;color:' . $INK . ';margin:0 0 2mm
 
 $htmlAfastamento .= '<p style="font-size:9.5pt;font-weight:bold;color:' . $INK . ';margin:0 0 1mm 0;">Observações Adicionais:</p>';
 $obs = trim((string)($r['observacoes'] ?? ''));
-$htmlAfastamento .= '<p style="font-size:9.5pt;line-height:1.45;color:' . $INK . ';margin:0 0 3mm 0;">' . (isRichTextEmpty($obs) ? '&nbsp;' : richTextToHtml($obs)) . '</p>';
+$htmlAfastamento .= '<p style="font-size:9.5pt;line-height:1.45;color:' . $INK . ';margin:0 0 3mm 0;">' . (isRichTextEmpty($obs) ? '&nbsp;' : richTextToHtml($obs, true)) . '</p>';
 
 // La "decoración de la hoja de firma" (Local e Data + bloque institucional de
 // la clínica) va por SEPARADO del texto de las observações: cuando las OBS son
@@ -199,13 +201,17 @@ $htmlDoctor .= '<p style="text-align:center;font-size:9pt;color:' . $MUTED . ';m
 // de la página 1 y necesita $wmBin ya cargado.
 // Sin logo propio la clínica sale SIN marca de agua (decisión de producto:
 // nunca poner el logo de otra clínica como marca).
-$logoData = getLaudoLogoDataUri($pdo, $r['template_id'], $r['clinic_name']);
+$clinicName = trim((string) ($r['clinic_name'] ?? ''));
+$logoData = $clinicName !== ''
+    ? getOrderClinicLogoDataUri($pdo, $clinicName)
+    : getLaudoLogoDataUri($pdo, $r['template_id']);
 $bin      = $logoData ? base64_decode(substr($logoData, strpos($logoData, ',') + 1)) : null;
 
 $pdf = new LaudoWatermarkPdf('P', 'mm', 'A4', true, 'UTF-8', false);
+$pdf->watermarkOpacity = clinicWatermarkOpacity($clinicName, 0.07);
 $pdf->wmBin  = $bin;
-$pdf->SetCreator('NeuroExamenes');
-$pdf->SetAuthor($r['doctor_name'] ?: 'NeuroExamenes');
+$pdf->SetCreator('NeuroExames');
+$pdf->SetAuthor($r['doctor_name'] ?: 'NeuroExames');
 $pdf->SetTitle($tituloLaudo . ' - ' . $r['patient_name']);
 $pdf->setPrintHeader(true);   // necesario para que TCPDF llame Header() en cada hoja
 $pdf->setPrintFooter(false);
@@ -246,11 +252,11 @@ function drawLaudoCheckbox(TCPDF $pdf, bool $checked, string $label, float $font
 }
 
 // ── PÁGINA 1 ──────────────────────────────────────────────────────────────
-// Membrete. El bloque reserva SIEMPRE 30mm (logo 26mm + aire): aunque la
-// clínica todavía no tenga logo, la composición queda idéntica a la de
-// CLINICA SAUDE CAMPINAS — solo cambia la imagen dibujada, no el layout.
+// Membrete: logo de la clínica (o su nombre si no tiene logo) + dirección +
+// línea de acento, mismo criterio que el recetario (ReceituarioLetterhead).
 $logoTop = $pdf->GetY();
 $logoH   = 0;
+$hasLogo = false;
 if ($logoData) {
     // Logo ajustado a la caja 45×29mm PRESERVANDO la proporción real de la
     // imagen: los apaisados (ej: Campinas 262×151) quedan a 45mm de ancho
@@ -265,13 +271,32 @@ if ($logoData) {
         $logoW = $imgDim[0] * $scale;
         $logoH = $imgDim[1] * $scale;
         $pdf->Image('@' . $bin, ($pageWidth - $logoW) / 2, $logoTop, $logoW, $logoH, 'PNG');
+        $hasLogo = true;
     }
 }
-// El título parte SIEMPRE debajo del alto real del logo + aire (30mm
-// mínimo para las clínicas sin logo; con logo, altoReal + 4mm — para el
-// tope actual de 29mm son 33mm): garantiza logo → título → línea sin
-// superponerse con CUALQUIER logo.
-$pdf->SetY($logoTop + max(30, $logoH + 4));
+$clinicAddressPdf = trim((string) ($r['clinic_address'] ?? ''));
+if ($hasLogo) {
+    $cursorY = $logoTop + max(30, $logoH + 4);
+} elseif ($clinicName !== '') {
+    $pdf->SetFont('freesans', 'B', 12.75);
+    $pdf->SetTextColor(17, 24, 39);
+    $pdf->SetXY($leftMargin, $logoTop + 8);
+    $pdf->Cell($contentW, 6, mb_strtoupper($clinicName, 'UTF-8'), 0, 1, 'C');
+    $cursorY = $pdf->GetY() + 3;
+} else {
+    $cursorY = $logoTop + 30;
+}
+if ($clinicAddressPdf !== '') {
+    $pdf->SetFont('freesans', '', 8.5);
+    $pdf->SetTextColor(79, 90, 104);
+    $pdf->SetXY($leftMargin, $cursorY);
+    $pdf->MultiCell($contentW, 4, mb_strtoupper($clinicAddressPdf, 'UTF-8'), 0, 'C', false, 1, $leftMargin, $cursorY);
+    $cursorY = $pdf->GetY() + 3;
+}
+$pdf->SetDrawColor(30, 74, 92);
+$pdf->SetLineWidth(0.5);
+$pdf->Line($leftMargin, $cursorY, $pageWidth - $rightMargin, $cursorY);
+$pdf->SetY($cursorY + 6);
 
 $pdf->writeHTML('<p style="text-align:center;font-size:14pt;font-weight:bold;letter-spacing:1pt;color:' . $INK . ';margin:0;">' . $tituloLaudo . '</p>', true, false, true, false, '');
 $pdf->SetY($pdf->GetY() + 2);
@@ -300,7 +325,7 @@ $pdf->writeHTML($htmlBody, true, false, true, false, '');
 // fijas. Si la narrativa sí se paginó sola, NO se fuerza una página nueva —
 // los checkboxes continúan donde quedó el texto y el pie acompaña al final
 // del contenido (nada de hojas vacías de más).
-if ($pdf->getPage() === 1) {
+if (!$isLivre && $pdf->getPage() === 1) {
     $pdf->AddPage();
 }
 
@@ -332,13 +357,13 @@ $footerFitMm = 88;    // alto real del pie (QR 55mm + médico + línea legal)
 if ($conclusao !== '') {
     foreach ($conclusaoOpcoes as $opt) {
         $pdf->SetX($leftMargin);
-        drawLaudoCheckbox($pdf, $conclusao === $opt['id'], $opt['label']);
+        drawLaudoCheckbox($pdf, $conclusao === $opt['id'], mb_strtoupper($opt['label'], 'UTF-8'));
     }
     $pdf->SetY($pdf->GetY() + 4);
 }
 
 // Texto: período + observações — puede paginar solo si las OBS son largas.
-$pdf->writeHTML($htmlAfastamento, true, false, true, false, '');
+if (!$isLivre) $pdf->writeHTML($htmlAfastamento, true, false, true, false, '');
 
 // resolveSigner()+drawSignatureFooter()+signPdfOutput() por separado (en
 // vez del atajo signAndDownloadPdf()) para poder pedirle a
@@ -425,7 +450,7 @@ $cellW    = $availW - 30; // reserva ~30mm para el número de página a la derec
 // (nombre/CNPJ/CRM salen del certificado vía resolveSigner(), nunca de un
 // campo libre), en texto plano porque acá no hay writeHTML.
 $crmMini     = 'CRM 161792 SP';
-$signerMini  = (string) $sig['name'];
+$signerMini  = mb_strtoupper((string) $sig['name'], 'UTF-8');
 if (!empty($sig['document'])) {
     $signerMini .= ' (' . ($sig['documentLabel'] ?? 'Documento') . ' ' . $sig['document'];
 } else {
@@ -455,7 +480,7 @@ for ($p = 1; $p <= $numPages; $p++) {
         // lo interpreta, así que de ahí saldría literal "&amp;" en un nombre
         // con "&".
         $plainPatient = $r['patient_name'] . ($r['orgao'] ? ' (' . $r['orgao'] . ')' : '');
-        $fullText     = 'Paciente: ' . $plainPatient;
+        $fullText     = 'Paciente: ' . mb_strtoupper($plainPatient, 'UTF-8');
 
         // Truncado con "…" si no entra junto al número de página.
         $pdf->SetFont('freesans', '', 8);

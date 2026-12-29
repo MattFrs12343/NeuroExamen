@@ -1,61 +1,62 @@
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import { getStatusBadgeVariant } from '../utils/orderUtils';
 import {
   FileClock, Clock, UserCheck, PlusCircle, ArrowRight,
-  TrendingUp, Sun, Sunset, Moon, Activity, CheckCircle2,
-  AlertCircle, XCircle, ChevronRight,
+  TrendingUp, CheckCircle2,
+  AlertCircle, XCircle, ChevronRight, FileText, ClipboardList,
+  Send, Pill, ScrollText, Users,
 } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
+import { DashboardGreeting } from '../components/DashboardGreeting';
 import { cn } from '../lib/utils';
-import type { OrderStatus } from '../types';
+import type { OrderStatus, ViewType } from '../types';
 
-// ── Greeting logic ───────────────────────────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function useGreeting(name: string, t: (key: string, opts?: any) => string) {
-  const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12)  return { text: t('dash_welcome_morning',   { name }), Icon: Sun,    colorCls: 'text-amber-500', bgFrom: '#FFF7ED', bgTo: '#FFFBEB', iconBg: 'bg-amber-50 border-amber-200', badge: 'Mañana clínica' };
-  if (hour >= 12 && hour < 19) return { text: t('dash_welcome_afternoon', { name }), Icon: Sunset, colorCls: 'text-sky-500',   bgFrom: '#F0F9FF', bgTo: '#E0F2FE', iconBg: 'bg-sky-50 border-sky-200',     badge: 'Tarde clínica' };
-  return                               { text: t('dash_welcome_evening',   { name }), Icon: Moon,   colorCls: 'text-indigo-500',bgFrom: '#EEF2FF', bgTo: '#E0E7FF', iconBg: 'bg-indigo-50 border-indigo-200',badge: 'Turno nocturno' };
+function toDateKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const statusConfig: Record<OrderStatus, { label: string; icon: React.FC<{size?:number;className?:string}>, cls: string }> = {
-  Concluido: { label: 'Concluido', icon: CheckCircle2, cls: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
-  Pendiente: { label: 'Pendiente', icon: AlertCircle,  cls: 'text-amber-600  bg-amber-50  border-amber-100'  },
-  Cancelado: { label: 'Cancelado', icon: XCircle,      cls: 'text-slate-500  bg-slate-50  border-slate-200'  },
+const statusConfig: Record<OrderStatus, { icon: React.FC<{ size?: number; className?: string }>; cls: string }> = {
+  Concluido: { icon: CheckCircle2, cls: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
+  Pendiente: { icon: AlertCircle, cls: 'text-amber-600 bg-amber-50 border-amber-100' },
+  Cancelado: { icon: XCircle, cls: 'text-slate-500 bg-slate-50 border-slate-200' },
 };
 
 export const Dashboard: React.FC = () => {
   const { t } = useTranslation();
-  const { orders, setCurrentView, setActiveOrderForEdit, currentUser } = useApp();
+  const {
+    orders, recetas, receituarios, laudos, atestados, encaminhamentos, formulaLeites, recetasEspeciais,
+    setCurrentView, setActiveOrderForEdit, setActiveLaudoForEdit, setActiveReceituarioForEdit, setActiveRecetaForEdit,
+  } = useApp();
 
   const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todayStr = toDateKey(now);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const yesterdayStr = toDateKey(yesterday);
 
-  const doctorShortName = (() => {
-    const raw = currentUser?.name ?? '';
-    const clean = raw.replace(/^Dr[a]?\.\s*/i, '').trim();
-    return clean.split(' ')[0] || raw;
-  })();
-
-  const greeting = useGreeting(doctorShortName, t);
-
-  const ordersToday         = orders.filter(o => o.date === todayStr);
-  const pendingOrders       = orders.filter(o => o.status === 'Pendiente');
-  const concludedOrders     = orders.filter(o => o.status === 'Concluido');
+  const ordersToday = orders.filter(o => o.date === todayStr);
+  const ordersYesterday = orders.filter(o => o.date === yesterdayStr);
+  const pendingOrders = orders.filter(o => o.status === 'Pendiente');
+  const concludedOrders = orders.filter(o => o.status === 'Concluido');
   const uniquePatientsCount = new Set(orders.map(o => o.patientId)).size;
-  const recentOrders        = [...orders].reverse().slice(0, 6);
+  const recentOrders = [...orders].reverse().slice(0, 2);
+
+  const todayDelta = ordersToday.length - ordersYesterday.length;
+  const todayDeltaText =
+    todayDelta > 0 ? t('dash_vs_yesterday_up', { count: todayDelta }) :
+    todayDelta < 0 ? t('dash_vs_yesterday_down', { count: Math.abs(todayDelta) }) :
+    t('dash_no_change');
+  const todayTrend: 'up' | 'warn' | 'neutral' = todayDelta > 0 ? 'up' : todayDelta < 0 ? 'warn' : 'neutral';
 
   const metrics = [
     {
       label: t('dash_today_orders'),
       value: ordersToday.length,
       icon: FileClock,
-      iconCls: 'text-[#0F4C81]',
-      iconBg: 'bg-[#0F4C81]/8 border-[#0F4C81]/15',
-      delta: '+2 vs ayer',
-      trend: 'up',
+      iconCls: 'text-[#1E4A5C]',
+      iconBg: 'bg-[#1E4A5C]/8 border-[#1E4A5C]/12',
+      delta: todayDeltaText,
+      trend: todayTrend,
+      onClick: () => setCurrentView('orders'),
     },
     {
       label: t('dash_pending'),
@@ -63,8 +64,9 @@ export const Dashboard: React.FC = () => {
       icon: Clock,
       iconCls: 'text-amber-600',
       iconBg: 'bg-amber-50 border-amber-100',
-      delta: pendingOrders.length > 0 ? 'Requieren atención' : 'Todo al día',
-      trend: pendingOrders.length > 0 ? 'warn' : 'up',
+      delta: pendingOrders.length > 0 ? t('dash_need_attention') : t('dash_all_clear'),
+      trend: pendingOrders.length > 0 ? 'warn' : 'up' as const,
+      onClick: () => setCurrentView('orders'),
     },
     {
       label: t('dash_attended'),
@@ -72,18 +74,37 @@ export const Dashboard: React.FC = () => {
       icon: UserCheck,
       iconCls: 'text-emerald-600',
       iconBg: 'bg-emerald-50 border-emerald-100',
-      delta: 'Pacientes totales',
-      trend: 'up',
+      delta: t('dash_total_patients'),
+      trend: 'neutral' as const,
+      onClick: () => setCurrentView('patients'),
     },
     {
-      label: 'Concluidos',
+      label: t('dash_concluded'),
       value: concludedOrders.length,
       icon: TrendingUp,
-      iconCls: 'text-[#06B6D4]',
-      iconBg: 'bg-[#06B6D4]/8 border-[#06B6D4]/15',
-      delta: 'Total histórico',
-      trend: 'up',
+      iconCls: 'text-[#3F4A56]',
+      iconBg: 'bg-cyan-50 border-cyan-100',
+      delta: t('dash_total_historic'),
+      trend: 'neutral' as const,
+      onClick: () => setCurrentView('orders'),
     },
+  ];
+
+  const modules = [
+    { label: t('nav_orders'), value: orders.length, icon: FileClock, view: 'orders' as ViewType, color: 'text-[#1E4A5C] bg-[#1E4A5C]/8' },
+    { label: t('nav_recetas'), value: recetas.length, icon: Pill, view: 'recetas' as ViewType, color: 'text-violet-600 bg-violet-50' },
+    { label: t('nav_receituario'), value: receituarios.length, icon: ScrollText, view: 'receituarios' as ViewType, color: 'text-sky-600 bg-sky-50' },
+    { label: t('nav_laudos'), value: laudos.length, icon: FileText, view: 'laudos' as ViewType, color: 'text-indigo-600 bg-indigo-50' },
+    { label: t('nav_atestados'), value: atestados.length, icon: ClipboardList, view: 'atestados' as ViewType, color: 'text-emerald-600 bg-emerald-50' },
+    { label: t('nav_encaminhamentos'), value: encaminhamentos.length, icon: Send, view: 'encaminhamentos' as ViewType, color: 'text-amber-600 bg-amber-50' },
+  ];
+
+  const quickActions = [
+    { label: t('dash_quick_new'), icon: PlusCircle, onClick: () => { setActiveOrderForEdit(null); setCurrentView('new-order'); }, primary: true },
+    { label: t('dash_quick_new_laudo'), icon: FileText, onClick: () => { setActiveLaudoForEdit(null); setCurrentView('new-laudo'); } },
+    { label: t('dash_quick_new_receituario'), icon: ScrollText, onClick: () => { setActiveReceituarioForEdit(null); setCurrentView('new-receituario'); } },
+    { label: t('dash_quick_new_receta'), icon: Pill, onClick: () => { setActiveRecetaForEdit(null); setCurrentView('new-receta'); } },
+    { label: t('dash_quick_patients'), icon: Users, onClick: () => setCurrentView('patients') },
   ];
 
   const statusText = (s: OrderStatus) => ({
@@ -92,169 +113,151 @@ export const Dashboard: React.FC = () => {
     Cancelado: t('status_cancelled'),
   }[s] ?? s);
 
+  const totalDocs = orders.length + recetas.length + receituarios.length + laudos.length + atestados.length + encaminhamentos.length + formulaLeites.length + recetasEspeciais.length;
+
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="flex min-h-0 flex-col gap-4 animate-fade-in lg:h-[calc(100dvh-3.5rem-4rem)] lg:gap-3 lg:overflow-hidden">
+      {/* ── Hero ──────────────────────────────────────────────────────────── */}
+      <DashboardGreeting />
 
-      {/* ── HERO — Greeting Banner ─────────────────────────────────────────── */}
-      <div
-        className="relative overflow-hidden rounded-2xl border border-slate-200/60 p-7 shadow-premium"
-        style={{ background: `linear-gradient(135deg, ${greeting.bgFrom} 0%, white 50%, ${greeting.bgTo} 100%)` }}
-      >
-        {/* Subtle dot pattern */}
-        <div className="absolute inset-0 opacity-[0.015]"
-          style={{ backgroundImage: 'radial-gradient(#0F4C81 1px, transparent 1px)', backgroundSize: '20px 20px' }}
-        />
-
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-5">
-
-            {/* Time-of-day icon */}
-            <div className={cn('flex items-center justify-center w-14 h-14 rounded-2xl border-2 shadow-sm shrink-0', greeting.iconBg)}>
-              <greeting.Icon size={28} className={greeting.colorCls} strokeWidth={1.5} />
-            </div>
-
-            <div>
-              {/* Turno badge */}
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-slate-200/60 shadow-sm mb-2">
-                <Activity size={11} className="text-slate-400" />
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{greeting.badge}</span>
-              </div>
-
-              <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight leading-tight">
-                {greeting.text}
-              </h1>
-              <p className="text-sm text-slate-500 mt-1">{t('dash_subtitle')}</p>
-            </div>
-          </div>
-
-          <Button
-            onClick={() => { setActiveOrderForEdit(null); setCurrentView('new-order'); }}
-            className="self-start sm:self-auto bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm hover:shadow-md transition-all shrink-0"
-          >
-            <PlusCircle size={16} strokeWidth={2} />
-            {t('dash_new_order')}
-          </Button>
-        </div>
-      </div>
-
-      {/* ── METRICS ────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {metrics.map(({ label, value, icon: Icon, iconCls, iconBg, delta, trend }) => (
-          <div
+      {/* ── Métricas ──────────────────────────────────────────────────────── */}
+      <div className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4">
+        {metrics.map(({ label, value, icon: Icon, iconCls, iconBg, delta, trend, onClick }) => (
+          <button
             key={label}
-            className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-premium hover:shadow-premium-lg hover:-translate-y-0.5 transition-all duration-200 group"
+            type="button"
+            onClick={onClick}
+            className="group rounded-2xl border border-white/70 bg-white/95 p-4 text-left shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 transition-all hover:bg-white/100 hover:shadow-[0_10px_34px_rgba(15,23,42,0.10)]"
           >
-            <div className="flex items-start justify-between mb-4">
-              <div className={cn('p-2.5 rounded-xl border', iconBg)}>
-                <Icon size={20} className={iconCls} strokeWidth={2} />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border', iconBg)}>
+                  <Icon size={18} className={iconCls} strokeWidth={2} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-3xl font-semibold leading-none tracking-tight text-slate-900">{value}</p>
+                  <p className="mt-1 truncate text-sm font-medium text-slate-600">{label}</p>
+                </div>
               </div>
-              <ChevronRight size={15} className="text-slate-300 group-hover:text-slate-400 group-hover:translate-x-0.5 transition-all" />
+              <ChevronRight size={16} className="shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5" />
             </div>
-            <p className="text-3xl font-bold text-slate-900 tracking-tight">{value}</p>
-            <p className="text-xs font-semibold text-slate-500 mt-1">{label}</p>
             <div className={cn(
-              'inline-flex items-center gap-1 mt-3 text-[10px] font-semibold px-2 py-0.5 rounded-full',
-              trend === 'up'   ? 'text-emerald-700 bg-emerald-50' :
-              trend === 'warn' ? 'text-amber-700 bg-amber-50' :
-                                 'text-slate-500 bg-slate-100'
+              'mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium',
+              trend === 'up' ? 'bg-emerald-50 text-emerald-700' :
+              trend === 'warn' ? 'bg-amber-50 text-amber-700' :
+              'bg-slate-100 text-slate-600'
             )}>
               {delta}
             </div>
-          </div>
+          </button>
         ))}
       </div>
 
-      {/* ── RECENT ACTIVITY (Timeline) ─────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">{t('dash_recent')}</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{t('dash_recent_footer')}</p>
-          </div>
-          <button
-            onClick={() => setCurrentView('orders')}
-            className="flex items-center gap-1.5 text-xs font-semibold text-[#0F4C81] hover:text-[#0a3a63] transition-colors group"
-          >
-            {t('dash_view_all')}
-            <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-          </button>
-        </div>
-
-        {/* Timeline list */}
-        <div className="divide-y divide-slate-50">
-          {recentOrders.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
-                <FileClock size={22} className="text-slate-400" />
-              </div>
-              <p className="text-sm font-semibold text-slate-600">{t('ord_no_found')}</p>
-              <p className="text-xs text-slate-400 mt-1">Los pedidos aparecerán aquí una vez creados</p>
-            </div>
-          ) : recentOrders.map((order, idx) => {
-            const cfg = statusConfig[order.status];
-            const StatusIcon = cfg.icon;
-            return (
-              <div key={order.id}
-                className="flex items-center gap-4 px-6 py-4 hover:bg-slate-50/80 transition-colors cursor-pointer group"
-                onClick={() => setCurrentView('orders')}
+      {/* ── Paneles principales ───────────────────────────────────────────── */}
+      <div className="grid min-h-0 grid-cols-1 gap-3 lg:flex-1 lg:grid-cols-12 lg:overflow-hidden">
+        {/* Acciones rápidas */}
+        <div className="flex min-h-0 flex-col rounded-2xl border border-white/70 bg-white/95 p-4 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 lg:col-span-3">
+          <h2 className="shrink-0 text-base font-semibold text-slate-900">{t('dash_quick_actions')}</h2>
+          <div className="mt-2 grid grid-cols-1 gap-2 content-start lg:flex-1">
+            {quickActions.map(({ label, icon: Icon, onClick, primary }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={onClick}
+                className={cn(
+                  'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px] transition-colors',
+                  primary
+                    ? 'bg-[#1E4A5C] font-medium text-white hover:bg-[#163848]'
+                    : 'border border-white/70 bg-white/95 ring-1 ring-white/40 text-slate-700 hover:bg-white/100 hover:border-white/80'
+                )}
               >
-                {/* Index + status indicator */}
-                <div className="flex flex-col items-center shrink-0">
-                  <div className={cn('w-8 h-8 rounded-xl flex items-center justify-center border text-xs font-bold', cfg.cls)}>
-                    {idx + 1}
-                  </div>
-                </div>
-
-                {/* Patient info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-900 truncate">{order.patientName}</p>
-                    {order.codeCID && (
-                      <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F4C81]/8 text-[#0F4C81] text-[10px] font-mono font-bold border border-[#0F4C81]/15">
-                        {order.codeCID}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 mt-0.5">
-                    <p className="text-xs text-slate-400">{order.date}</p>
-                    <span className="text-slate-200">·</span>
-                    <p className="text-xs text-slate-400">
-                      {order.exams.length} {order.exams.length === 1 ? t('exam_single') : t('exam_plural')}
-                    </p>
-                    <span className="text-slate-200">·</span>
-                    <p className="text-xs text-slate-400 truncate hidden sm:block">{order.createdBy}</p>
-                  </div>
-                </div>
-
-                {/* Status badge */}
-                <div className="shrink-0 flex items-center gap-2">
-                  <div className={cn('hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold', cfg.cls)}>
-                    <StatusIcon size={12} />
-                    {statusText(order.status)}
-                  </div>
-                  <Badge variant={getStatusBadgeVariant(order.status)} className="sm:hidden">
-                    {statusText(order.status)}
-                  </Badge>
-                  <ChevronRight size={15} className="text-slate-300 group-hover:text-slate-400 group-hover:translate-x-0.5 transition-all" />
-                </div>
-              </div>
-            );
-          })}
+                <Icon size={18} strokeWidth={2} />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between">
-          <p className="text-xs text-slate-400">
-            Mostrando los {recentOrders.length} pedidos más recientes de {orders.length} totales
-          </p>
-          <div className="flex items-center gap-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            <span className="text-[11px] text-slate-400 font-medium">Sistema activo</span>
+        {/* Actividad reciente */}
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 lg:col-span-5">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-2.5">
+            <h2 className="text-base font-semibold text-slate-900">{t('dash_recent')}</h2>
+            <button
+              onClick={() => setCurrentView('orders')}
+              className="group flex items-center gap-1 text-sm font-medium text-[#1E4A5C] hover:text-[#163848]"
+            >
+              {t('dash_view_all')}
+              <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+            </button>
+          </div>
+          <div className="min-h-0 divide-y divide-slate-100 lg:flex-1 lg:overflow-hidden">
+            {recentOrders.length === 0 ? (
+              <div className="flex min-h-[120px] flex-col items-center justify-center px-4 py-4 text-center lg:h-full lg:min-h-0">
+                <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100">
+                  <FileClock size={20} className="text-slate-400" />
+                </div>
+                <p className="text-base font-medium text-slate-700">{t('dash_recent_empty_title')}</p>
+                <p className="mt-0.5 text-sm text-slate-400">{t('dash_recent_empty_hint')}</p>
+              </div>
+            ) : recentOrders.map((order) => {
+              const cfg = statusConfig[order.status];
+              const StatusIcon = cfg.icon;
+              return (
+                <button
+                  key={order.id}
+                  type="button"
+                  className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/70"
+                  onClick={() => setCurrentView('orders')}
+                >
+                  <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border', cfg.cls)}>
+                    <StatusIcon size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium text-slate-900">{order.patientName}</p>
+                    <p className="truncate text-sm text-slate-500">
+                      {order.date} · {order.exams.length} {order.exams.length === 1 ? t('exam_single') : t('exam_plural')}
+                    </p>
+                  </div>
+                  <span className={cn('hidden shrink-0 rounded-lg border px-2 py-1 text-xs font-medium sm:inline-flex', cfg.cls)}>
+                    {statusText(order.status)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex shrink-0 items-center justify-between border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-xs text-slate-500">
+            <span>{t('dash_recent_showing', { shown: recentOrders.length, total: orders.length })}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{t('dash_system_active')}</span>
+          </div>
+        </div>
+
+        {/* Resumen de módulos */}
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/95 p-4 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 lg:col-span-4">
+          <div className="flex shrink-0 items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900">{t('dash_module_overview')}</h2>
+            <span className="text-sm text-slate-500">{totalDocs}</span>
+          </div>
+          <div className="mt-2 grid min-h-0 grid-cols-2 gap-2 content-start lg:flex-1 lg:overflow-hidden">
+            {modules.map(({ label, value, icon: Icon, view, color }) => (
+              <button
+                key={view}
+                type="button"
+                onClick={() => setCurrentView(view)}
+                className="group flex items-center gap-2.5 rounded-xl border border-white/70 bg-white/95 ring-1 ring-white/40 px-3 py-2.5 text-left transition-colors hover:border-white/80 hover:bg-white/100"
+              >
+                <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', color)}>
+                  <Icon size={16} strokeWidth={2} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-slate-500 leading-tight">{label}</p>
+                  <p className="text-lg font-semibold tabular-nums leading-tight text-slate-900">{value}</p>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       </div>
     </div>
   );
 };
+

@@ -88,11 +88,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $printMode = 'both';
     }
 
+    $clinicWatermark = $printMode !== 'justification'
+        ? getUncapturedClinicWatermark($pdo, $o['clinic_name'] ?? null) : null;
+
+    $verification = capturedSignatureDetails($o);
+
     // Sin lista de exámenes (llamador viejo), sin ningún especializado en
     // este pedido, o en modo "solo pedido": camino de siempre — todas las
     // páginas capturadas se importan tal cual (ver signUploadedPdf()).
+    // La plantilla incluye el QR; el servidor completa los datos de firma.
     if (!$examIds || !$hasSpecialized || $printMode === 'order') {
-        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, true, 35.0, null, 7.0, 'right', 'orders', $orderId);
+        signUploadedPdf('pedido_' . $orderId . '_assinado.pdf', DOCTOR_NAME, true, $contentHeightsMm, false, 35.0, null, 7.0, 'right', 'orders', $orderId, $clinicWatermark, $verification, clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.06));
         exit;
     }
 
@@ -124,8 +130,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $pdf = new OrderWatermarkFpdi('P', 'mm', 'A4', true, 'UTF-8', false);
+    $pdf->watermarkOpacity = clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.15);
     $pdf->wmBin = $wmBin;
-    $pdf->SetCreator('NeuroExamenes');
+    $pdf->SetCreator('NeuroExames');
     $pdf->SetAuthor(DOCTOR_NAME);
     $pdf->setPrintHeader(true);
     $pdf->setPrintFooter(false);
@@ -140,6 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $sig = resolveSigner(DOCTOR_NAME);
+    $signedAt = date('d/m/Y H:i:s');
     $capturedPageIdx = 0; // próxima página SIN USAR del PDF capturado (una por examen, SIEMPRE, incluidos los especializados)
 
     foreach ($examIds as $examId) {
@@ -154,19 +162,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $size = $pdf->getTemplateSize($templateId);
                 $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
                 $pdf->useTemplate($templateId);
+                drawImportedClinicWatermark($pdf, $clinicWatermark, clinicWatermarkOpacity($o['clinic_name'] ?? null, 0.06));
 
-                $contentH = $contentHeightsMm[$capturedPageIdx - 1] ?? null;
-                $footerFromBottomMm = 35.0;
-                $fixedFooterY = $size['height'] - $footerFromBottomMm;
-                $footerY = ($contentH !== null && $contentH + 2 > $fixedFooterY)
-                    ? min($contentH + 2, $size['height'] - 25)
-                    : $fixedFooterY;
-
-                $pdf->SetAutoPageBreak(false);
-                $pdf->SetXY(0, $footerY);
-                $pdf->SetLeftMargin(18);
-                $pdf->SetRightMargin(18);
-                drawSignatureFooter($pdf, $sig['name'], $sig['document'], $sig['documentLabel'], 7.0);
+                drawCapturedSignaturePanel($pdf, $verification, $capturedPageIdx - 1, $sig, $signedAt);
             }
         }
 

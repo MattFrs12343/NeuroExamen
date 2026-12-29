@@ -18,8 +18,8 @@ CREATE TABLE IF NOT EXISTS laudo_clinics (
   default_narrative TEXT         NULL,
   local             VARCHAR(120) NULL,
   logo              LONGTEXT     NULL,
-  primary_color     VARCHAR(20)  NOT NULL DEFAULT '#0F4C81',
-  primary_dark      VARCHAR(20)  NOT NULL DEFAULT '#0a3a63',
+  primary_color     VARCHAR(20)  NOT NULL DEFAULT '#1E4A5C',
+  primary_dark      VARCHAR(20)  NOT NULL DEFAULT '#163848',
   active            TINYINT(1)   NOT NULL DEFAULT 1,
   created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_laudo_clinics_name (clinic_name)

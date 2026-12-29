@@ -2,11 +2,12 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import { findLaudoClinicProfile, getLaudoProfileFor, laudoTituloI18nKey } from '../lib/laudoClinic';
-import { normalizeClinicKey } from '../lib/clinic';
+import { normalizeClinicKey, isClinicaDaCidade } from '../lib/clinic';
 import { LAUDO_PROFILES } from '../data/laudoProfiles';
 import { planDocIntoPanes, PX_PER_MM } from '../lib/printPagination';
 import type { DocBlock, PaneBlock, PanePlan } from '../lib/printPagination';
 import { RichText } from './RichText';
+import { LaudoLetterhead } from './LaudoLetterhead';
 import type { LaudoClinicProfile, LaudoConclusaoOption } from '../types';
 
 // Respaldo estático del perfil de Clínica Saúde Campinas (la única clínica
@@ -175,6 +176,7 @@ export const PrintLaudoTemplate: React.FC = () => {
   const [panes, setPanes] = useState<PanePlan[]>([{ blocks: [], usedPx: 0, leadMarginTopPx: 0 }]);
 
   const doc = selectedLaudoForPrint;
+  const isLivre = doc?.modalidade === 'livre';
 
   // Perfil de laudo de la clínica actual: el propio si existe, o el formato
   // por defecto (CLINICA SAUDE CAMPINAS) — todas las clínicas usan el mismo
@@ -203,16 +205,20 @@ export const PrintLaudoTemplate: React.FC = () => {
     }
   })();
 
-  const patientLine = `${doc?.patientName || ''}${doc?.orgao ? ` (${doc.orgao})` : ''}`;
+  const patientLine = `${doc?.patientName || ''}${doc?.orgao ? ` (${doc.orgao})` : ''}`.toUpperCase();
   const cids = doc?.cids?.trim() || '';
   const diagnostico = doc?.diagnostico?.trim() || '';
   const conclusaoOpcoes = doc?.conclusaoOpcoes?.length ? doc.conclusaoOpcoes : LEGACY_CONCLUSOES;
+  const conclusaoSelecionada = conclusaoOpcoes.some(opt => opt.id === doc?.conclusao) ? doc?.conclusao : '';
 
   const clinicName = doc?.clinicName || profile?.clinicNameFiscal;
   const clinicAddress = doc?.clinicAddress || profile?.clinicAddress;
   const clinicPhone = doc?.clinicPhone || profile?.clinicPhone;
   const doctorName = doc?.doctorName || profile?.doctorName;
   const doctorCrm = doc?.doctorCrm || profile?.doctorCrm;
+  // Logo del membrete: el que resolvió la API al imprimir (cualquier clínica,
+  // igual que el recetario) o el guardado en el perfil de laudo.
+  const brandingLogo = doc?.printWatermark || profile?.logo || undefined;
 
   // ── Plan de hojas ─────────────────────────────────────────────────────────
   // Mide el contenido real (nodo oculto, mismo ancho que la hoja) y calcula en
@@ -296,9 +302,9 @@ export const PrintLaudoTemplate: React.FC = () => {
     // título — antes otros valores fijaban proporciones que lo
     // estiraban o lo dibujaban más alto que el espacio reservado para el
     // título. display:block + margin:auto centran el logo por su cuenta.
-    profile?.logo ? (
-      <div key="logo" style={{ textAlign: 'center', marginBottom: '18px' }}>
-        <img src={profile.logo} alt="" style={{ maxWidth: '45mm', maxHeight: '29mm', width: 'auto', height: 'auto', display: 'block', margin: '0 auto' }} />
+    (brandingLogo || clinicName || clinicAddress) ? (
+      <div key="letterhead" style={{ marginBottom: '14px' }}>
+        <LaudoLetterhead clinicName={clinicName} clinicAddress={clinicAddress} logo={brandingLogo} />
       </div>
     ) : null,
     <p key="title" style={{
@@ -310,7 +316,7 @@ export const PrintLaudoTemplate: React.FC = () => {
       color: '#111827',
       textTransform: 'uppercase',
     }}>
-      {t(laudoTituloI18nKey(doc.tituloTipo))}
+      {t(laudoTituloI18nKey(isLivre ? 'medico' : doc.tituloTipo))}
     </p>,
     <hr key="rule" style={{ border: 'none', borderTop: `1px solid ${LINE}`, margin: '0 0 16px 0' }} />,
 
@@ -326,13 +332,13 @@ export const PrintLaudoTemplate: React.FC = () => {
       </p>
       <p style={{ margin: 0, fontSize: '12.5px' }}>
         <strong style={{ color: '#111827' }}>{t('print_laudo_doc_label')} </strong>
-        {doc.patientIdentityCard || ' '}
+        {doc.patientIdentityCard?.toUpperCase() || ' '}
       </p>
     </div>,
 
     // Base de informações
     <p key="base-label" style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_base_info_label')}</strong></p>,
-    <RichText key="base" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.55 }} html={profile?.baseInfo || ''} />,
+    <RichText uppercase key="base" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.55 }} html={profile?.baseInfo || ''} />,
 
     // Declarante + fecha — la fecha va DEBAJO del nombre del paciente,
     // no a la derecha (así figura en el PDF emitido por la clínica).
@@ -347,51 +353,53 @@ export const PrintLaudoTemplate: React.FC = () => {
 
     // Narrativa
     <p key="perito" style={{ margin: '0 0 10px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_ao_perito')}</strong></p>,
-    <RichText key="narrative" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }} html={doc.narrative} />,
+    <RichText uppercase={!isLivre} key="narrative" tag="p" style={{ margin: '0 0 14px 0', fontSize: '12.5px', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }} html={doc.narrative} />,
     <p key="grato" style={{ margin: '0 0 18px 0', fontSize: '12.5px' }}>{t('print_laudo_grato')}</p>,
 
-    <p key="diagnostico" style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: '#111827' }}>
-      <strong>{t('print_laudo_diagnostico_label')} </strong>
-      <span>{cids ? `CID: ${cids}` : (diagnostico || ' ')}</span>
-    </p>,
-    // Conclusão Pericial — sección opcional: el médico puede dejarla sin
-    // marcar en el formulario para que no salga en la impresión. Las opciones
-    // salen del snapshot que guarda el propio laudo (doc.conclusaoOpcoes), no
-    // del catálogo actual: si después se edita o borra una opción, un laudo ya
-    // emitido sigue imprimiendo el texto con el que se firmó. Va en un <div>
-    // (y no en varios <p> sueltos) para que el plan de páginas trate
-    // "Conclusão + opções" como un bloque único: nunca se parte entre dos
-    // hojas.
-    doc.conclusao && conclusaoOpcoes.length > 0 ? (
-      <div key="conclusao">
-        <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_conclusao_label')}</strong></p>
-        {conclusaoOpcoes.map((opt, i) => (
-          <p key={opt.id} style={{ margin: `0 0 ${i === conclusaoOpcoes.length - 1 ? 18 : 8}px 0`, fontSize: '12.5px', lineHeight: 1.7 }}>
-            {checkbox(doc.conclusao === opt.id)}{opt.label}
+    ...(isLivre ? [] : [
+      <p key="diagnostico" style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: '#111827' }}>
+        <strong>{t('print_laudo_diagnostico_label')} </strong>
+        <span>{(cids ? `CID: ${cids}` : (diagnostico || ' ')).toUpperCase()}</span>
+      </p>,
+      // Conclusão Pericial — sección opcional: el médico puede dejarla sin
+      // marcar en el formulario para que no salga en la impresión. Las opciones
+      // salen del snapshot que guarda el propio laudo (doc.conclusaoOpcoes), no
+      // del catálogo actual: si después se edita o borra una opción, un laudo ya
+      // emitido sigue imprimiendo el texto con el que se firmó. Va en un <div>
+      // (y no en varios <p> sueltos) para que el plan de páginas trate
+      // "Conclusão + opções" como un bloque único: nunca se parte entre dos
+      // hojas.
+      conclusaoSelecionada && conclusaoOpcoes.length > 0 ? (
+        <div key="conclusao">
+          <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#111827' }}><strong>{t('print_laudo_conclusao_label')}</strong></p>
+          {conclusaoOpcoes.map((opt, i) => (
+            <p key={opt.id} style={{ margin: `0 0 ${i === conclusaoOpcoes.length - 1 ? 18 : 8}px 0`, fontSize: '12.5px', lineHeight: 1.7 }}>
+              {checkbox(conclusaoSelecionada === opt.id)}{opt.label.toUpperCase()}
+            </p>
+          ))}
+        </div>
+      ) : null,
+
+      // Afastamento — opcional, igual que Conclusão Pericial: si no se cargaron
+      // días, la sección no sale en la impresión. También agrupado, por el mismo
+      // motivo.
+      doc.afastamentoDias ? (
+        <div key="afastamento">
+          <p style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
+            <strong>{t('print_laudo_afastamento_label')}</strong>
           </p>
-        ))}
-      </div>
-    ) : null,
+          <p style={{ margin: '0 0 18px 0', fontSize: '12.5px' }}>
+            {t('laudo_afastamento_de')} <strong>{doc.afastamentoDias}</strong> {t('laudo_dias')}
+          </p>
+        </div>
+      ) : null,
 
-    // Afastamento — opcional, igual que Conclusão Pericial: si no se cargaron
-    // días, la sección no sale en la impresión. También agrupado, por el mismo
-    // motivo.
-    doc.afastamentoDias ? (
-      <div key="afastamento">
-        <p style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
-          <strong>{t('print_laudo_afastamento_label')}</strong>
-        </p>
-        <p style={{ margin: '0 0 18px 0', fontSize: '12.5px' }}>
-          {t('laudo_afastamento_de')} <strong>{doc.afastamentoDias}</strong> {t('laudo_dias')}
-        </p>
-      </div>
-    ) : null,
-
-    // Observações
-    <p key="obs-label" style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
-      <strong>{t('print_laudo_observacoes_label')}</strong>
-    </p>,
-    <RichText key="obs" tag="p" style={{ margin: '0 0 26px 0', fontSize: '12.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', minHeight: '40px' }} html={doc.observacoes || ' '} />,
+      // Observações
+      <p key="obs-label" style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
+        <strong>{t('print_laudo_observacoes_label')}</strong>
+      </p>,
+      <RichText uppercase key="obs" tag="p" style={{ margin: '0 0 26px 0', fontSize: '12.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', minHeight: '40px' }} html={doc.observacoes || ' '} />
+    ]),
   ];
 
   // Un bloque (o tramo de bloque) asignado a una hoja, ya listo para imprimir.
@@ -441,16 +449,16 @@ export const PrintLaudoTemplate: React.FC = () => {
 
 
       <p style={{ margin: '0 0 6px 0', fontSize: '12.5px', color: '#111827' }}>
-        <strong>{t('print_laudo_local_data')}</strong> {doc.local || profile?.local}{formattedDate ? `, ${formattedDate}` : ''}
+        <strong>{t('print_laudo_local_data')}</strong> {(doc.local || profile?.local)?.toUpperCase()}{formattedDate ? `, ${formattedDate}` : ''}
       </p>
       <hr style={{ borderTop: `0.3mm solid ${LINE}`, margin: '3mm 0' }} />
-      <p style={{ margin: '0 0 1mm 0', fontSize: '9pt', fontWeight: 700, color: '#111827' }}>{clinicName}</p>
-      <p style={{ margin: '0 0 1mm 0', fontSize: '8pt', color: SECONDARY }}>{clinicAddress}</p>
+      <p style={{ margin: '0 0 1mm 0', fontSize: '9pt', fontWeight: 700, color: '#111827' }}>{clinicName?.toUpperCase()}</p>
+      <p style={{ margin: '0 0 1mm 0', fontSize: '8pt', color: SECONDARY }}>{clinicAddress?.toUpperCase()}</p>
       <p style={{ margin: '0 0 10mm 0', fontSize: '8pt', color: SECONDARY }}>{clinicPhone}</p>
       <div style={{ textAlign: 'center' }}>
         <p style={{ margin: '0 0 4px 0' }}>______________________________________</p>
-        <p style={{ margin: '0 0 2px 0', fontSize: '12.5px', color: '#111827', fontWeight: 700 }}>{doctorName}</p>
-        <p style={{ margin: 0, fontSize: '11.5px', color: '#111827' }}>{doctorCrm}</p>
+        <p style={{ margin: '0 0 2px 0', fontSize: '12.5px', color: '#111827', fontWeight: 700 }}>{doctorName?.toUpperCase()}</p>
+        <p style={{ margin: 0, fontSize: '11.5px', color: '#111827' }}>{doctorCrm?.toUpperCase()}</p>
       </div>
     </div>
   );
@@ -517,7 +525,7 @@ export const PrintLaudoTemplate: React.FC = () => {
               {/* Marca de agua: logo de la clínica al fondo de CADA hoja,
                   centrado. Solo cuando la clínica tiene logo (hoy únicamente
                   CLINICA SAUDE CAMPINAS). */}
-              {profile?.logo && (
+              {brandingLogo && (
                 <div
                   aria-hidden
                   style={{
@@ -534,9 +542,9 @@ export const PrintLaudoTemplate: React.FC = () => {
                   }}
                 >
                   <img
-                    src={profile.logo}
+                    src={brandingLogo}
                     alt=""
-                    style={{ width: '140mm', height: 'auto', opacity: 0.07 }}
+                    style={{ width: '140mm', height: 'auto', opacity: isClinicaDaCidade(clinicName) ? 0.16 : 0.07 }}
                   />
                 </div>
               )}

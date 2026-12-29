@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
+import type { Patient } from '../types';
 import {
   User, Search, Calendar, Check, ArrowLeft, X,
   PlusCircle, ClipboardList, CheckCircle2,
@@ -9,14 +10,14 @@ import {
 import { Input } from '../components/ui/input';
 import { ExpandableRichField } from '../components/ExpandableRichField';
 import { ClinicProfileField } from '../components/ClinicProfileField';
-import { encUi } from '../data/encaminhamentoProfiles';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity } from '../lib/utils';
+import { encUi, getEncProfile } from '../data/encaminhamentoProfiles';
+import { cn, findPatientsByExactName, getErrorMessage, hasIdentity, normalizeSearchText, normalizeTitleCaseText } from '../lib/utils';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { findClinicProfile } from '../lib/clinic';
 import { isRichTextEmpty } from '../lib/richText';
 
 const PanelCard = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className={cn('bg-white rounded-2xl border border-slate-200/80 shadow-premium', className)}>
+  <div className={cn('bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40', className)}>
     {children}
   </div>
 );
@@ -56,6 +57,7 @@ export const NewEncaminhamento: React.FC = () => {
   const [patientId,   setPatientId]   = useState('');
   const [patQuery,    setPatQuery]    = useState('');
   const [showPatDrop, setShowPatDrop] = useState(false);
+  const [ambiguousMatches, setAmbiguousMatches] = useState<Patient[]>([]);
   const [encDate,     setEncDate]     = useState('');
   const [noDate,      setNoDate]      = useState(false);
   const [patientAge,  setPatientAge]  = useState('');
@@ -66,6 +68,16 @@ export const NewEncaminhamento: React.FC = () => {
   const [selectedSpecialists, setSelectedSpecialists] = useState<string[]>([]);
   const [newSpecialistName,   setNewSpecialistName]   = useState('');
   const [signing, setSigning] = useState(false);
+  const [specialistSearch, setSpecialistSearch] = useState('');
+  const [specialistOpen, setSpecialistOpen] = useState(false);
+  const [activeSpecialist, setActiveSpecialist] = useState(-1);
+  const [creatingSpecialist, setCreatingSpecialist] = useState(false);
+  const specialistCreatePending = useRef(false);
+  const specialistListId = useId();
+  const specialistInputId = useId();
+  const availableSpecialists = specialistsCatalog.filter(s => !s.clinicProfile || s.clinicProfile === activeEncProfile);
+  const specialistMatches = availableSpecialists.filter(s => normalizeSearchText(s.name).includes(normalizeSearchText(specialistSearch.trim())));
+
 
   const selectedClinicProfile = useMemo(
     () => findClinicProfile(clinicProfiles, clinicName),
@@ -144,20 +156,37 @@ export const NewEncaminhamento: React.FC = () => {
   const selectedPatient = patients.find(p => p.id === patientId);
 
   const handleSelectPatient = (id: string, name: string) => {
-    setPatientId(id); setPatQuery(name); setShowPatDrop(false);
+    setPatientId(id); setPatQuery(name); setShowPatDrop(false); setAmbiguousMatches([]);
     setPatientPhone(prev => prev.trim() ? prev : getLastKnownPatientPhone(id));
   };
 
   const toggleSpecialist = (id: string) =>
     setSelectedSpecialists(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
+  const chooseSpecialist = (id: string) => {
+    toggleSpecialist(id);
+    setSpecialistSearch('');
+    setSpecialistOpen(false);
+    setActiveSpecialist(-1);
+  };
+
   const handleCreateSpecialist = async () => {
-    const name = newSpecialistName.trim(); if (!name) return;
+    const name = normalizeTitleCaseText(newSpecialistName.trim().replace(/\s+/g, ' '));
+    if (!name || specialistCreatePending.current) return;
+    specialistCreatePending.current = true;
+    setCreatingSpecialist(true);
     try {
-      const created = await addSpecialist(name, activeEncProfile);
-      setSelectedSpecialists(prev => [...prev, created.id]);
+      const created = availableSpecialists.find(s => normalizeSearchText(s.name) === normalizeSearchText(name))
+        ?? await addSpecialist(name, activeEncProfile);
+      setSelectedSpecialists(prev => prev.includes(created.id) ? prev : [...prev, created.id]);
       setNewSpecialistName('');
+      setSpecialistSearch('');
+      setSpecialistOpen(false);
     } catch (e) { alert(t('save_error_msg', { message: getErrorMessage(e) })); }
+    finally {
+      specialistCreatePending.current = false;
+      setCreatingSpecialist(false);
+    }
   };
 
   const handleDeleteSpecialist = async (id: string, name: string) => {
@@ -169,6 +198,7 @@ export const NewEncaminhamento: React.FC = () => {
   };
 
   const handleSave = async (action: 'save' | 'print' | 'sign-print') => {
+    if (specialistCreatePending.current) return;
     if (!patQuery.trim())            { alert(t('new_order_validation_pat'));         return; }
     if (!selectedSpecialists.length) { alert(t('encaminhamento_validation_specs'));   return; }
 
@@ -178,7 +208,7 @@ export const NewEncaminhamento: React.FC = () => {
         patients.filter(p => (p.origin ?? 'neuromobius') === activeEncProfile),
         patQuery,
       );
-      if (matches.length > 1) { alert(t('patient_ambiguous_match')); return; }
+      if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; }
       else {
         try {
@@ -223,6 +253,8 @@ export const NewEncaminhamento: React.FC = () => {
         } finally {
           setSigning(false);
         }
+      } else if (!isEdit && saved._syncStatus === 'pending') {
+        alert(t('pat_save_pending'));
       } else {
         alert(isEdit ? t('encaminhamento_success_edit') : t('encaminhamento_success'));
       }
@@ -254,6 +286,7 @@ export const NewEncaminhamento: React.FC = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             {isEdit ? t('new_encaminhamento_edit_title') : t('new_encaminhamento_title')}
           </h1>
+          {activeEncProfile === 'neuroisbe' && <p className="text-sm text-slate-500">{getEncProfile(activeEncProfile).label}</p>}
         </div>
       </div>
 
@@ -266,37 +299,84 @@ export const NewEncaminhamento: React.FC = () => {
           <PanelCard>
             <PanelCardHead icon={Stethoscope} title={t('encaminhamento_sec_specialists')} iconBg={ui.iconBox} iconCls={ui.iconCls} />
             <div className="p-6 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {specialistsCatalog.map(s => {
-                  const checked = selectedSpecialists.includes(s.id);
-                  return (
-                    <div key={s.id} className={cn(
-                      'flex items-center gap-2 p-3 rounded-xl border text-sm font-medium transition-all',
-                      checked
-                        ? ui.checkedOption
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
-                    )}>
-                      <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleSpecialist(s.id)}
-                          className={cn('w-4 h-4 rounded cursor-pointer shrink-0', ui.accentInput)}
-                        />
-                        <span className="leading-snug truncate">{s.name}</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSpecialist(s.id, s.name)}
-                        title={t('encaminhamento_specialist_delete_btn')}
-                        className="p-1 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors shrink-0"
+              <div className="relative">
+                <label htmlFor={specialistInputId} className="mb-1 block text-sm font-medium">
+                  {t('encaminhamento_specialist_search')}
+                </label>
+                <Input
+                  id={specialistInputId}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={specialistOpen}
+                  aria-controls={specialistOpen ? specialistListId : undefined}
+                  aria-activedescendant={specialistOpen && specialistMatches[activeSpecialist] ? `${specialistListId}-${activeSpecialist}` : undefined}
+                  value={specialistSearch}
+                  onFocus={() => setSpecialistOpen(true)}
+                  onBlur={() => setSpecialistOpen(false)}
+                  onChange={e => {
+                    setSpecialistSearch(e.target.value);
+                    setActiveSpecialist(-1);
+                    setSpecialistOpen(true);
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape') {
+                      setSpecialistOpen(false);
+                      setActiveSpecialist(-1);
+                    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setSpecialistOpen(true);
+                      setActiveSpecialist(index => e.key === 'ArrowDown'
+                        ? Math.min(index + 1, specialistMatches.length - 1)
+                        : Math.max(0, index - 1));
+                    } else if (e.key === 'Enter' && specialistOpen && specialistMatches[activeSpecialist]) {
+                      e.preventDefault();
+                      chooseSpecialist(specialistMatches[activeSpecialist].id);
+                    }
+                  }}
+                />
+                {specialistOpen && (
+                  <ul id={specialistListId} role="listbox" className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border bg-white p-1 shadow">
+                    {specialistMatches.map((item, index) => (
+                      <li
+                        id={`${specialistListId}-${index}`}
+                        key={item.id}
+                        role="option"
+                        aria-selected={selectedSpecialists.includes(item.id)}
+                        className={cn('flex cursor-pointer items-center gap-2 rounded px-3 py-2 text-sm hover:bg-slate-100', index === activeSpecialist && 'bg-slate-100')}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => chooseSpecialist(item.id)}
                       >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  );
-                })}
+                        {selectedSpecialists.includes(item.id) && <Check size={14} />}
+                        {item.name}
+                      </li>
+                    ))}
+                    {!specialistMatches.length && <li role="presentation" className="px-3 py-2 text-sm text-slate-500">{t('encaminhamento_specialist_no_matches')}</li>}
+                  </ul>
+                )}
               </div>
+              {selectedSpecialists.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {selectedSpecialists.map(id => {
+                    const specialist = availableSpecialists.find(item => item.id === id);
+                    const name = specialist?.name ?? id;
+                    return (
+                      <li key={id} className="flex items-center gap-2 rounded-lg border px-2 py-1 text-sm">
+                        <span>{name}</span>
+                        <button type="button" onClick={() => toggleSpecialist(id)} aria-label={t('encaminhamento_specialist_remove', { name })}>
+                          <X size={14} />
+                        </button>
+                        {specialist && (
+                          <button type="button" onClick={() => handleDeleteSpecialist(id, name)}
+                            aria-label={t('encaminhamento_specialist_delete_btn')} title={t('encaminhamento_specialist_delete_btn')}
+                            className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
 
               <div className="flex gap-2 pt-1">
                 <Input
@@ -306,7 +386,7 @@ export const NewEncaminhamento: React.FC = () => {
                   onChange={e => setNewSpecialistName(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleCreateSpecialist(); } }}
                 />
-                <button type="button" onClick={handleCreateSpecialist}
+                <button type="button" onClick={handleCreateSpecialist} disabled={creatingSpecialist || !newSpecialistName.trim()}
                   className={`flex items-center gap-1.5 px-3 py-2 ${ui.solidBtn} text-white text-xs font-bold rounded-xl transition-colors shrink-0`}>
                   <PlusCircle size={13} /> {t('encaminhamento_specialist_add_btn')}
                 </button>
@@ -328,14 +408,14 @@ export const NewEncaminhamento: React.FC = () => {
                       placeholder={t('new_order_pat_search')}
                       value={patQuery}
                       readOnly={isEdit}
-                      onChange={e => { setPatQuery(e.target.value); setPatientId(''); setShowPatDrop(true); }}
+                      onChange={e => { setPatQuery(e.target.value.toLocaleUpperCase()); setPatientId(''); setShowPatDrop(true); setAmbiguousMatches([]); }}
                       onFocus={() => { if (!isEdit && patQuery.trim()) setShowPatDrop(true); }}
                       onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                       autoComplete="off"
                     />
                     {patQuery && !isEdit && (
                       <button type="button"
-                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); }}
+                        onMouseDown={e => { e.preventDefault(); setPatQuery(''); setPatientId(''); setShowPatDrop(false); setAmbiguousMatches([]); }}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                         <X size={14} />
                       </button>
@@ -351,7 +431,31 @@ export const NewEncaminhamento: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
                           className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                          <div className={`w-8 h-8 rounded-lg ${ui.avatar} flex items-center justify-center text-xs font-bold shrink-0`}>
+                          <div className={`w-8 h-8 rounded-full ${ui.avatar} flex items-center justify-center text-xs font-semibold shrink-0`}>
+                            {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900">{p.name}</p>
+                            <p className="text-xs text-slate-400">
+                              {hasIdentity(p.identityCard) ? `DNI: ${p.identityCard}` : ''}
+                              {p.age ? ` · ${p.age} ${t('years')}` : ''}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {ambiguousMatches.length > 0 && (
+                    <div className="absolute left-0 right-0 mt-1 bg-amber-50 border border-amber-300 rounded-xl shadow-premium-lg z-50 overflow-hidden">
+                      <p className="px-4 py-2 text-xs font-semibold text-amber-800 bg-amber-100 border-b border-amber-200">
+                        {t('patient_ambiguous_match')}
+                      </p>
+                      {ambiguousMatches.map(p => (
+                        <button key={p.id} type="button"
+                          onMouseDown={e => { e.preventDefault(); handleSelectPatient(p.id, p.name); }}
+                          className="flex items-center gap-3 text-left w-full px-4 py-3 hover:bg-amber-100/60 transition-colors border-b border-amber-100 last:border-0">
+                          <div className="w-8 h-8 rounded-full bg-amber-200/60 text-amber-800 flex items-center justify-center text-xs font-semibold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -460,7 +564,7 @@ export const NewEncaminhamento: React.FC = () => {
                 onChange={setMotivo}
                 placeholder={t('encaminhamento_motivo_placeholder')}
                 modalTitle={t('encaminhamento_sec_motivo')}
-                className="border border-slate-200 bg-slate-50/50 hover:border-[#0F4C81] transition-colors"
+                className="border border-slate-200 bg-slate-50/50 hover:border-[#1E4A5C] transition-colors"
                 style={{ minHeight: '150px' }}
               />
             </div>
@@ -477,7 +581,7 @@ export const NewEncaminhamento: React.FC = () => {
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">{t('pat_col_name')}</p>
                 {patQuery.trim() ? (
                   <div className="flex items-center gap-2.5">
-                    <div className={`w-8 h-8 rounded-lg ${ui.avatar} flex items-center justify-center text-xs font-bold shrink-0`}>
+                    <div className={`w-8 h-8 rounded-full ${ui.avatar} flex items-center justify-center text-xs font-semibold shrink-0`}>
                       {patQuery.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                     </div>
                     <div>
@@ -556,3 +660,4 @@ export const NewEncaminhamento: React.FC = () => {
     </div>
   );
 };
+

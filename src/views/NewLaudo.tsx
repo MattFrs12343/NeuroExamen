@@ -2,16 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
-import type { LaudoConclusao, Laudo as LaudoDoc, LaudoClinicProfile, LaudoConclusaoOption } from '../types';
+import type { LaudoConclusao, Laudo as LaudoDoc, LaudoClinicProfile, LaudoConclusaoOption, LaudoTipo } from '../types';
 import { ArrowLeft, Printer, FileSignature, Scale, RefreshCw, Search, X, Phone, Pencil, PlusCircle, Trash2, Upload, Check, Building2, Maximize2 } from 'lucide-react';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { Input } from '../components/ui/input';
 import { RichTextField } from '../components/ui/rich-text-field';
 import { ExpandableRichField } from '../components/ExpandableRichField';
 import { RichText } from '../components/RichText';
-import { findClinicProfile, normalizeClinicKey } from '../lib/clinic';
-import { getLaudoOwnProfile, getLaudoProfileFor, laudoTituloI18nKey } from '../lib/laudoClinic';
-import { cn, getErrorMessage } from '../lib/utils';
+import { fetchClinicLogo, findClinicProfile, normalizeClinicKey } from '../lib/clinic';
+import { getLaudoOwnProfile, getLaudoProfileFor, getLaudoTipo, laudoTituloI18nKey, laudoTipoI18nKey } from '../lib/laudoClinic';
+import { LaudoTypeModal } from '../components/LaudoTypeModal';
+import { LaudoLetterhead } from '../components/LaudoLetterhead';
+import { getErrorMessage, normalizeMixedCaseText } from '../lib/utils';
 import { isRichTextEmpty } from '../lib/richText';
 import { printSignedPdf } from '../lib/signedPdf';
 
@@ -40,6 +42,7 @@ export const NewLaudo: React.FC = () => {
   const isEdit = !!activeLaudoForEdit;
 
   const [clinicKey, setClinicKey] = useState(() => normalizeClinicKey(lastClinicName));
+  const [patientId, setPatientId] = useState('');
   const [patientName, setPatientName] = useState('');
   const [orgao, setOrgao] = useState('');
   const [patientIdentityCard, setPatientIdentityCard] = useState('');
@@ -48,7 +51,16 @@ export const NewLaudo: React.FC = () => {
   const [date, setDate] = useState(() => todayLocalStr());
   const [local, setLocal] = useState('');
   const [narrative, setNarrative] = useState('');
-  const [tituloTipo, setTituloTipo] = useState<'pericial' | 'medico'>('pericial');
+  // En creación el tipo se elige en el modal inicial y queda fijo para todo
+  // el formulario; al editar se respeta el tipo guardado en el laudo.
+  const [creationTipo, setCreationTipo] = useState<LaudoTipo | null>(null);
+  const showTypeModal = !isEdit && !creationTipo;
+  const laudoTipo: LaudoTipo = isEdit && activeLaudoForEdit
+    ? getLaudoTipo(activeLaudoForEdit)
+    : (creationTipo ?? 'pericial');
+  const modalidade: 'estruturado' | 'livre' = laudoTipo === 'livre' ? 'livre' : 'estruturado';
+  const isLivre = modalidade === 'livre';
+  const tituloTipo: 'pericial' | 'medico' = laudoTipo === 'pericial' ? 'pericial' : 'medico';
   const [cids, setCids] = useState('');
   const [conclusao, setConclusao] = useState<LaudoConclusao | ''>(DEFAULT_CONCLUSAO);
   // Alta/edición/baja del catálogo de conclusiones (ver handle*Conclusao)
@@ -56,6 +68,7 @@ export const NewLaudo: React.FC = () => {
   const [editingConclusaoId, setEditingConclusaoId] = useState<string | null>(null);
   const [editingConclusaoLabel, setEditingConclusaoLabel] = useState('');
   const [savingConclusao, setSavingConclusao] = useState(false);
+  const [conclusaoError, setConclusaoError] = useState<string | null>(null);
   const [afastamentoDias, setAfastamentoDias] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [showPatDrop, setShowPatDrop] = useState(false);
@@ -67,6 +80,10 @@ export const NewLaudo: React.FC = () => {
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState<Partial<LaudoClinicProfile>>({});
+  // Logo del membrete resuelto por la API (mismo endpoint que el recetario),
+  // para que cualquier clínica muestre su marca aunque no tenga perfil propio
+  // de laudo cargado en laudo_clinics.
+  const [branding, setBranding] = useState<{ clinic: string; logo: string | null } | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const LOGO_MAX_BYTES = 1_500_000;
 
@@ -101,6 +118,31 @@ export const NewLaudo: React.FC = () => {
   const profileDisplay = useMemo(() => getLaudoProfileFor(laudoClinics, clinicKey), [laudoClinics, clinicKey]);
 
   const clinicLabel = laudoProfile?.clinicNameFiscal || recetaProfile?.name || clinicKey;
+  const clinicAddress = laudoProfile?.clinicAddress || recetaProfile?.address;
+  const logoQueryName = useMemo(() => (
+    recetaProfile?.name
+    || laudoProfile?.name
+    || (normalizeClinicKey(lastClinicName) === clinicKey ? lastClinicName : '')
+    || clinicLabel
+  ), [recetaProfile?.name, laudoProfile?.name, lastClinicName, clinicKey, clinicLabel]);
+
+  useEffect(() => {
+    if (!clinicKey || !logoQueryName.trim()) return;
+    const controller = new AbortController();
+    void fetchClinicLogo(logoQueryName, AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]))
+      .then(logo => {
+        if (!controller.signal.aborted) setBranding({ clinic: clinicKey, logo });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBranding({ clinic: clinicKey, logo: null });
+      });
+    return () => controller.abort();
+  }, [clinicKey, logoQueryName]);
+
+  const clinicLogo = laudoProfile?.logo
+    || (branding?.clinic === clinicKey ? branding.logo : null)
+    || profileDisplay?.logo
+    || null;
 
   // Precarga los campos al editar un laudo existente (viene de LaudosList.tsx).
   useEffect(() => {
@@ -119,6 +161,7 @@ export const NewLaudo: React.FC = () => {
       : normalizeClinicKey(activeLaudoForEdit.templateId || activeLaudoForEdit.clinicName || '');
     // eslint-disable-next-line react-hooks/set-state-in-effect -- prefills the whole form from the edit target
     setClinicKey(clinicKeyOf);
+    setPatientId(activeLaudoForEdit.patientId || '');
     setPatientName(activeLaudoForEdit.patientName || '');
     setOrgao(activeLaudoForEdit.orgao || '');
     setPatientIdentityCard(activeLaudoForEdit.patientIdentityCard || '');
@@ -127,7 +170,6 @@ export const NewLaudo: React.FC = () => {
     setDate(activeLaudoForEdit.date || todayLocalStr());
     setLocal(activeLaudoForEdit.local || '');
     setNarrative(activeLaudoForEdit.narrative || '');
-    setTituloTipo(activeLaudoForEdit.tituloTipo === 'medico' ? 'medico' : 'pericial');
     setCids(activeLaudoForEdit.cids || activeLaudoForEdit.diagnostico || '');
     setConclusao(activeLaudoForEdit.conclusao || '');
     setAfastamentoDias(activeLaudoForEdit.afastamentoDias ? String(activeLaudoForEdit.afastamentoDias) : '');
@@ -141,30 +183,37 @@ export const NewLaudo: React.FC = () => {
   }, [patients, patientName]);
 
   /**
-   * Opciones a mostrar: el catálogo administrable, más la opción elegida si ya
-   * no está en el catálogo (puede pasar al editar un laudo viejo cuya opción
-   * fue borrada) — el snapshot del laudo la conserva, así que se muestra con
-   * su texto original en vez de dejar el radio sin marcar.
+   * Opciones a mostrar: el catálogo administrable actual. Si se está editando un
+   * laudo cuya conclusión elegida ya no existe en el catálogo (laudo viejo o
+   * opción removida), se conserva solo esa opción desde el snapshot original del
+   * laudo para no dejar la selección "huérfana" — sin volver a agregar otras
+   * opciones borradas del snapshot.
    */
   const conclusaoOptions = useMemo<LaudoConclusaoOption[]>(() => {
     const list = [...laudoConclusoesCatalog];
-    if (conclusao && !list.some(o => o.id === conclusao)) {
-      const snap = activeLaudoForEdit?.conclusaoOpcoes?.find(o => o.id === conclusao);
+    if (
+      conclusao &&
+      !list.some(o => o.id === conclusao) &&
+      activeLaudoForEdit?.conclusao === conclusao
+    ) {
+      const snap = activeLaudoForEdit.conclusaoOpcoes?.find(o => o.id === conclusao);
       if (snap) list.push(snap);
     }
     return list;
   }, [laudoConclusoesCatalog, conclusao, activeLaudoForEdit]);
 
   const handleCreateConclusao = async () => {
-    const label = newConclusaoLabel.trim();
+    const label = normalizeMixedCaseText(newConclusaoLabel);
     if (!label) return;
+    if (savingConclusao) return;
+    setConclusaoError(null);
     setSavingConclusao(true);
     try {
       const created = await addLaudoConclusao(label);
       setNewConclusaoLabel('');
       setConclusao(created.id);
     } catch (e) {
-      alert(t('save_error_msg', { message: getErrorMessage(e) }));
+      setConclusaoError(t('save_error_msg', { message: getErrorMessage(e) }));
     } finally {
       setSavingConclusao(false);
     }
@@ -177,28 +226,36 @@ export const NewLaudo: React.FC = () => {
 
   const handleSaveConclusaoEdit = async () => {
     if (!editingConclusaoId) return;
-    const label = editingConclusaoLabel.trim();
+    const label = normalizeMixedCaseText(editingConclusaoLabel);
     if (!label) { setEditingConclusaoId(null); return; }
+    if (savingConclusao) return;
+    setConclusaoError(null);
     setSavingConclusao(true);
     try {
-      await renameLaudoConclusao(editingConclusaoId, label);
+      if (laudoConclusoesCatalog.some(opt => opt.id === editingConclusaoId)) {
+        await renameLaudoConclusao(editingConclusaoId, label);
+      } else {
+        const created = await addLaudoConclusao(label);
+        setConclusao(created.id);
+      }
       setEditingConclusaoId(null);
     } catch (e) {
-      alert(t('save_error_msg', { message: getErrorMessage(e) }));
+      setConclusaoError(t('save_error_msg', { message: getErrorMessage(e) }));
     } finally {
       setSavingConclusao(false);
     }
   };
 
   const handleDeleteConclusao = async (opt: LaudoConclusaoOption) => {
-    if (!confirm(t('laudo_conclusao_delete_confirm', { label: opt.label }))) return;
+    if (savingConclusao) return;
+    setConclusaoError(null);
     setSavingConclusao(true);
     try {
-      await deleteLaudoConclusao(opt.id);
+      if (laudoConclusoesCatalog.some(option => option.id === opt.id)) await deleteLaudoConclusao(opt.id);
       if (conclusao === opt.id) setConclusao('');
       if (editingConclusaoId === opt.id) setEditingConclusaoId(null);
     } catch (e) {
-      alert(t('save_error_msg', { message: getErrorMessage(e) }));
+      setConclusaoError(t('save_error_msg', { message: getErrorMessage(e) }));
     } finally {
       setSavingConclusao(false);
     }
@@ -216,14 +273,16 @@ export const NewLaudo: React.FC = () => {
   };
 
   const handleChangeClinic = () => {
+    // Si se estaba editando, conservar el tipo elegido para la nueva hoja.
+    if (activeLaudoForEdit) setCreationTipo(getLaudoTipo(activeLaudoForEdit));
     setClinicKey('');
     setLastClinicName('');
     setLocal('');
     setNarrative('');
-    setTituloTipo('pericial');
     setCids('');
     setObservacoes('');
     setAfastamentoDias('');
+    setPatientId('');
     setPatientName('');
     setOrgao('');
     setPatientIdentityCard('');
@@ -285,8 +344,8 @@ export const NewLaudo: React.FC = () => {
       await saveLaudoClinicProfile({
         ...profileForm,
         name: clinicKey,
-        primaryColor: laudoProfile?.primaryColor || '#0F4C81',
-        primaryDark: laudoProfile?.primaryDark || '#0a3a63',
+        primaryColor: laudoProfile?.primaryColor || '#1E4A5C',
+        primaryDark: laudoProfile?.primaryDark || '#163848',
       });
       alert(t('laudo_profile_saved'));
       setShowProfileEditor(false);
@@ -306,6 +365,7 @@ export const NewLaudo: React.FC = () => {
   const laudoData = {
     templateId: clinicKey || undefined,
     ...clinicSnapshot(),
+    patientId: patientId || undefined,
     patientName: patientName.trim(),
     orgao: orgao.trim() || undefined,
     patientIdentityCard: patientIdentityCard.trim() || undefined,
@@ -314,14 +374,17 @@ export const NewLaudo: React.FC = () => {
     date: date || undefined,
     local: local.trim() || laudoProfile?.local || undefined,
     narrative,
+    modalidade,
     tituloTipo,
-    cids: cids.trim() || undefined,
-    conclusao: conclusaoValida || undefined,
-    // Se manda la lista completa: la API la guarda como snapshot para que el
-    // PDF firmado no cambie si después se edita o borra una opción.
-    conclusaoOpcoes: conclusaoValida ? conclusaoOptions : undefined,
-    afastamentoDias: afastamentoDias ? Number(afastamentoDias) : undefined,
-    observacoes: isRichTextEmpty(observacoes) ? undefined : observacoes,
+    cids: !isLivre ? cids.trim() || undefined : undefined,
+    diagnostico: isLivre ? undefined : activeLaudoForEdit?.diagnostico,
+    conclusao: !isLivre ? conclusaoValida || undefined : undefined,
+    // Se manda la lista completa solo cuando hay una conclusión elegida: la
+    // API la guarda como snapshot para que el PDF firmado no cambie si
+    // después se edita o borra una opción del catálogo.
+    conclusaoOpcoes: !isLivre && conclusaoValida ? conclusaoOptions : undefined,
+    afastamentoDias: !isLivre && afastamentoDias ? Number(afastamentoDias) : undefined,
+    observacoes: isLivre || isRichTextEmpty(observacoes) ? undefined : observacoes,
   };
 
   // Guarda los cambios sin imprimir ni (re)firmar — para ediciones simples
@@ -338,8 +401,8 @@ export const NewLaudo: React.FC = () => {
         setActiveLaudoForEdit(null);
         alert(t('laudo_success_edit'));
       } else {
-        await addLaudo(laudoData);
-        alert(t('laudo_success'));
+        const saved = await addLaudo(laudoData);
+        alert(saved._syncStatus === 'pending' ? t('pat_save_pending') : t('laudo_success'));
       }
       setCurrentView('laudos');
     } catch (e) {
@@ -398,6 +461,16 @@ export const NewLaudo: React.FC = () => {
     }
   };
 
+  if (showTypeModal) {
+    return (
+      <LaudoTypeModal
+        open
+        onSelect={setCreationTipo}
+        onClose={() => setCurrentView('laudos')}
+      />
+    );
+  }
+
   return (
     <div className="space-y-5 animate-fade-in">
       {/* ── Header ──────────────────────────────────────────────────────── */}
@@ -410,15 +483,14 @@ export const NewLaudo: React.FC = () => {
         </button>
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('nav_laudos')}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t('laudo_desc')}</p>
         </div>
       </div>
 
       {!clinicKey ? (
         /* ── Paso 1: elegir clínica ────────────────────────────────────── */
-        <div className="max-w-xl mx-auto bg-white rounded-2xl border border-slate-200/80 shadow-premium p-8 text-center space-y-5">
-          <div className="w-12 h-12 rounded-2xl bg-[#0F4C81]/8 border border-[#0F4C81]/15 flex items-center justify-center mx-auto">
-            <Scale size={22} className="text-[#0F4C81]" strokeWidth={2} />
+        <div className="max-w-xl mx-auto bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 p-8 text-center space-y-5">
+          <div className="w-12 h-12 rounded-2xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15 flex items-center justify-center mx-auto">
+            <Scale size={22} className="text-[#1E4A5C]" strokeWidth={2} />
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">{t('laudo_select_clinic_title')}</h2>
@@ -437,25 +509,25 @@ export const NewLaudo: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <Scale size={15} className="text-[#0F4C81]" />
+              <Scale size={15} className="text-[#1E4A5C]" />
               <span className="truncate">{clinicLabel}</span>
               {profileDisplay?.doctorCrm && (
                 <span className="text-xs font-medium text-slate-400 shrink-0">— {profileDisplay.doctorCrm}</span>
               )}
               {!laudoProfile && (
-                <span className="text-[10px] font-bold uppercase tracking-wide text-[#0F4C81]/70 bg-[#0F4C81]/8 border border-[#0F4C81]/15 rounded-full px-2 py-0.5 shrink-0">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-[#1E4A5C]/70 bg-[#1E4A5C]/8 border border-[#1E4A5C]/15 rounded-full px-2 py-0.5 shrink-0">
                   {t('laudo_profile_default_badge')}
                 </span>
               )}
             </div>
             <div className="flex items-center gap-4 shrink-0">
               <button type="button" onClick={openProfileEditor}
-                className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#0F4C81] transition-colors">
+                className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#1E4A5C] transition-colors">
                 <Pencil size={13} />
                 {t('laudo_profile_edit_btn')}
               </button>
               <button type="button" onClick={handleChangeClinic}
-                className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#0F4C81] transition-colors">
+                className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#1E4A5C] transition-colors">
                 <RefreshCw size={13} />
                 {t('laudo_change_clinic_btn')}
               </button>
@@ -478,37 +550,37 @@ export const NewLaudo: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('laudo_profile_doctor_label')}</label>
-                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     value={profileForm.doctorName || ''} onChange={e => setProfileField('doctorName', e.target.value)}
                     placeholder="DR. NOMBRE APELLIDO" autoComplete="off" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('laudo_profile_crm_label')}</label>
-                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     value={profileForm.doctorCrm || ''} onChange={e => setProfileField('doctorCrm', e.target.value)}
                     placeholder="CRM: 000000/UF" autoComplete="off" />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('laudo_profile_fiscal_label')}</label>
-                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     value={profileForm.clinicNameFiscal || ''} onChange={e => setProfileField('clinicNameFiscal', e.target.value)}
                     autoComplete="off" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('laudo_profile_address_label')}</label>
-                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     value={profileForm.clinicAddress || ''} onChange={e => setProfileField('clinicAddress', e.target.value)}
                     autoComplete="off" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('laudo_profile_phone_label')}</label>
-                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     value={profileForm.clinicPhone || ''} onChange={e => setProfileField('clinicPhone', e.target.value)}
                     autoComplete="off" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('laudo_profile_local_label')}</label>
-                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50"
+                  <Input className="h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50"
                     value={profileForm.local || ''} onChange={e => setProfileField('local', e.target.value)}
                     placeholder="Campinas - SP" autoComplete="off" />
                 </div>
@@ -520,7 +592,7 @@ export const NewLaudo: React.FC = () => {
                   value={profileForm.baseInfo || ''}
                   onChange={html => setProfileField('baseInfo', html)}
                   placeholder={t('laudo_profile_base_info_placeholder')}
-                  className="border border-slate-200 rounded-xl bg-white focus-within:border-[#0F4C81]/50 transition-colors overflow-hidden"
+                  className="border border-slate-200 rounded-xl bg-white focus-within:border-[#1E4A5C]/50 transition-colors overflow-hidden"
                   style={{ minHeight: '90px' }}
                 />
               </div>
@@ -531,7 +603,7 @@ export const NewLaudo: React.FC = () => {
                   value={profileForm.defaultNarrative || ''}
                   onChange={html => setProfileField('defaultNarrative', html)}
                   placeholder={t('laudo_profile_narrative_placeholder')}
-                  className="border border-slate-200 rounded-xl bg-white focus-within:border-[#0F4C81]/50 transition-colors overflow-hidden"
+                  className="border border-slate-200 rounded-xl bg-white focus-within:border-[#1E4A5C]/50 transition-colors overflow-hidden"
                   style={{ minHeight: '150px' }}
                 />
               </div>
@@ -566,7 +638,7 @@ export const NewLaudo: React.FC = () => {
                   {t('cancel')}
                 </button>
                 <button type="button" onClick={handleSaveProfile} disabled={savingProfile}
-                  className="flex items-center gap-1.5 px-3 h-9 bg-[#0F4C81] hover:bg-[#0a3a63] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors">
+                  className="flex items-center gap-1.5 px-3 h-9 bg-[#1E4A5C] hover:bg-[#163848] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors">
                   <Check size={14} strokeWidth={2.5} />
                   {savingProfile ? t('loading') : t('laudo_profile_save_btn')}
                 </button>
@@ -576,25 +648,21 @@ export const NewLaudo: React.FC = () => {
 
           {/* Hoja — mismo diseño que la plantilla de impresión real (neutra,
               sin membretes de color, como el PDF oficial). */}
-          <div className="rounded-t-2xl shadow-premium-lg overflow-hidden mx-auto border border-slate-200 bg-white"
+          <div className="print-clinic-page rounded-t-2xl shadow-premium-lg overflow-hidden mx-auto border border-slate-200 bg-white"
             style={{ maxWidth: '760px', color: '#1F2937', padding: '28px 32px 20px 32px' }}>
-            <div className="flex items-center justify-center gap-1.5 mb-2.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mr-1">{t('laudo_titulo_label')}:</span>
-              {(['pericial', 'medico'] as const).map(opt => (
-                <button key={opt} type="button" onClick={() => setTituloTipo(opt)}
-                  className={cn(
-                    'px-2.5 h-6 rounded-full text-[11px] font-semibold transition-colors',
-                    tituloTipo === opt
-                      ? 'bg-[#0F4C81] text-white'
-                      : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                  )}
-                >
-                  {t(laudoTituloI18nKey(opt))}
-                </button>
-              ))}
+            <LaudoLetterhead
+              clinicName={clinicLabel}
+              clinicAddress={clinicAddress}
+              logo={clinicLogo}
+              showWatermark
+            />
+            <div className="mb-3 flex justify-center">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                {t(laudoTipoI18nKey(laudoTipo))}
+              </span>
             </div>
             <p className="text-center font-extrabold uppercase" style={{ fontSize: '17px', letterSpacing: '0.08em', color: '#111827', margin: 0, paddingBottom: '10px', borderBottom: '1px solid #E2E8F0' }}>
-              {t(laudoTituloI18nKey(tituloTipo))}
+              {t(laudoTituloI18nKey(isLivre ? 'medico' : tituloTipo))}
             </p>
 
             {/* Paciente */}
@@ -609,17 +677,24 @@ export const NewLaudo: React.FC = () => {
                     <input
                       type="text"
                       value={patientName}
-                      onChange={e => { setPatientName(e.target.value); setShowPatDrop(true); }}
+                      onChange={e => {
+                        if (patientId) {
+                          setPatientId('');
+                          setPatientIdentityCard('');
+                        }
+                        setPatientName(e.target.value.toLocaleUpperCase());
+                        setShowPatDrop(true);
+                      }}
                       onFocus={() => { if (patientName.trim()) setShowPatDrop(true); }}
                       onBlur={() => setTimeout(() => setShowPatDrop(false), 150)}
                       placeholder={t('laudo_patient_placeholder')}
                       autoComplete="off"
-                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                       style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '20px' }}
                     />
                     {patientName && (
                       <button type="button"
-                        onMouseDown={e => { e.preventDefault(); setPatientName(''); setShowPatDrop(false); }}
+                        onMouseDown={e => { e.preventDefault(); setPatientId(''); setPatientName(''); setPatientIdentityCard(''); setShowPatDrop(false); }}
                         className="absolute right-0 text-slate-400 hover:text-slate-600">
                         <X size={13} />
                       </button>
@@ -631,12 +706,13 @@ export const NewLaudo: React.FC = () => {
                         <button key={p.id} type="button"
                           onMouseDown={e => {
                             e.preventDefault();
+                            setPatientId(p.id);
                             setPatientName(p.name);
                             setPatientIdentityCard(p.identityCard || '');
                             setShowPatDrop(false);
                           }}
                           className="flex items-center gap-2.5 text-left w-full px-3.5 py-2.5 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0">
-                          <div className="w-7 h-7 rounded-lg bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-[11px] font-bold shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[#1E4A5C]/10 text-[#1E4A5C] flex items-center justify-center text-[11px] font-bold shrink-0">
                             {p.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                           </div>
                           <p className="text-sm font-semibold text-slate-900">{p.name}</p>
@@ -654,7 +730,7 @@ export const NewLaudo: React.FC = () => {
                     type="date"
                     value={patientBirthDate}
                     onChange={e => setPatientBirthDate(e.target.value)}
-                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                     style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
                   />
                 </div>
@@ -667,9 +743,12 @@ export const NewLaudo: React.FC = () => {
                   <input
                     type="text"
                     value={patientIdentityCard}
-                    onChange={e => setPatientIdentityCard(e.target.value)}
+                    onChange={e => {
+                      setPatientId('');
+                      setPatientIdentityCard(e.target.value);
+                    }}
                     autoComplete="off"
-                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                     style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
                   />
                 </div>
@@ -683,7 +762,7 @@ export const NewLaudo: React.FC = () => {
                     onChange={e => setOrgao(e.target.value)}
                     placeholder={t('laudo_orgao_placeholder')}
                     autoComplete="off"
-                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                     style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
                   />
                 </div>
@@ -697,7 +776,7 @@ export const NewLaudo: React.FC = () => {
                     type="date"
                     value={date}
                     onChange={e => setDate(e.target.value)}
-                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                     style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
                   />
                 </div>
@@ -709,7 +788,7 @@ export const NewLaudo: React.FC = () => {
                     type="text"
                     value={local}
                     onChange={e => setLocal(e.target.value)}
-                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                    className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                     style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
                   />
                 </div>
@@ -723,7 +802,7 @@ export const NewLaudo: React.FC = () => {
                       type="tel"
                       value={patientPhone}
                       onChange={e => setPatientPhone(e.target.value)}
-                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                      className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                       style={{ fontSize: '13px', color: '#1F2937', paddingBottom: '4px', paddingLeft: '18px' }}
                     />
                   </div>
@@ -741,7 +820,7 @@ export const NewLaudo: React.FC = () => {
                 tabIndex={0}
                 onClick={() => setNarrativeModalOpen(true)}
                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setNarrativeModalOpen(true); } }}
-                className="w-full cursor-pointer border border-slate-200 rounded-xl bg-slate-50/50 hover:border-[#0F4C81] transition-colors"
+                className="w-full cursor-pointer border border-slate-200 rounded-xl bg-slate-50/50 hover:border-[#1E4A5C] transition-colors"
                 style={{ fontSize: '14px', lineHeight: 1.6, color: '#1F2937', padding: '10px 12px', minHeight: '150px' }}
               >
                 {isRichTextEmpty(narrative)
@@ -754,6 +833,8 @@ export const NewLaudo: React.FC = () => {
               </p>
             </div>
 
+            {!isLivre && (
+              <>
             {/* Diagnóstico / CID (campo único) */}
             <div className="mt-4">
               <label className="block font-bold uppercase" style={{ fontSize: '10px', letterSpacing: '0.04em', color: '#6B7280', marginBottom: '4px' }}>
@@ -765,7 +846,7 @@ export const NewLaudo: React.FC = () => {
                 onChange={e => setCids(e.target.value)}
                 placeholder={t('laudo_cids_placeholder')}
                 autoComplete="off"
-                className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors"
+                className="w-full outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors"
                 style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
               />
             </div>
@@ -802,7 +883,7 @@ export const NewLaudo: React.FC = () => {
                             type="button"
                             onClick={() => void handleSaveConclusaoEdit()}
                             disabled={savingConclusao}
-                            className="p-1.5 rounded-lg bg-[#0F4C81] text-white hover:bg-[#0a3a63] disabled:opacity-50 transition-colors shrink-0"
+                            className="p-1.5 rounded-lg bg-[#1E4A5C] text-white hover:bg-[#163848] disabled:opacity-50 transition-colors shrink-0"
                             title={t('laudo_conclusao_edit_save')}
                           >
                             <Check size={13} />
@@ -825,21 +906,23 @@ export const NewLaudo: React.FC = () => {
                               checked={conclusao === opt.id}
                               onClick={() => { if (conclusao === opt.id) setConclusao(''); }}
                               onChange={() => setConclusao(opt.id)}
-                              className="mt-0.5 accent-[#0F4C81]"
+                              className="mt-0.5 accent-[#1E4A5C]"
                             />
                             <span className="text-sm text-slate-700">{opt.label}</span>
                           </label>
                           <div className="flex items-center gap-0.5 shrink-0">
                             <button
                               type="button"
+                              disabled={savingConclusao}
                               onClick={() => openEditConclusao(opt)}
-                              className="p-1.5 rounded-lg text-slate-300 hover:text-[#0F4C81] hover:bg-[#0F4C81]/5 transition-colors"
+                              className="p-1.5 rounded-lg text-slate-300 hover:text-[#1E4A5C] hover:bg-[#1E4A5C]/5 transition-colors"
                               title={t('laudo_conclusao_edit')}
                             >
                               <Pencil size={12} />
                             </button>
                             <button
                               type="button"
+                              disabled={savingConclusao}
                               onClick={() => void handleDeleteConclusao(opt)}
                               className="p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-colors"
                               title={t('laudo_conclusao_delete')}
@@ -852,6 +935,8 @@ export const NewLaudo: React.FC = () => {
                     </div>
                   ))}
                 </div>
+
+                {conclusaoError && <p role="alert" className="text-sm text-red-700">{conclusaoError}</p>}
 
                 {/* Alta de una conclusión nueva al catálogo */}
                 <div className="flex gap-2 mt-2">
@@ -867,7 +952,7 @@ export const NewLaudo: React.FC = () => {
                     type="button"
                     onClick={() => void handleCreateConclusao()}
                     disabled={savingConclusao || !newConclusaoLabel.trim()}
-                    className="flex items-center gap-1.5 px-2.5 rounded-lg bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-xs font-bold disabled:opacity-40 transition-colors shrink-0"
+                    className="flex items-center gap-1.5 px-2.5 rounded-lg bg-[#1E4A5C] hover:bg-[#163848] text-white text-xs font-bold disabled:opacity-40 transition-colors shrink-0"
                   >
                     <PlusCircle size={13} /> {t('laudo_conclusao_add_btn')}
                   </button>
@@ -889,7 +974,7 @@ export const NewLaudo: React.FC = () => {
                       min={0}
                       value={afastamentoDias}
                       onChange={e => setAfastamentoDias(e.target.value)}
-                      className="w-24 outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#0F4C81] transition-colors text-center"
+                      className="w-24 outline-none border-0 border-b border-slate-300 bg-transparent focus:border-[#1E4A5C] transition-colors text-center"
                       style={{ fontSize: '14px', color: '#1F2937', paddingBottom: '4px' }}
                     />
                     <span className="text-xs font-bold text-slate-500">{t('laudo_dias')}</span>
@@ -908,10 +993,13 @@ export const NewLaudo: React.FC = () => {
                 onChange={setObservacoes}
                 placeholder={t('laudo_observacoes_placeholder')}
                 modalTitle={t('laudo_observacoes_label')}
-                className="rounded-xl border border-slate-200 bg-slate-50/50 hover:border-[#0F4C81] transition-colors"
+                className="rounded-xl border border-slate-200 bg-slate-50/50 hover:border-[#1E4A5C] transition-colors"
                 style={{ fontSize: '14px', lineHeight: 1.6, color: '#1F2937', padding: '10px 12px', minHeight: '80px' }}
               />
             </div>
+
+              </>
+            )}
 
             {/* Firma / emisor de la clínica — preview de lo que se imprime.
                 Doctor/CRM: perfil propio si existe, si no el default (Campinas).
@@ -946,18 +1034,18 @@ export const NewLaudo: React.FC = () => {
 
           {/* Acciones */}
           <div className="flex flex-wrap justify-center gap-3">
-            <button type="button" onClick={handleSaveOnly} disabled={saving}
+            <button type="button" onClick={handleSaveOnly} disabled={saving || savingConclusao || !!editingConclusaoId}
               className="flex items-center justify-center gap-2 h-11 px-6 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-sm font-semibold transition-all disabled:opacity-50">
               <Check size={16} className={saving ? 'animate-pulse' : ''} />
               {t('laudo_save_btn')}
             </button>
-            <button type="button" onClick={handlePrint} disabled={printing}
+            <button type="button" onClick={handlePrint} disabled={printing || savingConclusao || !!editingConclusaoId}
               className="flex items-center justify-center gap-2 h-11 px-6 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-sm font-semibold transition-all disabled:opacity-50">
               <Printer size={16} className={printing ? 'animate-pulse' : ''} />
               {t('laudo_print_btn')}
             </button>
-            <button type="button" onClick={handleSignPrint} disabled={signing}
-              className="flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#0F4C81] hover:bg-[#0a3a63] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
+            <button type="button" onClick={handleSignPrint} disabled={signing || savingConclusao || !!editingConclusaoId}
+              className="flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-[#1E4A5C] hover:bg-[#163848] text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50">
               <FileSignature size={16} className={signing ? 'animate-pulse' : ''} />
               {signing ? t('sign_print_loading') : t('save_sign_print')}
             </button>
@@ -986,8 +1074,8 @@ export const NewLaudo: React.FC = () => {
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-                  <Maximize2 size={16} className="text-[#0F4C81]" />
+                <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
+                  <Maximize2 size={16} className="text-[#1E4A5C]" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">{t('laudo_narrative_label')}</h3>
@@ -1009,7 +1097,7 @@ export const NewLaudo: React.FC = () => {
                 onChange={setNarrative}
                 placeholder={t('laudo_narrative_placeholder')}
                 autoFocus
-                className="border border-slate-200 rounded-xl bg-slate-50/50 focus-within:border-[#0F4C81] focus-within:bg-white transition-colors overflow-hidden"
+                className="border border-slate-200 rounded-xl bg-slate-50/50 focus-within:border-[#1E4A5C] focus-within:bg-white transition-colors overflow-hidden"
                 style={{
                   fontSize: '15px',
                   lineHeight: 1.7,

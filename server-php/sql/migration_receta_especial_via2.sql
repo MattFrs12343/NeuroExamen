@@ -1,0 +1,1 @@
+ALTER TABLE recetas_especiais ADD COLUMN via2 TINYINT(1) NOT NULL DEFAULT 0;

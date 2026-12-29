@@ -80,6 +80,12 @@ $pdf->AddPage();
 $pdf->SetMargins(20, 15, 20);
 $pdf->SetAutoPageBreak(true, 20);
 
+$printValue = static fn($value) => mb_convert_encoding(
+    mb_strtoupper((string) $value, 'UTF-8'),
+    'Windows-1252',
+    'UTF-8'
+);
+
 // Header
 $pdf->SetFont('Arial', 'B', 16);
 $pdf->Cell(0, 8, 'NEUROEXAMENES', 0, 1, 'L');
@@ -96,10 +102,10 @@ $pdf->Ln(6);
 $pdf->SetFont('Arial', '', 10);
 $pdf->Cell(0, 6, 'Codigo de Orden: ' . $order['id'], 0, 1);
 $pdf->Cell(0, 6, 'Fecha: ' . $order['date'], 0, 1);
-$pdf->Cell(0, 6, 'Paciente: ' . $order['patient_name'] . ' (DNI: ' . $order['patient_identity_card'] . ')', 0, 1);
-$pdf->Cell(0, 6, 'Codigo CID: ' . $order['code_cid'], 0, 1);
+$pdf->Cell(0, 6, 'Paciente: ' . $printValue($order['patient_name']) . ' (DNI: ' . $printValue($order['patient_identity_card']) . ')', 0, 1);
+$pdf->Cell(0, 6, 'Codigo CID: ' . $printValue($order['code_cid']), 0, 1);
 if ($order['clinic_name']) {
-    $pdf->Cell(0, 6, 'Clinica: ' . $order['clinic_name'], 0, 1);
+    $pdf->Cell(0, 6, 'Clinica: ' . $printValue($order['clinic_name']), 0, 1);
 }
 $pdf->Ln(4);
 
@@ -110,27 +116,27 @@ $pdf->SetFont('Arial', '', 10);
 
 foreach ($byCategory as $cat => $items) {
     foreach ($items as $item) {
-        $pdf->Cell(0, 6, '[x] ' . $item['name'], 0, 1);
+        $pdf->Cell(0, 6, '[x] ' . $printValue($item['name']), 0, 1);
     }
     if (!empty($examDescriptions[$cat])) {
         $pdf->SetFont('Arial', 'I', 8);
-        $pdf->Cell(0, 5, '    Obs: ' . $examDescriptions[$cat], 0, 1);
+        $pdf->Cell(0, 5, '    Obs: ' . $printValue($examDescriptions[$cat]), 0, 1);
         $pdf->SetFont('Arial', '', 10);
     }
 }
 
 if ($order['observations']) {
     $pdf->Ln(4);
-    $pdf->Cell(0, 6, 'Observaciones: ' . $order['observations'], 0, 1);
+    $pdf->Cell(0, 6, 'Observaciones: ' . $printValue($order['observations']), 0, 1);
 }
 
 // Signature block
 $pdf->Ln(16);
 $pdf->SetFont('Arial', '', 10);
 $pdf->Cell(0, 6, '-------------------------------------------', 0, 1, 'C');
-$pdf->Cell(0, 6, $order['user_name'], 0, 1, 'C');
-$pdf->Cell(0, 6, $order['user_specialty'], 0, 1, 'C');
-$pdf->Cell(0, 6, 'Licencia CRM: ' . $order['user_crm'], 0, 1, 'C');
+$pdf->Cell(0, 6, $printValue($order['user_name']), 0, 1, 'C');
+$pdf->Cell(0, 6, $printValue($order['user_specialty']), 0, 1, 'C');
+$pdf->Cell(0, 6, 'Licencia CRM: ' . $printValue($order['user_crm']), 0, 1, 'C');
 
 // Output
 header('Content-Type: application/pdf');

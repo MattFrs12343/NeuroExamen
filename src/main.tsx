@@ -1,5 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource/inter/300.css'
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
+import '@fontsource/inter/800.css'
+import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles'
+import { adminTheme } from './adminTheme'
 import './index.css'
 import './i18n'
 import App from './App.tsx'
@@ -18,7 +26,11 @@ window.addEventListener('unhandledrejection', (event) => {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <RootErrorBoundary>
-      <App />
+      <StyledEngineProvider injectFirst>
+        <ThemeProvider theme={adminTheme}>
+          <App />
+        </ThemeProvider>
+      </StyledEngineProvider>
     </RootErrorBoundary>
   </StrictMode>,
 )

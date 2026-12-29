@@ -3,8 +3,8 @@ import { getLaudoOwnProfile, getLaudoProfileFor } from './laudoClinic';
 import { LAUDO_PROFILES } from '../data/laudoProfiles';
 
 const base = {
-  primaryColor: '#0F4C81',
-  primaryDark: '#0a3a63',
+  primaryColor: '#1E4A5C',
+  primaryDark: '#163848',
 };
 
 const profiles = [
@@ -47,3 +47,4 @@ describe('laudoClinic — ninguna clínica trae texto pre-escrito', () => {
     expect(LAUDO_PROFILES.clinica_saude_campinas.defaultNarrative).toBe('');
   });
 });
+

@@ -61,9 +61,9 @@ export default {
         sm: 'calc(var(--radius) - 4px)',
       },
       boxShadow: {
-        'premium': '0 1px 3px 0 rgb(0 0 0 / 0.05), 0 10px 15px -3px rgb(0 0 0 / 0.04), 0 4px 6px -2px rgb(0 0 0 / 0.02)',
-        'premium-lg': '0 4px 6px -1px rgb(0 0 0 / 0.06), 0 20px 25px -5px rgb(0 0 0 / 0.08)',
-        'glow': '0 0 20px rgba(15, 76, 129, 0.15)',
+        'premium': '0 0 0 1px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06)',
+        'premium-lg': '0 0 0 1px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.04), 0 16px 40px rgba(0,0,0,0.08)',
+        'glow': '0 0 0 4px rgba(30, 74, 92, 0.18)',
       },
       keyframes: {
         'accordion-down': {

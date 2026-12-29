@@ -28,7 +28,7 @@ $MUTED = '#6B7280';
 $LINE  = '#CBD5E1';
 
 $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
-$pdf->SetCreator('NeuroExamenes');
+$pdf->SetCreator('NeuroExames');
 $pdf->setPrintHeader(false);
 $pdf->setPrintFooter(false);
 $leftMargin  = 18;

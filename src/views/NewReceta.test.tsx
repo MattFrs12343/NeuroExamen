@@ -145,6 +145,17 @@ const fillMedAndSave = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 describe('NewReceta — Endereço do Paciente + CPF', () => {
+  it('guarda dos vías para las próximas impresiones de la receta', async () => {
+    const user = userEvent.setup();
+    render(<NewReceta />);
+    await user.type(screen.getByPlaceholderText('Buscar paciente...'), 'PACIENTE DE TESTE');
+    await user.click(screen.getByRole('checkbox', { name: 'receta_print_two_copies' }));
+    await fillMedAndSave(user);
+    await waitFor(() => {
+      expect(mock.addReceta).toHaveBeenCalledWith(expect.objectContaining({ via2: true }));
+    });
+  });
+
   it('guarda dirección y CPF cuando se crea un paciente NUEVO', async () => {
     const user = userEvent.setup();
     mock.addPatient.mockResolvedValue({
@@ -259,7 +270,7 @@ describe('NewReceta — Endereço do Paciente + CPF', () => {
     });
   });
 
-  it('bloquea el guardado y avisa cuando el nombre tecleado coincide con más de un paciente', async () => {
+  it('bloquea el guardado y avisa sin alert() cuando el nombre tecleado coincide con más de un paciente', async () => {
     const user = userEvent.setup();
     mock.patients = [
       { id: 'p1', name: 'MARIA SOUZA', address: 'Rua A, 1' },
@@ -271,10 +282,21 @@ describe('NewReceta — Endereço do Paciente + CPF', () => {
     await user.type(screen.getByPlaceholderText('Buscar paciente...'), 'MARIA SOUZA');
     await fillMedAndSave(user);
 
+    // El aviso ya no interrumpe con un alert() nativo: se muestra inline y
+    // deja elegir directamente entre los pacientes coincidentes.
     await waitFor(() => {
-      expect(window.alert).toHaveBeenCalledWith('patient_ambiguous_match');
+      expect(screen.getByText('patient_ambiguous_match')).toBeInTheDocument();
     });
+    expect(window.alert).not.toHaveBeenCalledWith('patient_ambiguous_match');
     expect(mock.addReceta).not.toHaveBeenCalled();
+
+    const matches = screen.getAllByRole('button', { name: /MARIA SOUZA/ });
+    expect(matches).toHaveLength(2);
+    fireEvent.mouseDown(matches[0]);
+
+    await waitFor(() => {
+      expect(screen.queryByText('patient_ambiguous_match')).not.toBeInTheDocument();
+    });
   });
 
   it('muestra en el desplegable pacientes con nombre con basura al teclear el nombre limpio', async () => {

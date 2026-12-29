@@ -80,7 +80,7 @@ export const ExpandableRichField: React.FC<ExpandableRichFieldProps> = ({
           }}
           className={cn(
             'w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50',
-            'hover:border-[#0F4C81] transition-colors px-3 py-2.5',
+            'hover:border-[#1E4A5C] transition-colors px-3 py-2.5',
             'text-sm text-slate-700 leading-relaxed whitespace-pre-wrap',
             className,
           )}
@@ -95,7 +95,7 @@ export const ExpandableRichField: React.FC<ExpandableRichFieldProps> = ({
           title={expandLabel}
           aria-label={expandLabel}
           onClick={e => { e.stopPropagation(); openModal(); }}
-          className="absolute right-2 bottom-2 p-1.5 rounded-lg text-slate-400 bg-white/80 hover:text-[#0F4C81] hover:bg-slate-100 transition-colors"
+          className="absolute right-2 bottom-2 p-1.5 rounded-lg text-slate-400 bg-white/80 hover:text-[#1E4A5C] hover:bg-slate-100 transition-colors"
         >
           <Maximize2 size={14} />
         </button>
@@ -136,7 +136,7 @@ export const ExpandableRichField: React.FC<ExpandableRichFieldProps> = ({
                 onChange={onChange}
                 placeholder={placeholder}
                 autoFocus
-                className="border border-slate-200 rounded-xl bg-slate-50/50 focus-within:border-[#0F4C81] focus-within:bg-white transition-colors overflow-hidden"
+                className="border border-slate-200 rounded-xl bg-slate-50/50 focus-within:border-[#1E4A5C] focus-within:bg-white transition-colors overflow-hidden"
                 style={{
                   fontSize: '15px',
                   lineHeight: 1.7,

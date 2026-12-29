@@ -17,6 +17,7 @@ require_once __DIR__ . '/laudoProfiles.php';
 class OrderWatermarkFpdi extends \setasign\Fpdi\Tcpdf\Fpdi {
     /** PNG del logo de la clínica ya decodificado, o null = sin marca. */
     public ?string $wmBin = null;
+    public float $watermarkOpacity = 0.15;
 
     public function Header(): void {
         if ($this->wmBin === null) {
@@ -30,7 +31,7 @@ class OrderWatermarkFpdi extends \setasign\Fpdi\Tcpdf\Fpdi {
         $wmH = $wmW * ($imgDim[1] / $imgDim[0]);
         $pw  = $this->getPageWidth();
         $ph  = $this->getPageHeight();
-        $this->SetAlpha(0.15);
+        $this->SetAlpha($this->watermarkOpacity);
         $this->Image('@' . $this->wmBin, ($pw - $wmW) / 2, ($ph - $wmH) / 2, $wmW, 0, 'PNG');
         $this->SetAlpha(1.0);
     }
@@ -61,4 +62,11 @@ function getOrderClinicLogoDataUri(PDO $pdo, ?string $clinicName): ?string {
         return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($file));
     }
     return null;
+}
+
+/** The browser can confirm that each captured page already includes its logo. */
+function getUncapturedClinicWatermark(PDO $pdo, ?string $clinicName): ?string {
+    if (($_GET['clinicWatermark'] ?? null) === 'embedded') return null;
+    $logo = getOrderClinicLogoDataUri($pdo, $clinicName);
+    return $logo ? (base64_decode(substr($logo, strpos($logo, ',') + 1), true) ?: null) : null;
 }

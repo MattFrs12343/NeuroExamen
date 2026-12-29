@@ -9,6 +9,7 @@
  * que debe estar protegida por un .htaccess deny-all (ver config/.htaccess).
  */
 require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/doctor.php';
 
 /**
  * Resuelve la ruta absoluta del certificado y su contraseña desde .env.
@@ -269,14 +270,14 @@ function drawQrVerificationBox(TCPDF $pdf, float $x, float $y, float $w, string 
     $innerW = $w - 2 * $pad;
     $cardH  = 55;
 
-    $pdf->SetFillColor(247, 250, 252);
-    $pdf->SetDrawColor(203, 213, 225);
+    $pdf->SetFillColor(244, 246, 248);
+    $pdf->SetDrawColor(30, 74, 92);
     $pdf->RoundedRect($x, $y, $w, $cardH, 2.5, '1111', 'DF');
 
     $curY = $y + $pad + 1.5;
     $pdf->SetFont('freesans', 'B', 7);
-    $pdf->SetTextColor(15, 76, 129);
-    $pdf->MultiCell($innerW, 0, 'Documento emitido por Juan Marcelo Cabello Merida (CRM 161792 SP)', 0, 'C', false, 1, $x + $pad, $curY);
+    $pdf->SetTextColor(30, 74, 92);
+    $pdf->MultiCell($innerW, 0, 'Documento emitido por ' . DOCTOR_NAME . ' (' . DOCTOR_CRM . ')', 0, 'C', false, 1, $x + $pad, $curY);
     $curY = $pdf->GetY() + 1;
 
     $pdf->SetFont('freesans', '', 5.8);
@@ -290,7 +291,7 @@ function drawQrVerificationBox(TCPDF $pdf, float $x, float $y, float $w, string 
     $curY += $qrSize + 2;
 
     $pdf->SetFont('freesans', 'B', 6.5);
-    $pdf->SetTextColor(15, 76, 129);
+    $pdf->SetTextColor(30, 74, 92);
     $pdf->MultiCell($innerW, 0, 'Código: ' . $token, 0, 'C', false, 1, $x + $pad, $curY);
     $curY = $pdf->GetY() + 1;
 
@@ -299,7 +300,7 @@ function drawQrVerificationBox(TCPDF $pdf, float $x, float $y, float $w, string 
     // igual abrir la vista del documento en la página de verificación.
     if ($accessCode !== null && trim($accessCode) !== '') {
         $pdf->SetFont('freesans', 'B', 6.5);
-        $pdf->SetTextColor(15, 76, 129);
+        $pdf->SetTextColor(30, 74, 92);
         $pdf->MultiCell($innerW, 0, 'Código de acesso: ' . $accessCode, 0, 'C', false, 1, $x + $pad, $curY);
     }
 
@@ -340,7 +341,7 @@ function drawSignatureFooter(TCPDF $pdf, string $signerName, ?string $signerDocu
     $pdf->writeHTML('<hr style="border-top:0.3mm solid #CBD5E1;margin-bottom:' . $hrMarginBottomMm . 'mm;" />', true, false, true, false, '');
 
     $esc        = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-    $signerLine = '<b>' . $esc($signerName) . '</b>';
+    $signerLine = '<b>' . $esc(mb_strtoupper($signerName, 'UTF-8')) . '</b>';
     if ($signerDocument) {
         $signerLine .= ' (' . $esc($documentLabel ?? 'Documento') . ' ' . $esc($signerDocument);
     } else {
@@ -357,7 +358,7 @@ function drawSignatureFooter(TCPDF $pdf, string $signerName, ?string $signerDocu
     $html = '<p style="text-align:center;margin:0;font-size:' . $fontPt . 'pt;color:#6B7280;line-height:1.3;">'
           . 'Assinado digitalmente conforme ICP-Brasil (MP 2.200-2/2001) por ' . $signerLine
           . $dateSep . 'em ' . $stamp . '.<br/>'
-          . 'Verifique a autenticidade e integridade do documento em <b style="color:#0F4C81;">validar.iti.gov.br</b>.</p>';
+          . 'Verifique a autenticidade e integridade do documento em <b style="color:#1E4A5C;">validar.iti.gov.br</b>.</p>';
 
     $pdf->writeHTML($html, true, false, true, false, '');
     $pdf->SetTextColor(0, 0, 0);
@@ -467,13 +468,80 @@ function signAndDownloadPdf(TCPDF $pdf, string $filename, string $fallbackName, 
  * plantilla real a PDF. $row debe venir YA con el token resuelto (llamar
  * resolveVerificationUrl() antes de esta función).
  */
-function respondVerificationInfo(array $row): void {
+function respondVerificationInfo(array $row, array $additionalFields = []): void {
     header('Content-Type: application/json');
     echo json_encode([
         'token'     => $row['token'],
         'qrContent' => $row['qr_content'] ?: $row['validation_url'],
-    ]);
+    ] + $additionalFields);
     exit;
+}
+
+/** Adds the clinic logo to an imported page when it was absent from the browser capture. */
+function drawImportedClinicWatermark(TCPDF $pdf, ?string $logoBytes, float $opacity = 0.06): void {
+    if ($logoBytes === null) return;
+    $size = @getimagesizefromstring($logoBytes);
+    if (!$size || !$size[0] || !$size[1]) return;
+    $type = match ($size[2]) {
+        IMAGETYPE_PNG => 'PNG',
+        IMAGETYPE_JPEG => 'JPEG',
+        default => null,
+    };
+    if ($type === null) return;
+
+    $pageWidth = $pdf->getPageWidth();
+    $pageHeight = $pdf->getPageHeight();
+    $scale = min(min(140, $pageWidth * 0.9) / $size[0], ($pageHeight * 0.52) / $size[1]);
+    $width = $size[0] * $scale;
+    $height = $size[1] * $scale;
+    $pdf->SetAlpha($opacity);
+    $pdf->Image('@' . $logoBytes, ($pageWidth - $width) / 2, ($pageHeight - $height) / 2, $width, $height, $type);
+    $pdf->SetAlpha(1.0);
+}
+
+/** Reads the reserved footer positions and takes the actual verification codes from the DB row. */
+function capturedSignatureDetails(array $row): array {
+    $raw = $_GET['signaturePanels'] ?? '';
+    $panels = is_string($raw) ? json_decode($raw, true) : null;
+    return [
+        'panels' => is_array($panels) ? $panels : [],
+        'token' => (string) ($row['token'] ?? '—'),
+        'accessCode' => (string) ($row['access_code'] ?? '—'),
+    ];
+}
+
+/** Completes the text column beside the QR without rasterizing the signature details. */
+function drawCapturedSignaturePanel(TCPDF $pdf, array $verification, int $index, array $signer, string $signedAt): void {
+    $panel = $verification['panels'][$index] ?? null;
+    if (!is_array($panel) || !is_numeric($panel['x'] ?? null) || !is_numeric($panel['y'] ?? null)
+        || !is_numeric($panel['width'] ?? null)) return;
+
+    $x = max(0, (float) $panel['x']);
+    $y = max(0, min((float) $panel['y'], $pdf->getPageHeight() - 23));
+    $width = min((float) $panel['width'], $pdf->getPageWidth() - $x - 2);
+    if ($width < 40) return;
+
+    $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+    $autoBreak = $pdf->getAutoPageBreak();
+    $breakMargin = $pdf->getBreakMargin();
+    $padding = $pdf->getCellPaddings();
+    $pdf->SetAutoPageBreak(false);
+    $pdf->SetCellPaddings(0, 0, 0, 0);
+    $pdf->SetFont('freesans', 'B', 9.75);
+    $pdf->SetTextColor(20, 26, 34);
+    $pdf->MultiCell($width, 0, 'Documento assinado digitalmente', 0, 'L', false, 1, $x, $y);
+    $pdf->SetFont('freesans', '', 9);
+    $pdf->SetTextColor(79, 90, 104);
+    $description = 'Conforme ICP-Brasil (MP 2.200-2/2001) por <b>' . $escape($signer['name'])
+        . '</b> em ' . $escape($signedAt)
+        . '. Verifique a autenticidade e a integridade em <b>validar.iti.gov.br</b>.';
+    $pdf->writeHTMLCell($width, 0, $x, $pdf->GetY() + 1.3, $description, 0, 1, false, true, 'L');
+    $codes = 'Código <b>' . $escape($verification['token']) . '</b> · Acesso <b>'
+        . $escape($verification['accessCode']) . '</b>';
+    $pdf->writeHTMLCell($width, 0, $x, $pdf->GetY() + 1.3, $codes, 0, 1, false, true, 'L');
+    $pdf->SetCellPaddings($padding['L'], $padding['T'], $padding['R'], $padding['B']);
+    $pdf->SetTextColor(0, 0, 0);
+    $pdf->SetAutoPageBreak($autoBreak, $breakMargin);
 }
 
 /**
@@ -510,7 +578,7 @@ function respondVerificationInfo(array $row): void {
  * navegador, ya viene adentro de la imagen capturada) — sólo omite el texto
  * de aviso legal impreso en la página.
  */
-function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPages, ?array $contentHeightsMm = null, bool $drawFooterText = true, float $footerFromBottomMm = 35.0, ?float $footerBoxWidthMm = null, float $footerFontPt = 7.0, string $footerBoxAlign = 'right', ?string $table = null, ?string $id = null): void {
+function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPages, ?array $contentHeightsMm = null, bool $drawFooterText = true, float $footerFromBottomMm = 35.0, ?float $footerBoxWidthMm = null, float $footerFontPt = 7.0, string $footerBoxAlign = 'right', ?string $table = null, ?string $id = null, ?string $clinicWatermark = null, array $verification = [], float $clinicWatermarkOpacity = 0.06): void {
     $bytes = file_get_contents('php://input');
     if (!$bytes) {
         header('Content-Type: application/json');
@@ -524,7 +592,7 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
     register_shutdown_function(function () use ($tmpPath) { @unlink($tmpPath); });
 
     $pdf = new \setasign\Fpdi\Tcpdf\Fpdi('P', 'mm', 'A4', true, 'UTF-8', false);
-    $pdf->SetCreator('NeuroExamenes');
+    $pdf->SetCreator('NeuroExames');
     $pdf->SetAuthor($fallbackName);
     $pdf->setPrintHeader(false);
     $pdf->setPrintFooter(false);
@@ -546,12 +614,15 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
     }
 
     $sig = resolveSigner($fallbackName);
+    $signedAt = date('d/m/Y H:i:s');
 
     for ($i = 1; $i <= $pageCount; $i++) {
         $templateId = $pdf->importPage($i);
         $size       = $pdf->getTemplateSize($templateId);
         $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
         $pdf->useTemplate($templateId);
+        drawImportedClinicWatermark($pdf, $clinicWatermark, $clinicWatermarkOpacity);
+        drawCapturedSignaturePanel($pdf, $verification, $i - 1, $sig, $signedAt);
 
         if ($drawFooterText && ($signAllPages || $i === $pageCount)) {
             $contentH     = $contentHeightsMm[$i - 1] ?? null;
@@ -598,3 +669,4 @@ function signUploadedPdf(string $filename, string $fallbackName, bool $signAllPa
 
     signPdfOutput($pdf, $filename, $sig, $table, $id);
 }
+

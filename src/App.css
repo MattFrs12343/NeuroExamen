@@ -1,1 +1,130 @@
-/* Empty to prevent style conflicts. All styles are handled via Tailwind CSS in index.css and components. */
+@media (prefers-color-scheme: dark) {
+  .chatgpt-shortcut {
+    @apply border-slate-600 bg-slate-800 text-white hover:bg-slate-700 focus-visible:outline-sky-300;
+  }
+}
+
+/* Administrative chrome and shared screen surfaces. */
+.admin-shell {
+  background: #edf2f7;
+  color: #14263a;
+}
+
+.admin-sidebar-fixed {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+}
+
+.admin-sidebar {
+  background: #172738;
+  color: #e6edf4;
+  border-right: 1px solid #24394c;
+}
+
+.admin-sidebar > div {
+  border-color: #304456;
+}
+
+.admin-sidebar nav > p,
+.admin-sidebar .text-slate-500 {
+  color: #a8b9cb;
+}
+
+.admin-sidebar .text-slate-900 {
+  color: #f7fafc;
+}
+
+.admin-sidebar button {
+  color: #dce6ee;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 2.5rem;
+}
+
+.admin-sidebar button svg {
+  flex-shrink: 0;
+  color: #b4c7d9;
+}
+
+.admin-sidebar button:hover,
+.admin-sidebar button.Mui-focusVisible {
+  color: #fff;
+  background: #263e52;
+}
+
+.admin-sidebar button:is(:hover, .Mui-focusVisible) svg[class] {
+  color: #fff;
+}
+
+.admin-sidebar button.Mui-selected,
+.admin-sidebar button.Mui-selected:hover {
+  color: #fff;
+  background: #285b72;
+  box-shadow: inset 3px 0 #8bd5e6;
+}
+
+.admin-sidebar button.Mui-selected svg {
+  color: #d0f3fb;
+}
+
+.admin-sidebar .admin-nav-close {
+  min-height: 2rem;
+}
+
+header.admin-header {
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.75rem;
+  gap: 0.5rem;
+  padding: 0.5rem clamp(0.75rem, 2.5vw, 2rem);
+  background: #fff;
+  border-bottom: 1px solid #dbe4ed;
+}
+
+.admin-header .admin-menu-toggle {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: #1e4a5c;
+}
+
+.admin-content h1 {
+  color: #14263a;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.admin-content :is(div, section)[class~="bg-white"][class~="rounded-2xl"] {
+  border-color: #dbe4ed;
+  border-radius: 0.875rem;
+  box-shadow: 0 2px 6px #1727380a;
+}
+
+.admin-content .data-table thead {
+  background: #f2f6fa;
+}
+
+.admin-content .data-table tbody tr:hover {
+  background: #f4f8fb;
+}
+
+@media (min-width: 1024px) {
+  .admin-header .admin-menu-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .admin-content h1 {
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+
+  .admin-content :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]) {
+    font-size: 1rem;
+  }
+}

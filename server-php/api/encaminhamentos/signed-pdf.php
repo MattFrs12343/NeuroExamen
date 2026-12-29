@@ -26,6 +26,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/doctor.php';
+require_once __DIR__ . '/../../lib/orderWatermarkPdf.php';
 
 setCorsHeaders();
 
@@ -68,42 +69,72 @@ if (!$e) {
 resolveVerificationUrl($pdo, 'encaminhamentos', 'encaminhamentos', $encId, $e);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    respondVerificationInfo($e);
+    respondVerificationInfo($e, [
+        'clinicLogo' => getOrderClinicLogoDataUri($pdo, $e['clinic_name'] ?? null),
+    ]);
     exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // NO se pasa contentHeightsMm acá (a diferencia de Pedidos): el
-    // contenedor de PrintEncaminhamentoTemplate.tsx tiene minHeight:297mm +
-    // un spacer flex:1 que lo estira SIEMPRE a la página completa, así que
-    // pageHeightsMm (calculado en el navegador) reporta ~297mm exista o no
-    // contenido real que invada el pie — la lógica de "cede si el contenido
-    // invade" de signUploadedPdf() se disparaba en el 100% de los casos y
-    // tiraba el texto legal hasta el borde inferior real (25mm), quedando
-    // por debajo de la onda decorativa en vez de a la altura del QR de
-    // verificación. Al no pasar contentHeightsMm, el pie usa siempre la
-    // posición fija (footerFromBottomMm), que es la que coincide en altura
-    // con la tarjeta QR (ver VerificationQrCard en el template).
-    //
-    // footerBoxWidthMm/footerBoxAlign: caja independiente anclada al margen
-    // IZQUIERDO (no comparte columna con el QR, que el navegador dibuja
-    // pegado al margen derecho) — quedan uno al lado del otro, a la misma
-    // altura ($footerFromBottomMm), en vez de superpuestos. 125mm de ancho
-    // deja ~17mm de aire antes de que arranque la tarjeta QR (~31mm de ancho,
-    // pegada a 20mm del borde derecho).
-    signUploadedPdf(
-        'encaminhamento_' . $encId . '_assinado.pdf',
-        DOCTOR_NAME,
-        false,
-        null,
-        drawFooterText: true,
-        footerFromBottomMm: 50.0,
-        footerBoxWidthMm: 125.0,
-        footerFontPt: 6.5,
-        footerBoxAlign: 'left',
-        table: 'encaminhamentos',
-        id: $encId
-    );
+    $clinicWatermark = getUncapturedClinicWatermark($pdo, $e['clinic_name'] ?? null);
+    // NeuroMobius: mantiene el comportamiento de producción (la plantilla
+    // oculta el pie decorativo al firmar y el backend dibuja el texto/QR legal
+    // con el mismo posicionamiento que en producción).
+    // NeuroIsbe: el QR queda en la captura y TCPDF completa el bloque reservado.
+    $isNeuroIsbe = (($e['template_id'] ?? '') === 'neuroisbe');
+
+    if ($isNeuroIsbe) {
+        signUploadedPdf(
+            'encaminhamento_' . $encId . '_assinado.pdf',
+            DOCTOR_NAME,
+            false,
+            null,
+            drawFooterText: false,
+            footerFromBottomMm: 50.0,
+            footerBoxWidthMm: 125.0,
+            footerFontPt: 6.5,
+            footerBoxAlign: 'left',
+            table: 'encaminhamentos',
+            id: $encId,
+            clinicWatermarkOpacity: clinicWatermarkOpacity($e['clinic_name'] ?? null, 0.06),
+            clinicWatermark: $clinicWatermark,
+            verification: capturedSignatureDetails($e)
+        );
+    } else {
+        // NO se pasa contentHeightsMm acá (a diferencia de Pedidos): el
+        // contenedor de PrintEncaminhamentoTemplate.tsx tiene minHeight:297mm +
+        // un spacer flex:1 que lo estira SIEMPRE a la página completa, así que
+        // pageHeightsMm (calculado en el navegador) reporta ~297mm exista o no
+        // contenido real que invada el pie — la lógica de "cede si el contenido
+        // invade" de signUploadedPdf() se disparaba en el 100% de los casos y
+        // tiraba el texto legal hasta el borde inferior real (25mm), quedando
+        // por debajo de la onda decorativa en vez de a la altura del QR de
+        // verificación. Al no pasar contentHeightsMm, el pie usa siempre la
+        // posición fija (footerFromBottomMm), que es la que coincide en altura
+        // con la tarjeta QR (ver VerificationQrCard en el template).
+        //
+        // footerBoxWidthMm/footerBoxAlign: caja independiente anclada al margen
+        // IZQUIERDO (no comparte columna con el QR, que el navegador dibuja
+        // pegado al margen derecho) — quedan uno al lado del otro, a la misma
+        // altura ($footerFromBottomMm), en vez de superpuestos. 125mm de ancho
+        // deja ~17mm de aire antes de que arranque la tarjeta QR (~31mm de ancho,
+        // pegada a 20mm del borde derecho).
+        signUploadedPdf(
+            'encaminhamento_' . $encId . '_assinado.pdf',
+            DOCTOR_NAME,
+            false,
+            null,
+            drawFooterText: true,
+            footerFromBottomMm: 50.0,
+            footerBoxWidthMm: 125.0,
+            footerFontPt: 6.5,
+            footerBoxAlign: 'left',
+            table: 'encaminhamentos',
+            id: $encId,
+            clinicWatermarkOpacity: clinicWatermarkOpacity($e['clinic_name'] ?? null, 0.06),
+            clinicWatermark: $clinicWatermark
+        );
+    }
     exit;
 }
 

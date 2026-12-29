@@ -1,3 +1,4 @@
+import { isClinicaDaCidade } from '../lib/clinic';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { planDocIntoPanes, PX_PER_MM } from '../lib/printPagination';
@@ -5,7 +6,7 @@ import type { DocBlock, PaneBlock, PanePlan } from '../lib/printPagination';
 import type { Order } from '../types';
 import { SPECIALIZED_EXAM_DOCS } from '../data/specializedExamDocs';
 import type { Block } from '../data/specializedExamDocs';
-import cerebroLogo from '../assets/cerebro.png';
+import cerebroLogo from '../assets/cerebro.svg';
 
 // Documentos legales fijos (RELATÓRIO MÉDICO E JUSTIFICATIVA DE EXAME
 // ESPECIALIZADO) para Dinamômetro/Estesiômetro/Equilíbrio — reemplazan la
@@ -373,7 +374,7 @@ export const SpecializedExamDocPages: React.FC<Props> = ({ examId, order, isLast
                   pointerEvents: 'none',
                 }}
               >
-                <img src={clinicLogo} alt="" style={{ width: '160mm', height: 'auto', opacity: 0.15 }} />
+                <img src={clinicLogo} alt="" style={{ width: '160mm', height: 'auto', opacity: isClinicaDaCidade(order?.clinicName) ? 0.16 : 0.15 }} />
               </div>
             )}
             {panes.length > 1 && idx > 0 && (

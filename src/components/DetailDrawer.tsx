@@ -55,7 +55,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
         <div className="px-6 py-5 border-b border-slate-100">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className={iconBoxClassName || 'p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15'}>
+              <div className={iconBoxClassName || 'p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15'}>
                 {icon}
               </div>
               <div>

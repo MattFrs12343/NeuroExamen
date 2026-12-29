@@ -55,7 +55,7 @@ export class RootErrorBoundary extends Component<Props, State> {
           }}>
             <div style={{
               width: 48, height: 48, borderRadius: 12,
-              background: '#0F4C81',
+              background: '#1E4A5C',
               margin: '0 auto 16px',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: '#fff', fontWeight: 700, fontSize: 22,
@@ -73,7 +73,7 @@ export class RootErrorBoundary extends Component<Props, State> {
               style={{
                 width: '100%', padding: '12px 16px',
                 borderRadius: 12, border: 'none',
-                background: '#0F4C81', color: '#fff',
+                background: '#1E4A5C', color: '#fff',
                 fontSize: 14, fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -87,3 +87,4 @@ export class RootErrorBoundary extends Component<Props, State> {
     return this.props.children;
   }
 }
+

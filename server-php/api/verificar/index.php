@@ -63,7 +63,7 @@ function renderPage(string $bodyHtml, int $status = 200): void {
             html,body{width:100%;overflow-x:hidden;}
             body{margin:0;min-height:100vh;background:#F1F5F9;font-family:Arial,Helvetica,sans-serif;color:#111827;padding:24px 16px;display:flex;align-items:center;justify-content:center;}
             .card{width:100%;max-width:440px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,0.08);padding:32px 28px;overflow-wrap:break-word;}
-            .brand{font-size:12px;font-weight:700;letter-spacing:0.06em;color:#0F4C81;text-transform:uppercase;margin:0 0 18px 0;}
+            .brand{font-size:12px;font-weight:700;letter-spacing:0.06em;color:#1E4A5C;text-transform:uppercase;margin:0 0 18px 0;}
             .badge{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
             .badge-icon{width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px;}
             .ok .badge-icon{background:#DCFCE7;color:#16A34A;}
@@ -75,21 +75,21 @@ function renderPage(string $bodyHtml, int $status = 200): void {
             .info-row{padding:9px 0;border-bottom:1px solid #F1F5F9;}
             .info-label{color:#9CA3AF;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:2px;}
             .info-value{color:#111827;font-weight:600;font-size:14px;overflow-wrap:break-word;word-break:break-word;}
-            .token{display:inline-block;font-family:"Courier New",monospace;font-weight:700;letter-spacing:0.08em;background:#F1F5F9;color:#0F4C81;padding:2px 8px;border-radius:6px;font-size:12.5px;}
+            .token{display:inline-block;font-family:"Courier New",monospace;font-weight:700;letter-spacing:0.08em;background:#F1F5F9;color:#1E4A5C;padding:2px 8px;border-radius:6px;font-size:12.5px;}
             .note{font-size:11.5px;color:#6B7280;line-height:1.6;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-top:6px;}
-            .note b{color:#0F4C81;}
-            .note a{color:#0F4C81;font-weight:700;text-decoration:none;}
+            .note b{color:#1E4A5C;}
+            .note a{color:#1E4A5C;font-weight:700;text-decoration:none;}
             p.msg{font-size:14px;color:#4B5563;line-height:1.6;}
             .code-panel{background:#FAFBFC;border:1px solid #E5E9F0;border-radius:16px;padding:28px 24px;margin-top:18px;text-align:center;}
-            .code-icon{width:52px;height:52px;border-radius:14px;background:linear-gradient(145deg,#12588f,#0a3a63);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 6px 14px rgba(15,76,129,0.28);}
+            .code-icon{width:52px;height:52px;border-radius:14px;background:linear-gradient(145deg,#12588f,#163848);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 6px 14px rgba(15,76,129,0.28);}
             .code-icon svg{width:24px;height:24px;}
             .code-panel-title{font-size:14.5px;font-weight:800;color:#111827;margin:0 0 6px;letter-spacing:-0.01em;}
             .code-panel-sub{font-size:12.5px;color:#6B7280;line-height:1.55;margin:0 0 22px;}
             form.code-form{margin-top:0;}
-            .code-input{width:100%;font-family:"Courier New",monospace;font-size:30px;letter-spacing:0.55em;text-indent:0.55em;text-align:center;padding:14px 12px;border:2px solid #DCE3EC;border-radius:12px;font-weight:700;color:#0F4C81;background:#fff;margin-bottom:16px;transition:border-color .15s ease,box-shadow .15s ease;}
+            .code-input{width:100%;font-family:"Courier New",monospace;font-size:30px;letter-spacing:0.55em;text-indent:0.55em;text-align:center;padding:14px 12px;border:2px solid #DCE3EC;border-radius:12px;font-weight:700;color:#1E4A5C;background:#fff;margin-bottom:16px;transition:border-color .15s ease,box-shadow .15s ease;}
             .code-input::placeholder{color:#D6DEE8;letter-spacing:0.55em;}
-            .code-input:focus{outline:none;border-color:#0F4C81;box-shadow:0 0 0 4px rgba(15,76,129,0.12);}
-            .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-align:center;background:linear-gradient(145deg,#12588f,#0a3a63);color:#fff;font-weight:700;font-size:14px;padding:13px;border:0;border-radius:12px;cursor:pointer;text-decoration:none;box-shadow:0 3px 8px rgba(15,76,129,0.3);transition:filter .15s ease,transform .1s ease,box-shadow .15s ease;}
+            .code-input:focus{outline:none;border-color:#1E4A5C;box-shadow:0 0 0 4px rgba(15,76,129,0.12);}
+            .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;text-align:center;background:linear-gradient(145deg,#12588f,#163848);color:#fff;font-weight:700;font-size:14px;padding:13px;border:0;border-radius:12px;cursor:pointer;text-decoration:none;box-shadow:0 3px 8px rgba(15,76,129,0.3);transition:filter .15s ease,transform .1s ease,box-shadow .15s ease;}
             .btn:hover{filter:brightness(1.08);box-shadow:0 5px 12px rgba(15,76,129,0.35);}
             .btn:active{transform:translateY(1px);}
             .btn svg{width:16px;height:16px;flex-shrink:0;}
@@ -133,6 +133,13 @@ $DOCUMENT_KINDS = [
         'doctorName' => fn($r) => DOCTOR_NAME,
         'doctorDoc'  => fn($r) => DOCTOR_CRM,
         'signedAt'   => fn($r) => $fmtDate($r['date'] ?? null),
+    ],
+    'recetas-especiais' => [
+        'table'      => 'recetas_especiais',
+        'label'      => 'Receita de Controle Especial',
+        'doctorName' => fn($r) => DOCTOR_NAME,
+        'doctorDoc'  => fn($r) => DOCTOR_CRM,
+        'signedAt'   => fn($r) => $fmtDate($r['signed_at'] ?? null),
     ],
     'orders' => [
         'table'      => 'orders',
@@ -307,3 +314,4 @@ renderPage(
   . 'Para a <b>verificação criptográfica completa</b> da assinatura digital (ICP-Brasil), acesse '
   . '<a href="https://validar.iti.gov.br" target="_blank" rel="noopener">validar.iti.gov.br</a> e envie o arquivo PDF.</div>'
 );
+

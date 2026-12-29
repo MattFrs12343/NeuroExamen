@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS users (
   specialty        VARCHAR(255) NOT NULL,
   crm_license      VARCHAR(100) NOT NULL DEFAULT '123456',
   rqe_specialty    VARCHAR(100) NOT NULL DEFAULT '98765',
-  registration_date DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+  registration_date DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  profile_photo    MEDIUMTEXT   NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------
@@ -28,7 +29,9 @@ CREATE TABLE IF NOT EXISTS patients (
   id            CHAR(36)     NOT NULL PRIMARY KEY,
   name          VARCHAR(255) NOT NULL,
   identity_card VARCHAR(100) NULL,
-  age           INT          NULL
+  age           INT          NULL,
+  INDEX idx_patients_name (name),
+  INDEX idx_patients_identity_card (identity_card)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- --------------------------------------------------------
@@ -57,6 +60,10 @@ CREATE TABLE IF NOT EXISTS orders (
   exam_descriptions JSON         NULL,
   print_mode        VARCHAR(20)  NULL,
   created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_orders_patient_created (patient_id, created_at),
+  INDEX idx_orders_created (created_at),
+  INDEX idx_orders_date (date),
+  INDEX idx_orders_status_created (status, created_at),
   CONSTRAINT fk_orders_patient FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   CONSTRAINT fk_orders_user    FOREIGN KEY (user_id)    REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -68,6 +75,7 @@ CREATE TABLE IF NOT EXISTS order_exams (
   order_id VARCHAR(30) NOT NULL,
   exam_id  VARCHAR(50) NOT NULL,
   PRIMARY KEY (order_id, exam_id),
+  INDEX idx_order_exams_exam (exam_id),
   CONSTRAINT fk_oe_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   CONSTRAINT fk_oe_exam  FOREIGN KEY (exam_id)  REFERENCES exams(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -169,11 +177,18 @@ ON DUPLICATE KEY UPDATE
 -- --------------------------------------------------------
 -- Tabla: custom_exams  (estudios personalizados creados por los médicos)
 -- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS custom_exam_folders (
+  id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  name VARCHAR(120) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS custom_exams (
   id         VARCHAR(64)  NOT NULL PRIMARY KEY,
   name       VARCHAR(500) NOT NULL,
   created_by CHAR(36)     NULL,
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  folder_id  VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  CONSTRAINT fk_custom_exam_folder FOREIGN KEY (folder_id) REFERENCES custom_exam_folders(id) ON DELETE SET NULL,
   CONSTRAINT fk_custom_exams_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -217,6 +232,9 @@ CREATE TABLE IF NOT EXISTS recetas (
   observations     TEXT         NULL,
   medications      JSON         NOT NULL,
   created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_recetas_patient_created (patient_id, created_at),
+  INDEX idx_recetas_created (created_at),
+  INDEX idx_recetas_date (date),
   CONSTRAINT fk_recetas_patient FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   CONSTRAINT fk_recetas_user    FOREIGN KEY (user_id)    REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -261,7 +279,12 @@ CREATE TABLE IF NOT EXISTS encaminhamentos (
   hd           TEXT         NULL,
   motivo       TEXT         NULL,
   clinic_name  VARCHAR(255) NULL,
+  template_id  VARCHAR(20)  NULL,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_encaminhamentos_patient_created (patient_id, created_at),
+  INDEX idx_encaminhamentos_created (created_at),
+  INDEX idx_encaminhamentos_date (date),
+  INDEX idx_encaminhamentos_template_created (template_id, created_at),
   CONSTRAINT fk_encaminhamentos_patient FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE,
   CONSTRAINT fk_encaminhamentos_user    FOREIGN KEY (user_id)    REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -273,6 +296,7 @@ CREATE TABLE IF NOT EXISTS encaminhamento_specialists (
   encaminhamento_id VARCHAR(30) NOT NULL,
   specialist_id     VARCHAR(64) NOT NULL,
   PRIMARY KEY (encaminhamento_id, specialist_id),
+  INDEX idx_es_specialist (specialist_id),
   CONSTRAINT fk_es_encaminhamento FOREIGN KEY (encaminhamento_id) REFERENCES encaminhamentos(id) ON DELETE CASCADE,
   CONSTRAINT fk_es_specialist     FOREIGN KEY (specialist_id)     REFERENCES specialist_catalog(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -300,6 +324,10 @@ INSERT IGNORE INTO exams (id, category, name) VALUES
   ('cog-01',     'cat_cog',     'exam_cog_01'),
   ('cog-02',     'cat_cog',     'exam_cog_02'),
   ('cog-03',     'cat_cog',     'exam_cog_03'),
+  ('motor-finger-tapping', 'cat_motor', 'exam_motor_finger_tapping'),
+  ('motor-barre', 'cat_motor', 'exam_motor_barre'),
+  ('motor-barre-mmii', 'cat_motor', 'exam_motor_barre_mmii'),
+  ('motor-mingazzini', 'cat_motor', 'exam_motor_mingazzini'),
   ('din-01',     'cat_din',     'exam_din_01'),
   ('din-02',     'cat_din',     'exam_din_02'),
   ('rm-01',      'cat_rm',      'exam_rm_01'),

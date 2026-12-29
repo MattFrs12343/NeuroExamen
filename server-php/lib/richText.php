@@ -25,7 +25,7 @@ function decodeHtmlEntities(string $s): string
 
 /** Normaliza cualquier valor guardado (texto plano legado o nuestro HTML) a un
  *  HTML seguro que solo contiene <b>, <u> y <br>. Es idempotente. */
-function richTextToHtml($value): string
+function richTextToHtml($value, bool $uppercase = false): string
 {
     $raw = (string)($value ?? '');
     if ($raw === '') return '';
@@ -49,6 +49,8 @@ function richTextToHtml($value): string
     $s = preg_replace_callback('~</?[a-zA-Z][^>]*>~', function ($m) {
         return preg_match('~^</?(b|u|br|strong)(\s*/)?>$~i', $m[0]) === 1 ? $m[0] : '';
     }, $s);
+
+    if ($uppercase) $s = mb_strtoupper($s, 'UTF-8');
 
     // 1) Escapa TODO (incluidos los ángulos de etiquetas).
     $s = str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $s);

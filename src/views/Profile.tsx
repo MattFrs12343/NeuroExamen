@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { UserAvatar } from '../components/UserAvatar';
+import { prepareProfilePhoto } from '../lib/profilePhoto';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import {
   Mail, ShieldCheck, Calendar, Lock, LogOut, User,
-  CheckCircle2, AlertCircle, KeyRound, Pencil
+  CheckCircle2, AlertCircle, KeyRound, Camera
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -47,8 +49,45 @@ export const Profile: React.FC = () => {
   const [passMsg,  setPassMsg] = useState<MsgState>(null);
   const [passLoad, setPassLoad] = useState(false);
 
-  const initials = (currentUser?.name ?? '?')
-    .split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState<MsgState>(null);
+
+  const savePhoto = async (file: File | null) => {
+    setPhotoMessage(null);
+    setPhotoBusy(true);
+    const token = getToken();
+    try {
+      let profilePhoto: string | null = null;
+      if (file) {
+        try { profilePhoto = await prepareProfilePhoto(file); }
+        catch {
+          setPhotoMessage({ text: t('prof_photo_invalid'), type: 'error' });
+          return;
+        }
+      }
+      const res = await fetch(`${API}/auth/profile`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ profilePhoto }),
+      });
+      if (getToken() !== token) return;
+      if (!res.ok) {
+        setPhotoMessage({ text: t(res.status === 422 ? 'prof_photo_invalid' : 'prof_photo_error'), type: 'error' });
+        return;
+      }
+      const updated = await res.json();
+      if (getToken() !== token) return;
+      localStorage.setItem('neuro_user', JSON.stringify(updated));
+      setCurrentUser(updated);
+      setPhotoMessage({ text: t(file ? 'prof_photo_saved' : 'prof_photo_removed'), type: 'success' });
+    } catch {
+      setPhotoMessage({ text: t('prof_photo_error'), type: 'error' });
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   const regDate = currentUser?.registrationDate
     ? new Date(currentUser.registrationDate).toLocaleDateString() : '—';
 
@@ -100,24 +139,40 @@ export const Profile: React.FC = () => {
       {/* ── Page header ─────────────────────────────────────────────────── */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{t('prof_title')}</h1>
-        <p className="text-sm text-slate-500 mt-1">{t('prof_subtitle')}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         {/* ── Identity card ─────────────────────────────────────────────── */}
-        <div className="lg:col-span-1 bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+        <div className="lg:col-span-1 bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
 
           {/* Avatar + nombre — sin franja que tape */}
           <div className="p-6 flex flex-col items-center text-center gap-4 border-b border-slate-100">
-            <div className="relative">
-              <div className="w-20 h-20 rounded-2xl bg-[#0F4C81]/10 text-[#0F4C81] flex items-center justify-center text-2xl font-bold border-2 border-[#0F4C81]/15">
-                {initials}
-              </div>
-              <button className="absolute -bottom-2 -right-2 p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-slate-700 hover:border-slate-300 shadow-sm transition-all">
-                <Pencil size={12} />
-              </button>
+            <UserAvatar user={currentUser} className="h-20 w-20 border-2 border-[#1E4A5C]/15 text-2xl" />
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={e => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
+                if (file) void savePhoto(file);
+              }}
+            />
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" variant="outline" disabled={photoBusy || profLoad} onClick={() => photoInput.current?.click()}>
+                <Camera size={16} aria-hidden="true" />
+                {t(currentUser?.profilePhoto ? 'prof_photo_change' : 'prof_photo_add')}
+              </Button>
+              {currentUser?.profilePhoto && (
+                <Button type="button" variant="ghost" disabled={photoBusy || profLoad} onClick={() => void savePhoto(null)}>
+                  {t('prof_photo_remove')}
+                </Button>
+              )}
             </div>
+            {photoBusy && <p role="status" className="text-sm text-slate-600">{t('loading')}</p>}
+            <div aria-live="polite"><Feedback msg={photoMessage} /></div>
 
             <div>
               <p className="text-base font-bold text-slate-900 leading-tight">{currentUser?.name}</p>
@@ -165,10 +220,10 @@ export const Profile: React.FC = () => {
         <div className="lg:col-span-2 space-y-5">
 
           {/* Personal info */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+          <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
             <div className="flex items-center gap-3 px-6 py-5 border-b border-slate-100">
-              <div className="p-2.5 rounded-xl bg-[#0F4C81]/8 border border-[#0F4C81]/15">
-                <User size={16} className="text-[#0F4C81]" />
+              <div className="p-2.5 rounded-xl bg-[#1E4A5C]/8 border border-[#1E4A5C]/15">
+                <User size={16} className="text-[#1E4A5C]" />
               </div>
               <div>
                 <h2 className="text-sm font-bold text-slate-900">{t('prof_personal_info')}</h2>
@@ -184,7 +239,7 @@ export const Profile: React.FC = () => {
                     value={nameVal}
                     onChange={e => setNameVal(e.target.value)}
                     placeholder={t('prof_name_placeholder')}
-                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 focus:ring-[#0F4C81]/10"
+                    className="mt-1.5 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10"
                   />
                 </div>
                 <div>
@@ -196,15 +251,15 @@ export const Profile: React.FC = () => {
                       value={emailVal}
                       onChange={e => setEmailVal(e.target.value)}
                       placeholder={t('prof_email_placeholder')}
-                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 focus:ring-[#0F4C81]/10"
+                      className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10"
                     />
                   </div>
                 </div>
                 <div className="flex justify-end pt-2">
                   <Button
                     type="submit"
-                    disabled={profLoad}
-                    className="bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm"
+                    disabled={profLoad || photoBusy}
+                    className="bg-[#1E4A5C] hover:bg-[#163848] shadow-sm"
                   >
                     {profLoad ? (
                       <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Guardando...</>
@@ -216,7 +271,7 @@ export const Profile: React.FC = () => {
           </div>
 
           {/* Password */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-premium overflow-hidden">
+          <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
             <div className="flex items-center gap-3 px-6 py-5 border-b border-slate-100">
               <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
                 <KeyRound size={16} className="text-amber-600" />
@@ -243,7 +298,7 @@ export const Profile: React.FC = () => {
                         value={val}
                         onChange={e => setter(e.target.value)}
                         placeholder={ph}
-                        className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50 focus:ring-[#0F4C81]/10"
+                        className="pl-10 h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50 focus:ring-[#1E4A5C]/10"
                       />
                     </div>
                   </div>
@@ -252,7 +307,7 @@ export const Profile: React.FC = () => {
                   <Button
                     type="submit"
                     disabled={passLoad}
-                    className="bg-[#0F4C81] hover:bg-[#0a3a63] shadow-sm"
+                    className="bg-[#1E4A5C] hover:bg-[#163848] shadow-sm"
                   >
                     {passLoad ? (
                       <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Actualizando...</>
@@ -268,3 +323,4 @@ export const Profile: React.FC = () => {
     </div>
   );
 };
+

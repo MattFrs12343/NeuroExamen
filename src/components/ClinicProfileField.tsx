@@ -39,7 +39,7 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
 
   const setField = (key: keyof ReturnType<typeof emptyForm>, val: string) => setForm(f => ({ ...f, [key]: val }));
 
-  const fieldCls = 'h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#0F4C81]/50';
+  const fieldCls = 'h-11 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-[#1E4A5C]/50';
 
   // Cierra el desplegable al hacer click afuera.
   useEffect(() => {
@@ -144,8 +144,8 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
             className={cn(
               'flex h-11 w-full items-center rounded-xl border pl-10 pr-9 text-left text-sm transition-all cursor-pointer',
               open
-                ? 'bg-white border-[#0F4C81]/50 ring-2 ring-[#0F4C81]/20'
-                : 'bg-slate-50/50 border-slate-200 hover:bg-white hover:border-[#0F4C81]/40'
+                ? 'bg-white border-[#1E4A5C]/50 ring-2 ring-[#1E4A5C]/20'
+                : 'bg-slate-50/50 border-slate-200 hover:bg-white hover:border-[#1E4A5C]/40'
             )}
           >
             <span className={cn('truncate', value ? 'text-slate-800' : 'text-slate-400')}>
@@ -179,9 +179,9 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
                         it.name ? 'text-slate-700 text-sm' : 'text-slate-400 text-sm italic'
                       )}
                     >
-                      <Building2 size={14} strokeWidth={1.75} className={cn('shrink-0', it.name ? 'text-[#0F4C81]/50' : 'text-slate-300')} />
+                      <Building2 size={14} strokeWidth={1.75} className={cn('shrink-0', it.name ? 'text-[#1E4A5C]/50' : 'text-slate-300')} />
                       <span className="truncate flex-1">{it.label}</span>
-                      {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0 text-[#0F4C81]" />}
+                      {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0 text-[#1E4A5C]" />}
                     </button>
                   </li>
                 );
@@ -193,7 +193,7 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
         <button type="button"
           onClick={() => setShowAdd(v => !v)}
           title={t('clinic_add_tooltip')}
-          className="flex items-center justify-center gap-1.5 px-3 h-11 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-[#0F4C81]/40 text-[#0F4C81] text-xs font-bold transition-all shrink-0">
+          className="flex items-center justify-center gap-1.5 px-3 h-11 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-[#1E4A5C]/40 text-[#1E4A5C] text-xs font-bold transition-all shrink-0">
           <Plus size={15} strokeWidth={2.5} />
           {t('clinic_add_btn')}
         </button>
@@ -202,7 +202,7 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
           <button type="button"
             onClick={startEditAddress}
             title={t('clinic_edit_address_tooltip')}
-            className="flex items-center justify-center h-11 w-11 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-[#0F4C81]/40 text-[#0F4C81] transition-all shrink-0">
+            className="flex items-center justify-center h-11 w-11 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-[#1E4A5C]/40 text-[#1E4A5C] transition-all shrink-0">
             <Pencil size={15} strokeWidth={2} />
           </button>
         )}
@@ -222,7 +222,7 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
 
           <Textarea
             rows={4}
-            className="border-slate-200 bg-white focus:border-[#0F4C81]/50 resize-y"
+            className="border-slate-200 bg-white focus:border-[#1E4A5C]/50 resize-y"
             placeholder={t('clinic_profile_data_placeholder')}
             value={editAddress}
             onChange={e => setEditAddress(e.target.value)}
@@ -235,7 +235,7 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
               {t('cancel')}
             </button>
             <button type="button" onClick={saveEditAddress} disabled={editSaving}
-              className="flex items-center gap-1.5 px-3 h-9 bg-[#0F4C81] hover:bg-[#0a3a63] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors">
+              className="flex items-center gap-1.5 px-3 h-9 bg-[#1E4A5C] hover:bg-[#163848] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors">
               <Check size={14} strokeWidth={2.5} />
               {editSaving ? t('loading') : t('clinic_edit_save_btn')}
             </button>
@@ -271,7 +271,7 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
             </label>
             <Textarea
               rows={4}
-              className="border-slate-200 bg-white focus:border-[#0F4C81]/50 resize-y"
+              className="border-slate-200 bg-white focus:border-[#1E4A5C]/50 resize-y"
               placeholder={t('clinic_profile_data_placeholder')}
               value={form.data}
               onChange={e => setField('data', e.target.value)}
@@ -284,7 +284,7 @@ export const ClinicProfileField: React.FC<ClinicProfileFieldProps> = ({ options,
               {t('cancel')}
             </button>
             <button type="button" onClick={handleAdd} disabled={saving}
-              className="flex items-center gap-1.5 px-3 h-9 bg-[#0F4C81] hover:bg-[#0a3a63] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors">
+              className="flex items-center gap-1.5 px-3 h-9 bg-[#1E4A5C] hover:bg-[#163848] disabled:opacity-50 text-white text-xs font-bold rounded-xl transition-colors">
               <Check size={14} strokeWidth={2.5} />
               {saving ? t('loading') : t('clinic_add_confirm_btn')}
             </button>
