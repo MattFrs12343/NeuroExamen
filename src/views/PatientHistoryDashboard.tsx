@@ -57,9 +57,9 @@ export function PatientHistoryDashboard() {
           <ul className="divide-y divide-slate-100">
             {visibleRows.map(patient => (
               <li key={patient.id}>
-                <button type="button" className="flex w-full items-center gap-3 px-3 py-1.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-4 sm:px-4"
+                <button type="button" className="flex w-full items-center gap-3 px-3 py-1 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-4 sm:px-4"
                   aria-label={`${t('history_view')} - ${patient.name}`} onClick={() => openPatientHistory(patient.id, 'dashboard')}>
-                  <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e1edf8] text-xs font-semibold text-primary">
+                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1E4A5C]/10 text-xs font-bold text-[#1E4A5C]">
                     {patient.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase(language)}
                   </span>
                   <span className="min-w-0 flex-1 break-words text-sm font-semibold text-slate-900">{patient.name}</span>
