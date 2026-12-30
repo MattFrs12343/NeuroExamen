@@ -144,6 +144,24 @@ header.admin-header {
   body {
     touch-action: pan-x pan-y;
   }
+
+  /* El scroll principal de la app vive en este contenedor (ver Layout.tsx).
+     `overscroll-behavior: contain` evita que el desplazamiento se encadene
+     con el navegador (pull-to-refresh / rebote de la página) y corta los
+     saltos bruscos al llegar a un borde. */
+  .app-scroll-root {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Las áreas con scroll propio (listas de dropdowns, modales, paneles
+     laterales de formularios, editor de laudos) tampoco encadenan su
+     desplazamiento con el contenedor padre. */
+  .admin-content .overflow-y-auto,
+  .admin-content .overflow-auto {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 /* Decorative atmosphere for the Panel's content area below the navigation. */

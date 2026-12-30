@@ -30,7 +30,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, panel = false }) => {
           <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
         </Drawer>
       )}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [&>header]:shrink-0 lg:overflow-visible lg:pl-72">
+      <div className="app-scroll-root flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [&>header]:shrink-0 lg:overflow-visible lg:pl-72">
         <Header onMenuToggle={() => {
           (document.activeElement as HTMLElement | null)?.blur();
           setSidebarOpen(true);
