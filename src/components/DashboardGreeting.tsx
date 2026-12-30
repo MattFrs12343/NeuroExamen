@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Moon, PlusCircle, Sun, Sunset } from 'lucide-react';
+import { CalendarDays, Moon, PlusCircle, Sun, Sunset } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Button } from './ui/button';
 
@@ -29,8 +29,8 @@ function getGreeting(name: string, t: ReturnType<typeof useTranslation>['t']) {
   };
 }
 
-export function DashboardGreeting() {
-  const { t } = useTranslation();
+export function DashboardGreeting({ panel = false }: { panel?: boolean } = {}) {
+  const { t, i18n } = useTranslation();
   const { currentUser, setActiveOrderForEdit, setCurrentView } = useApp();
   const doctorShortName = (() => {
     const raw = currentUser?.name ?? '';
@@ -39,6 +39,25 @@ export function DashboardGreeting() {
   })();
 
   const greeting = getGreeting(doctorShortName, t);
+
+  if (panel) {
+    const today = new Date();
+    const label = new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, {
+      weekday: 'long', day: 'numeric', month: 'long',
+    }).format(today);
+    return (
+      <div className="panel-hero relative px-1 pb-5 pt-1 sm:px-2 sm:pb-6">
+        <div className="relative z-10">
+          <time className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-600">
+            <CalendarDays size={16} aria-hidden="true" />
+            <span className="inline-block first-letter:uppercase">{label}</span>
+          </time>
+          <h1 className="break-words text-3xl font-bold tracking-tight sm:text-[2.3rem]">{greeting.text}</h1>
+          <p className="mt-2 text-sm text-slate-600 sm:text-base">{t('panel_search_hint')}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`flex shrink-0 flex-col gap-4 rounded-[1.5rem] border px-5 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6 ${greeting.palette}`}>

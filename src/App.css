@@ -139,20 +139,18 @@ header.admin-header {
 }
 
 @media (min-width: 1024px) {
-  .panel-ambient::before {
+  .panel-hero {
+    padding-inline-end: 36%;
+  }
+
+  .panel-hero::before {
     content: '';
     position: absolute;
     pointer-events: none;
-    inset-block-start: 0.45rem;
-    inset-inline-end: clamp(0.5rem, 1.1vw, 1.4rem);
-    inline-size: clamp(8.25rem, 12vw, 10.5rem);
-    block-size: 8.75rem;
-    opacity: 0.88;
+    inset-block: -1.5rem -0.1rem;
+    inset-inline-end: 5%;
+    inline-size: clamp(9rem, 24vw, 18rem);
+    opacity: 0.92;
     background: url('./assets/panel-brain-ice.webp') center / contain no-repeat;
-  }
-
-  .panel-ambient > .admin-content {
-    position: relative;
-    z-index: 1;
   }
 }

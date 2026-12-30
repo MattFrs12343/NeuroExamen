@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Search, Users } from 'lucide-react';
+import { ChevronRight, PlusCircle, Search, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DashboardGreeting } from '../components/DashboardGreeting';
-import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { Button } from '../components/ui/button';
 import { PatientSearchField } from '../components/PatientSearchField';
 import { usePatientSearch } from '../lib/usePatientSearch';
@@ -12,7 +11,7 @@ const PAGE_SIZE = 10;
 
 export function PatientHistoryDashboard() {
   const { t, i18n } = useTranslation();
-  const { openPatientHistory } = useApp();
+  const { openPatientHistory, setActiveOrderForEdit, setCurrentView } = useApp();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const language = i18n.resolvedLanguage || i18n.language || 'pt';
@@ -22,18 +21,31 @@ export function PatientHistoryDashboard() {
 
   return (
     <section className="patient-history mx-auto max-w-5xl space-y-6">
-      <DashboardGreeting />
-      <DocumentSearchFilters patientControl={
-        <PatientSearchField id="panel-patient-search" type="search" placeholder={t('ord_filter_pat_placeholder')}
+      <div className="px-1 sm:px-5">
+        <DashboardGreeting panel />
+        <PatientSearchField id="panel-patient-search" type="search" compact
+          placeholder={t('ord_filter_pat_placeholder')}
           value={query} onChange={value => { setQuery(value); setPage(1); }} />
-      } />
-      <div className="overflow-hidden rounded-[1.5rem] border border-slate-200/80 bg-white">
-        <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
-          <h2 className="text-xl font-semibold tracking-tight text-slate-900">{t('history_title')}</h2>
-          <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
-            <Users size={14} className="text-primary" aria-hidden="true" />
-            {t('nav_patients')} <strong className="tabular-nums text-slate-900">{numberFormat.format(total)}</strong>
-          </span>
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 px-3 pb-3 shadow-sm sm:px-6 sm:pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-4 sm:py-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <Users size={24} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">{t('history_title')}</h2>
+              <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
+                {t('nav_patients')} <strong className="tabular-nums text-slate-900">{numberFormat.format(total)}</strong>
+              </p>
+            </div>
+          </div>
+          <Button type="button" variant="outline" className="h-9 rounded-lg text-xs text-primary sm:text-sm"
+            onClick={() => { setActiveOrderForEdit(null); setCurrentView('new-order'); }}>
+            <PlusCircle size={16} aria-hidden="true" />
+            {t('dash_new_order')}
+          </Button>
+        </div>
+        <div aria-hidden="true" className="rounded-lg border border-slate-200/70 bg-[#eff4fb] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-600 sm:px-4">
+          {t('history_patient')}
         </div>
         {loading ? (
           <p role="status" className="p-6 text-sm text-slate-600">{t('loading')}</p>
@@ -45,9 +57,9 @@ export function PatientHistoryDashboard() {
           <ul className="divide-y divide-slate-100">
             {visibleRows.map(patient => (
               <li key={patient.id}>
-                <button type="button" className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-4 sm:px-6"
+                <button type="button" className="flex w-full items-center gap-3 px-3 py-1.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:gap-4 sm:px-4"
                   aria-label={`${t('history_view')} - ${patient.name}`} onClick={() => openPatientHistory(patient.id, 'dashboard')}>
-                  <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                  <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e1edf8] text-xs font-semibold text-primary">
                     {patient.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase(language)}
                   </span>
                   <span className="min-w-0 flex-1 break-words text-sm font-semibold text-slate-900">{patient.name}</span>
