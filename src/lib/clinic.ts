@@ -1,3 +1,4 @@
+import { API_BASE as api } from './apiBase';
 export const normalizeClinicKey = (s?: string | null): string =>
   (s || '')
     .toLowerCase()
@@ -20,7 +21,6 @@ export const findClinicProfile = <T extends { name: string }>(
 };
 
 export async function fetchClinicLogo(clinicName: string, signal = AbortSignal.timeout(4000)): Promise<string | null> {
-  const api = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
   const token = localStorage.getItem('neuro_token');
   const res = await fetch(`${api}/clinic-logo?name=${encodeURIComponent(clinicName)}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,

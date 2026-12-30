@@ -1,3 +1,4 @@
+import { API_BASE as API } from '../lib/apiBase';
 import Paper from '@mui/material/Paper';
 import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,6 @@ import cerebroLogo from '../assets/cerebro.svg';
 import loginImage from '../assets/login-neurology-hd.webp';
 import { markWelcomePending } from '../components/WelcomeOverlay';
 
-const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
 
 const getSchema = (t: (k: string) => string) => z.object({
   email:    z.string().min(1, t('val_email_req')).email(t('val_email_invalid')),

@@ -1,3 +1,4 @@
+import { API_BASE as apiBase } from '../lib/apiBase';
 import { isClinicaDaCidade } from '../lib/clinic';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -181,7 +182,6 @@ export const SpecializedExamDocPages: React.FC<Props> = ({ examId, order, isLast
     if (!clinicName) return;
     const token = localStorage.getItem('neuro_token');
     if (!token) return;
-    const apiBase = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
     let cancelled = false;
     fetch(`${apiBase}/clinic-logo?name=${encodeURIComponent(clinicName)}`, {
       headers: { Authorization: `Bearer ${token}` },

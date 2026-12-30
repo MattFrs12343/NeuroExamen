@@ -1,3 +1,4 @@
+import { API_BASE as API } from '../lib/apiBase';
 import type { CustomExam, CustomExamFolder } from '../types';
 import { fetchClinicLogo, findClinicProfile, isClinicaDaCidade, normalizeClinicKey } from '../lib/clinic';
 import i18n from '../i18n';
@@ -18,7 +19,6 @@ import { useOnlineStatus } from '../lib/offline/useOnlineStatus';
 // TODOS los usuarios, incluidos los que nunca usan "Assinar e Imprimir".
 
 const EXAMS: Exam[] = INITIAL_EXAMS;
-const API = (import.meta.env.VITE_API_URL as string) || '/neuro-api/api';
 
 export type PatientHistoryOrigin = 'dashboard' | 'recetas' | 'recetas-especiais' | 'receituarios';
 
@@ -676,7 +676,8 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   const fetchDocumentPage = useCallback(async (kind: string, params: URLSearchParams, signal: AbortSignal) => {
     const token = getToken();
-    const response = await fetch(`${API}/${kind}?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
+    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+    const response = await fetch(`${API}/${kind}?${params}`, { headers: authHeaders(), cache: 'no-store', signal: requestSignal });
     if (!response.ok) {
       if (!signal.aborted && token === getToken()) handleAuthError(response.status);
       throw new Error(i18n.t('ord_page_error'));
@@ -685,7 +686,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const entity = DOCUMENT_CACHE[kind as keyof typeof DOCUMENT_CACHE];
     const rows = Array.isArray(payload) ? payload : payload?.items;
     if (entity && Array.isArray(rows) && !signal.aborted && token === getToken()) {
-      await cacheDocumentRows(entity, rows.map(normalizePatientNameFields)).catch(() => undefined);
+      void cacheDocumentRows(entity, rows.map(normalizePatientNameFields)).catch(() => undefined);
     }
     return payload;
   }, [handleAuthError]);

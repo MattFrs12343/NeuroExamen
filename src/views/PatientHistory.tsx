@@ -185,9 +185,6 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
         </div>
       </div>
 
-      {loading ? (
-        <p role="status" className="py-8 text-sm text-slate-600">{t('loading')}</p>
-      ) : (
       <div className={embedded ? 'grid gap-5' : 'grid items-start gap-5 md:grid-cols-[12rem_minmax(0,1fr)]'}>
         {!embedded && <nav className="hidden space-y-1 rounded-xl border border-slate-200 bg-white p-2 md:block" aria-label={t('history_documents')}>
           {options.map(({ value, label, count, icon: Icon }) => (
@@ -217,11 +214,12 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
               app.setCurrentView(addNew.view);
             }}><Plus size={15} />{addNew.label}</Button>}
           </Paper>}
-          {failed.length > 0 && <div role="alert" className="text-sm text-red-700">{t('recipe_history_load_error')}{' '}
+          {loading && <p role="status" className="text-sm text-slate-600">{t('loading')}</p>}
+          {failed.length > 0 && <div role="alert" className="text-sm text-red-700">{t('history_partial_error')}{' '}
             <Button type="button" variant="ghost" onClick={() => failed.forEach(item => item.retry())}>{t('ord_page_retry')}</Button>
           </div>}
           {printError && <p role="alert" className="text-sm text-red-700">{t('order_header_logo_error')}</p>}
-          {failed.length === 0 && filtered.length === 0 &&
+          {!loading && failed.length === 0 && filtered.length === 0 &&
             <Paper elevation={0} className="border border-slate-200 p-6 text-sm text-slate-600">{t('history_empty')}</Paper>}
           <ol className="relative ml-2 space-y-3 border-l-2 border-slate-200 pl-5 sm:ml-3 sm:pl-6" aria-label={t('history_documents')}>
             {filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map(record => {
@@ -270,7 +268,6 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
           </nav>}
         </div>
       </div>
-      )}
     </section>
   );
 }

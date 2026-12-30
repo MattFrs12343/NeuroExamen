@@ -1,3 +1,4 @@
+import { API_BASE as API } from '../lib/apiBase';
 import { UserAvatar } from '../components/UserAvatar';
 import { prepareProfilePhoto } from '../lib/profilePhoto';
 import { useRef, useState } from 'react';
@@ -12,7 +13,6 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { cn } from '../lib/utils';
 
-const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
 const getToken = () => localStorage.getItem('neuro_token') || '';
 
 type MsgState = { text: string; type: 'success' | 'error' } | null;

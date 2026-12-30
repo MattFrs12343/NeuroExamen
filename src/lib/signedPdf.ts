@@ -1,4 +1,4 @@
-const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
+import { API_BASE as API } from './apiBase';
 
 function authHeaders(): Record<string, string> {
   const token = localStorage.getItem('neuro_token');

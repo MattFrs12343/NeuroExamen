@@ -1,7 +1,7 @@
+import { API_BASE as API } from './apiBase';
 import { useEffect, type Dispatch, type SetStateAction } from 'react';
 import { useApp } from '../context/AppContext';
 
-const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
 type Field = 'phone' | 'address' | 'cpf';
 type Setters = Partial<Record<Field, Dispatch<SetStateAction<string>>>>;
 
