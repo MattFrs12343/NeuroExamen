@@ -15,6 +15,7 @@ require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/laudoConclusoes.php';
 require_once __DIR__ . '/../../lib/pagination.php';
+require_once __DIR__ . '/../../lib/textCase.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -186,7 +187,7 @@ if ($method === 'POST') {
         $data[$f] = $body[$f] ?? null;
     }
     $data['narrative'] = (string) ($data['narrative'] ?? '');
-    $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
+    $data['patientName'] = mb_strtoupper(cleanPatientName((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
     $mode = ($body['modalidade'] ?? null) === 'livre' ? 'livre' : 'estruturado';
     applyLaudoMode($data, $mode);
@@ -293,7 +294,7 @@ if ($method === 'PUT' && $laudoId) {
         $data[$f] = $body[$f] ?? null;
     }
     $data['narrative'] = (string) ($data['narrative'] ?? '');
-    $data['patientName'] = mb_strtoupper(trim((string)($data['patientName'] ?? '')), 'UTF-8');
+    $data['patientName'] = mb_strtoupper(cleanPatientName((string)($data['patientName'] ?? '')), 'UTF-8');
     $data['tituloTipo'] = $data['tituloTipo'] === 'medico' ? 'medico' : 'pericial';
     // Keep the mode of the stored report, including updates from older clients.
     $existing = $pdo->prepare('SELECT modalidade FROM laudos WHERE id = ?');

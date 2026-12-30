@@ -39,3 +39,14 @@ function normalizeMixedCaseText(?string $text): string {
     }
     return $s;
 }
+
+/**
+ * Quita espacios y signos iniciales de un nombre de paciente.
+ * Ejemplo: ':BENEDITO MORENO' -> 'BENEDITO MORENO'.
+ */
+function cleanPatientName(?string $text): string {
+    $s = trim((string) $text);
+    if ($s === '') return '';
+    $clean = preg_replace('/^[^\p{L}]+/u', '', $s);
+    return trim($clean ?? $s);
+}

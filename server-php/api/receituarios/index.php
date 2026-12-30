@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/signing.php';
 require_once __DIR__ . '/../../lib/pagination.php';
+require_once __DIR__ . '/../../lib/textCase.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -132,9 +133,8 @@ if ($method === 'POST') {
     $address    = $body['clinicAddress']    ?? null;
     $phone      = $body['clinicPhone']      ?? null;
     $cnpj       = $body['clinicCnpj']       ?? null;
-    $patientName  = isset($body['patientName']) && trim((string)$body['patientName']) !== ''
-        ? mb_strtoupper(trim((string)$body['patientName']), 'UTF-8')
-        : null;
+    $patientName = cleanPatientName($body['patientName'] ?? null);
+    $patientName = $patientName !== '' ? mb_strtoupper($patientName, 'UTF-8') : null;
     $patientAge     = isset($body['patientAge']) && trim((string)$body['patientAge']) !== '' ? trim((string)$body['patientAge']) : null;
     $patientAddress = isset($body['patientAddress']) && trim((string)$body['patientAddress']) !== '' ? trim((string)$body['patientAddress']) : null;
     $patientPhone   = $body['patientPhone'] ?? null;
@@ -219,9 +219,8 @@ if ($method === 'PUT' && $receituarioId) {
     $address    = $body['clinicAddress']    ?? null;
     $phone      = $body['clinicPhone']      ?? null;
     $cnpj       = $body['clinicCnpj']       ?? null;
-    $patientName  = isset($body['patientName']) && trim((string)$body['patientName']) !== ''
-        ? mb_strtoupper(trim((string)$body['patientName']), 'UTF-8')
-        : null;
+    $patientName = cleanPatientName($body['patientName'] ?? null);
+    $patientName = $patientName !== '' ? mb_strtoupper($patientName, 'UTF-8') : null;
     $patientAge     = isset($body['patientAge']) && trim((string)$body['patientAge']) !== '' ? trim((string)$body['patientAge']) : null;
     $patientAddress = isset($body['patientAddress']) && trim((string)$body['patientAddress']) !== '' ? trim((string)$body['patientAddress']) : null;
     $patientPhone   = $body['patientPhone'] ?? null;

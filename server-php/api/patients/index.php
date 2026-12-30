@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../middleware/cors.php';
 require_once __DIR__ . '/../../middleware/auth.php';
 require_once __DIR__ . '/../../lib/pagination.php';
+require_once __DIR__ . '/../../lib/textCase.php';
 
 setCorsHeaders();
 header('Content-Type: application/json');
@@ -114,7 +115,7 @@ if ($method === 'GET' && $patientId && ($_GET['resource'] ?? '') === 'contact') 
 // ------------------------------------------------------------------
 if ($method === 'POST') {
     $body         = json_decode(file_get_contents('php://input'), true) ?? [];
-    $name         = mb_strtoupper(trim($body['name'] ?? ''), 'UTF-8');
+    $name         = mb_strtoupper(cleanPatientName($body['name'] ?? ''), 'UTF-8');
     $identityCard = trim($body['identityCard'] ?? '');
     $age          = isset($body['age']) && $body['age'] !== '' ? (int)$body['age'] : null;
     $origin       = in_array($body['origin'] ?? null, ['neuromobius', 'neuroisbe'], true)
@@ -175,7 +176,7 @@ if ($method === 'POST') {
 // ------------------------------------------------------------------
 if ($method === 'PUT' && $patientId) {
     $body         = json_decode(file_get_contents('php://input'), true) ?? [];
-    $name         = mb_strtoupper(trim($body['name'] ?? ''), 'UTF-8');
+    $name         = mb_strtoupper(cleanPatientName($body['name'] ?? ''), 'UTF-8');
     $identityCard = trim($body['identityCard'] ?? '');
     $age          = isset($body['age']) && $body['age'] !== '' ? (int)$body['age'] : null;
     $address      = trim($body['address'] ?? '');
