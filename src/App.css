@@ -129,8 +129,20 @@ header.admin-header {
     line-height: 1.15;
   }
 
-  .admin-content :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]) {
+  .admin-content :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]),
+  main :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]) {
     font-size: 1rem;
+  }
+}
+
+/* Bloqueo de zoom por pellizco en móvil (el bloqueo principal por eventos
+   está en src/lib/mobileZoomLock.ts). `touch-action` lo refuerza en
+   navegadores modernos sin quitar el scroll de un dedo. El zoom de
+   escritorio (Ctrl + rueda/teclado) no se ve afectado. */
+@media (max-width: 1023px) {
+  html,
+  body {
+    touch-action: pan-x pan-y;
   }
 }
 

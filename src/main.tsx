@@ -10,7 +10,10 @@ import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles'
 import { adminTheme } from './adminTheme'
 import './index.css'
 import './i18n'
+import { initMobileZoomLock } from './lib/mobileZoomLock'
 import App from './App.tsx'
+
+initMobileZoomLock()
 import { RootErrorBoundary } from './components/RootErrorBoundary'
 
 // Bitácora global: cualquier error de runtime o promesa rechazada que NO
