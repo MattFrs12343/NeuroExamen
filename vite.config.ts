@@ -9,6 +9,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       manifest: {
         name: 'NeuroExames - Sistema de Pedidos Médicos',
         short_name: 'NeuroExames',
@@ -21,10 +24,8 @@ export default defineConfig({
           { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
         ],
       },
-      workbox: {
-        // Verification links are server-rendered HTML, including offline-installed clients.
-        navigateFallbackDenylist: [/^\/api(?:\/|\?|$)/],
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,json}'],
       },
     }),
   ],
