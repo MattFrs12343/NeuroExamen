@@ -1,3 +1,4 @@
+import { usePatientContact } from '../lib/usePatientContact';
 import { CustomExamFolders } from '../components/CustomExamFolders';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -82,6 +83,7 @@ export const NewOrder: React.FC = () => {
 
   const [patientId,        setPatientId]        = useState('');
   const [patientPhone,     setPatientPhone]     = useState('');
+  usePatientContact(patientId, { phone: setPatientPhone });
   const [orderDate,        setOrderDate]        = useState('');
   const [codeCID,          setCodeCID]          = useState('');
   const [clinicName,       setClinicName]       = useState(lastClinicName);

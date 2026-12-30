@@ -101,8 +101,20 @@ if ($method === 'GET' && !$laudoId) {
 
     $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
     if ($patientId !== '') {
-        $where[] = 'l.patient_id = ?';
-        $bind[]  = $patientId;
+        $whereSql = 'l.patient_id = ?';
+        $bind[] = $patientId;
+        if (($params['includeLegacy'] ?? '') === '1') {
+            // Older reports have a CPF snapshot but no patient_id.
+            $normalize = static fn(string $column): string =>
+                "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(TRIM($column), '.', ''), '-', ''), '/', ''), ' ', ''))";
+            $document = $normalize('l.patient_identity_card');
+            $identity = $normalize('p.identity_card');
+            $whereSql .= " OR (l.patient_id IS NULL AND $document <> '' AND $document = (
+                SELECT $identity FROM patients p WHERE p.id = ?
+            ))";
+            $bind[] = $patientId;
+        }
+        $where[] = '(' . $whereSql . ')';
     }
     if (!empty($params['patient'])) {
         $where[] = "l.patient_name LIKE ? ESCAPE '!'";

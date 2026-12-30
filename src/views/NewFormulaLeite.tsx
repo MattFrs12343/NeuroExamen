@@ -1,3 +1,4 @@
+import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -117,6 +118,7 @@ export const NewFormulaLeite: React.FC = () => {
   const [motherName, setMotherName] = useState('');
   const [patientCns, setPatientCns] = useState('');
   const [patientPhone, setPatientPhone] = useState('');
+  usePatientContact(patientId, { phone: setPatientPhone });
   const [professionalName, setProfessionalName] = useState(DOCTOR_NAME);
   const [institutionName, setInstitutionName] = useState('');
   const [cnes, setCnes] = useState('');

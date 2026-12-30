@@ -58,6 +58,7 @@ export const RecetasEspeciaisList: React.FC = () => {
     kind: 'recetas-especiais',
     page: currentPage,
     online: isOnline,
+    enabled: !patient,
     localRecords: recetasEspeciais,
     normalize: rows => rows.map(row => normalizeRecetaEspecialMedicationFields(normalizePatientNameFields(row))),
     filterLocal: () => true,

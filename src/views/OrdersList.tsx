@@ -80,7 +80,11 @@ export const OrdersList: React.FC = () => {
     if (appliedStart && o.date < appliedStart) return false;
     if (appliedEnd   && o.date > appliedEnd)   return false;
     return true;
-  }), [isOnline, orders, appliedPatient, appliedStart, appliedEnd, appliedStatus]);
+  }).sort((a, b) =>
+    Number(b._syncStatus === 'pending') - Number(a._syncStatus === 'pending')
+    || b.date.localeCompare(a.date)
+    || b.id.localeCompare(a.id, undefined, { numeric: true }),
+  ), [isOnline, orders, appliedPatient, appliedStart, appliedEnd, appliedStatus]);
 
   const serverPage = result?.key === requestKey ? result : null;
   const isLoading = isOnline && !serverPage;

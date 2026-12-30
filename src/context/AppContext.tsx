@@ -1,7 +1,7 @@
 import type { CustomExam, CustomExamFolder } from '../types';
 import { fetchClinicLogo, findClinicProfile, isClinicaDaCidade } from '../lib/clinic';
 import i18n from '../i18n';
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { ViewType, User, Patient, Exam, Order, OrderStatus, OrderPrintMode, OrderPrintHeader, Receta, MedicationLine, ClinicProfile, Encaminhamento, Atestado, RecetaEspecial, FormulaLeite, Receituario, Laudo, LaudoClinicProfile, LaudoConclusaoOption } from '../types';
 import type { EncProfileKey } from '../data/encaminhamentoProfiles';
 import { INITIAL_EXAMS } from '../data/seedData';
@@ -9,7 +9,7 @@ import printCerebroImg from '../assets/cerebro.svg';
 import printMobiusImg from '../assets/print-neuomobius.webp';
 import { fetchVerificationInfo, uploadAndSignPdf, printPdfBlob } from '../lib/signedPdf';
 import { formatPatientName, normalizePatientNameFields, normalizeRecetaEspecialMedicationFields, normalizeMixedCaseText, normalizeTitleCaseText } from '../lib/utils';
-import { cacheList, getCachedList, putCachedRecord, deleteCachedRecord, renameCachedRecordId, type OfflineEntity } from '../lib/offline/db';
+import { cacheList, cacheDocumentRows, getCachedList, getOfflineDb, putCachedRecord, deleteCachedRecord, renameCachedRecordId, type OfflineEntity } from '../lib/offline/db';
 import { enqueueCreate, enqueueUpdate, enqueueDelete } from '../lib/offline/outbox';
 import { useOnlineStatus } from '../lib/offline/useOnlineStatus';
 // capturePrintAreaToPdf se importa dinámicamente en triggerSignAndPrint()
@@ -20,31 +20,34 @@ import { useOnlineStatus } from '../lib/offline/useOnlineStatus';
 const EXAMS: Exam[] = INITIAL_EXAMS;
 const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
 
-// The history needs all document collections. Other views wait only for
-// the data they use, while the sidebar remains available.
 export type PatientHistoryOrigin = 'dashboard' | 'recetas' | 'recetas-especiais' | 'receituarios';
-const patientHistoryData = ['patients', 'orders', 'encaminhamentos', 'atestados', 'formulaLeites', 'receituarios', 'laudos'] as const;
 
-const INITIAL_VIEW_DATA: Partial<Record<ViewType, readonly string[]>> = {
-  'patient-history': patientHistoryData,
-  dashboard: ['patients', 'orders', 'recetas', 'recetasEspeciais', 'encaminhamentos', 'atestados', 'formulaLeites', 'receituarios', 'laudos'],
+const VIEW_RESOURCES: Partial<Record<ViewType, readonly string[]>> = {
+  'patient-history': ['patients'],
+  dashboard: ['patients'],
   patients: ['patients'],
-  recetas: ['patients', 'recetas'],
-  'recetas-especiais': ['patients', 'recetasEspeciais'],
-  encaminhamentos: ['encaminhamentos'],
-  atestados: ['atestados'],
-  'formula-leite': ['formulaLeites'],
-  receituarios: ['patients', 'receituarios'],
-  laudos: ['laudos'],
+  recetas: ['patients'],
+  'recetas-especiais': ['patients', 'sncr'],
+  receituarios: ['patients'],
   'new-order': ['patients', 'clinicProfiles', 'customExams'],
-  'new-receta': ['patients', 'clinicProfiles', 'recetas'],
+  'new-receta': ['patients', 'clinicProfiles'],
   'new-receta-especial': ['patients', 'clinicProfiles'],
   'new-encaminhamento': ['patients', 'clinicProfiles'],
   'new-atestado': ['patients', 'clinicProfiles'],
-  'new-formula-leite': ['patients'],
+  'new-formula-leite': ['patients', 'clinicProfiles'],
   'new-receituario': ['patients', 'clinicProfiles'],
   'new-laudo': ['patients', 'clinicProfiles', 'laudoClinics', 'laudoConclusoes'],
 };
+
+const DOCUMENT_CACHE = {
+  orders: 'orders',
+  recetas: 'recetas',
+  encaminhamentos: 'encaminhamentos',
+  atestados: 'atestados',
+  'formula-leite': 'formulaLeites',
+  receituarios: 'receituarios',
+  laudos: 'laudos',
+} as const satisfies Partial<Record<ViewType, OfflineEntity>>;
 
 const getToken = () => localStorage.getItem('neuro_token') || '';
 const authHeaders = () => ({
@@ -526,9 +529,11 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [laudoConclusoesCatalog, setLaudoConclusoesCatalog] = useState<LaudoConclusaoOption[]>([]);
   const [medicationsCatalog, setMedicationsCatalog] = useState<{ id: string; name: string }[]>([]);
   const [specialistsCatalog, setSpecialistsCatalog] = useState<{ id: string; name: string }[]>([]);
-  const [initialLoad, setInitialLoad] = useState<{ user: User; pending: Set<string> } | null>(null);
-  const loading = !!currentUser && (INITIAL_VIEW_DATA[currentView] ?? []).some(key =>
-    initialLoad?.user !== currentUser || initialLoad.pending.has(key),
+  const [readyResources, setReadyResources] = useState<{ userId: string; keys: Set<string> } | null>(null);
+  const inFlightResources = useRef(new Map<string, Promise<void>>());
+  const userId = currentUser?.id;
+  const loading = !!userId && (VIEW_RESOURCES[currentView] ?? []).some(key =>
+    readyResources?.userId !== userId || !readyResources.keys.has(key),
   );
   const [selectedOrderForPrint, setSelectedOrderForPrint] = useState<PrintRecord<Order> | null>(null);
   const [orderPendingPrintSelection, setOrderPendingPrintSelection] = useState<Order | null>(null);
@@ -602,34 +607,31 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     await fetchListCacheFirst('orders', `${API}/orders`, (d) => d.map(normalizePatientNameFields), setOrders, handleAuthError);
   }, [handleAuthError]);
 
-  const fetchOrdersPage = useCallback(async (params: URLSearchParams, signal: AbortSignal) => {
-    const response = await fetch(`${API}/orders?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
-    if (!response.ok) {
-      if (!signal.aborted) handleAuthError(response.status);
-      throw new Error(i18n.t('ord_page_error'));
-    }
-    const page: { items: Order[]; total: number; page: number } = await response.json();
-    return { ...page, items: page.items.map(normalizePatientNameFields) };
-  }, [handleAuthError]);
-
   const fetchDocumentPage = useCallback(async (kind: string, params: URLSearchParams, signal: AbortSignal) => {
+    const token = getToken();
     const response = await fetch(`${API}/${kind}?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
     if (!response.ok) {
-      if (!signal.aborted) handleAuthError(response.status);
+      if (!signal.aborted && token === getToken()) handleAuthError(response.status);
       throw new Error(i18n.t('ord_page_error'));
     }
-    return response.json();
+    const payload = await response.json();
+    const entity = DOCUMENT_CACHE[kind as keyof typeof DOCUMENT_CACHE];
+    const rows = Array.isArray(payload) ? payload : payload?.items;
+    if (entity && Array.isArray(rows) && !signal.aborted && token === getToken()) {
+      await cacheDocumentRows(entity, rows.map(normalizePatientNameFields)).catch(() => undefined);
+    }
+    return payload;
   }, [handleAuthError]);
+
+  const fetchOrdersPage = useCallback(async (params: URLSearchParams, signal: AbortSignal) => {
+    const result: { items: Order[]; total: number; page: number } = await fetchDocumentPage('orders', params, signal);
+    return { ...result, items: result.items.map(normalizePatientNameFields) };
+  }, [fetchDocumentPage]);
 
   const fetchPatientRecipeRows = useCallback(async (kind: string, patientId: string, signal: AbortSignal) => {
     const params = new URLSearchParams({ patientId });
-    const res = await fetch(`${API}/${kind}?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
-    if (!res.ok) {
-      if (!signal.aborted) handleAuthError(res.status);
-      throw new Error(i18n.t('recipe_history_load_error'));
-    }
-    return res.json();
-  }, [handleAuthError]);
+    return fetchDocumentPage(kind, params, signal);
+  }, [fetchDocumentPage]);
   const fetchPatientRecetas = useCallback(async (id: string, signal: AbortSignal): Promise<Receta[]> => {
     const rows: Receta[] = await fetchPatientRecipeRows('recetas', id, signal);
     return rows.map(normalizePatientNameFields);
@@ -684,17 +686,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshLaudos = useCallback(async () => {
     await fetchListCacheFirst('laudos', `${API}/laudos`, (d) => d.map(normalizePatientNameFields), setLaudos, handleAuthError);
-  }, [handleAuthError]);
-
-  const refreshMedicationsCatalog = useCallback(async () => {
-    try {
-      const res = await fetch(`${API}/medications`, { headers: authHeaders() });
-      if (res.ok) {
-        setMedicationsCatalog(await res.json());
-      } else {
-        handleAuthError(res.status);
-      }
-    } catch { /* server offline — keep current state */ }
   }, [handleAuthError]);
 
   const refreshSpecialistsCatalog = useCallback(async (profile?: EncProfileKey) => {
@@ -833,60 +824,63 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  // ── Load data when user logs in ───────────────────────────────────────────
   useEffect(() => {
-    if (!currentUser) return;
-    const tasks = {
+    if (!userId) return;
+    const token = getToken();
+    const tasks: Record<string, () => Promise<unknown>> = {
       patients: refreshPatients,
-      orders: refreshOrders,
-      recetas: refreshRecetas,
-      encaminhamentos: refreshEncaminhamentos,
-      atestados: refreshAtestados,
-      recetasEspeciais: refreshRecetasEspeciais,
-      formulaLeites: refreshFormulaLeite,
-      receituarios: refreshReceituarios,
-      laudos: refreshLaudos,
-      clinics: refreshClinics,
       clinicProfiles: refreshRecetaClinics,
       laudoClinics: refreshLaudoClinics,
       customExams: refreshCustomExamsCatalog,
-      medications: refreshMedicationsCatalog,
       laudoConclusoes: refreshLaudoConclusoesCatalog,
       sncr: refreshSncrPoolStatus,
     };
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset readiness for this session
-    setInitialLoad({ user: currentUser, pending: new Set(Object.keys(tasks)) });
-    for (const [key, refresh] of Object.entries(tasks)) {
-      void refresh().catch(() => undefined).finally(() => {
-        if (cancelled) return;
-        setInitialLoad(load => {
-          if (!load || load.user !== currentUser) return load;
-          const pending = new Set(load.pending);
-          pending.delete(key);
-          return { user: load.user, pending };
-        });
+    for (const key of VIEW_RESOURCES[currentView] ?? []) {
+      if (readyResources?.userId === userId && readyResources.keys.has(key)) continue;
+      const requestKey = `${userId}:${key}`;
+      if (inFlightResources.current.has(requestKey)) continue;
+      const request = tasks[key]().then(() => undefined).catch(() => undefined).finally(() => {
+        inFlightResources.current.delete(requestKey);
+        if (token !== getToken()) return;
+        setReadyResources(previous => ({
+          userId,
+          keys: new Set([...(previous?.userId === userId ? previous.keys : []), key]),
+        }));
       });
+      inFlightResources.current.set(requestKey, request);
     }
-    return () => { cancelled = true; };
-  }, [currentUser, refreshPatients, refreshOrders, refreshRecetas, refreshEncaminhamentos, refreshAtestados, refreshRecetasEspeciais, refreshFormulaLeite, refreshReceituarios, refreshLaudos, refreshClinics, refreshRecetaClinics, refreshLaudoClinics, refreshCustomExamsCatalog, refreshMedicationsCatalog, refreshLaudoConclusoesCatalog, refreshSncrPoolStatus]);
+  }, [userId, currentView, readyResources, refreshPatients, refreshRecetaClinics, refreshLaudoClinics, refreshCustomExamsCatalog, refreshLaudoConclusoesCatalog, refreshSncrPoolStatus]);
 
-  // El pedido de nuevos números ANVISA se completa en una pestaña aparte
-  // (login gov.br) — al volver el foco a esta pestaña, refrescamos el pool
-  // por si ya se resolvió.
   useEffect(() => {
-    if (!currentUser) return;
-    const onFocus = () => { refreshSncrPoolStatus(); };
+    if (!userId || isSyncing) return;
+    let active = true;
+    const hydrate = <T,>(entity: OfflineEntity, update: (rows: T[]) => void) =>
+      getCachedList<T>(entity).then(rows => { if (active) update(rows); }).catch(() => undefined);
+    // The local cache also supplies contact details when opening a form.
+    if (!isOnline || currentView.startsWith('new-')) {
+      const history = currentView === 'patient-history' || currentView.startsWith('new-');
+      if (history || currentView === 'orders') void hydrate('orders', setOrders);
+      if (history || currentView === 'recetas') void hydrate('recetas', setRecetas);
+      if (history || currentView === 'encaminhamentos') void hydrate('encaminhamentos', setEncaminhamentos);
+      if (history || currentView === 'atestados') void hydrate('atestados', setAtestados);
+      if (history || currentView === 'formula-leite') void hydrate('formulaLeites', setFormulaLeites);
+      if (history || currentView === 'receituarios') void hydrate('receituarios', setReceituarios);
+      if (history || currentView === 'laudos') void hydrate('laudos', setLaudos);
+    }
+    return () => { active = false; };
+  }, [userId, currentView, isOnline, isSyncing]);
+
+  useEffect(() => {
+    if (!userId || currentView !== 'recetas-especiais') return;
+    const onFocus = () => { void refreshSncrPoolStatus(); };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [currentUser, refreshSncrPoolStatus]);
+  }, [userId, currentView, refreshSncrPoolStatus]);
 
-  // Specialist catalog is scoped per Encaminhamento clinic profile — refetch on profile switch.
   useEffect(() => {
-    if (!currentUser) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- kicks off an async fetch; loading flag can't be derived at render time
-    refreshSpecialistsCatalog(activeEncProfile);
-  }, [currentUser, activeEncProfile, refreshSpecialistsCatalog]);
+    if (!userId || (currentView !== 'encaminhamentos' && currentView !== 'new-encaminhamento')) return;
+    void refreshSpecialistsCatalog(activeEncProfile);
+  }, [userId, currentView, activeEncProfile, refreshSpecialistsCatalog]);
 
   // Precarga en segundo plano (ociosa, después del login) el chunk de
   // pdfCapture (html2canvas+jsPDF, ~546KB) que "Assinar e Imprimir" importa
@@ -918,7 +912,9 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     setAtestados([]);
     setRecetasEspeciais([]);
     setFormulaLeites([]);
+    setReceituarios([]);
     setLaudos([]);
+    setReadyResources(null);
     setCurrentView('login');
     setLastClinicName('');
   }, [setLastClinicName]);
@@ -972,11 +968,6 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
       errorFallback: 'Error al actualizar paciente.',
     });
     patchPatientNameLocally(updated.id, payload.name);
-    if (navigator.onLine) {
-      await Promise.all([
-        refreshOrders(), refreshRecetas(), refreshEncaminhamentos(), refreshAtestados(), refreshRecetasEspeciais(), refreshFormulaLeite(), refreshLaudos(),
-      ]);
-    }
     return status;
   };
 
@@ -1195,11 +1186,13 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   // Varias entidades (Pedidos, Recetas, Encaminhamentos) reciben solo
   // `patientId` al crearse — el `patientName` para mostrar en la UI antes
   // de que el servidor responda (o mientras está offline) sale del
-  // registro de Patient que ya se tiene en memoria.
-  const resolvePatientName = useCallback(
-    (patientId: string): string => patients.find((p) => p.id === patientId)?.name ?? '',
-    [patients],
-  );
+  // registro en memoria o en la caché si se acaba de crear sin conexión.
+  const resolvePatientName = useCallback(async (patientId: string): Promise<string> => {
+    const patient = patients.find(row => row.id === patientId);
+    if (patient) return patient.name;
+    const cached = await getOfflineDb().then(db => db.get('patients', patientId)).catch(() => undefined);
+    return typeof cached?.name === 'string' ? cached.name : '';
+  }, [patients]);
 
   // ── Orders ────────────────────────────────────────────────────────────────
   const addOrder = async (orderData: {
@@ -1224,7 +1217,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const optimistic: Order = {
       ...orderData,
       id: tempId,
-      patientName: resolvePatientName(orderData.patientId),
+      patientName: await resolvePatientName(orderData.patientId),
       createdBy: currentUser?.id ?? '',
     };
     return createWithOptimism<Order>({
@@ -1300,7 +1293,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const optimistic: Receta = {
       ...recetaData,
       id: tempId,
-      patientName: resolvePatientName(recetaData.patientId),
+      patientName: await resolvePatientName(recetaData.patientId),
       createdBy: currentUser?.id ?? '',
     };
     return createWithOptimism<Receta>({
@@ -1373,7 +1366,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     const optimistic = {
       ...data,
       id: tempId,
-      patientName: resolvePatientName(data.patientId),
+      patientName: await resolvePatientName(data.patientId),
       createdBy: currentUser?.id ?? '',
     } as Encaminhamento;
     return createWithOptimism<Encaminhamento>({

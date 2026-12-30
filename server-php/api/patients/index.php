@@ -54,6 +54,35 @@ if ($method === 'GET' && !$patientId) {
     exit;
 }
 
+// Look up contact fields for a selected patient without loading document lists.
+if ($method === 'GET' && $patientId && ($_GET['resource'] ?? '') === 'contact') {
+    $lastWith = static function (array $sources, string $field) use ($pdo, $patientId): string {
+        foreach ($sources as [$table, $date]) {
+            $stmt = $pdo->prepare(
+                "SELECT $field FROM $table WHERE patient_id = ? AND $field <> ''
+                 ORDER BY $date DESC, id DESC LIMIT 1"
+            );
+            $stmt->execute([$patientId]);
+            $value = $stmt->fetchColumn();
+            if ($value !== false) return (string) $value;
+        }
+        return '';
+    };
+
+    echo json_encode([
+        'phone' => $lastWith([
+            ['formula_leite', 'first_consult_date'], ['atestados', 'issued_at'],
+            ['recetas_especiais', 'signed_at'], ['encaminhamentos', 'date'],
+            ['recetas', 'date'], ['orders', 'date'],
+        ], 'patient_phone'),
+        'address' => $lastWith([
+            ['atestados', 'issued_at'], ['recetas_especiais', 'signed_at'], ['recetas', 'date'],
+        ], 'patient_address'),
+        'cpf' => $lastWith([['recetas', 'date']], 'patient_cpf'),
+    ]);
+    exit;
+}
+
 // ------------------------------------------------------------------
 // POST /api/patients
 // ------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Paper from '@mui/material/Paper';
 import IconButton from '@mui/material/IconButton';
@@ -75,8 +75,6 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
   const [category, setCategory] = useState<Category | 'all'>(origin === 'dashboard' ? 'all' : origin);
   const [page, setPage] = useState(1);
   const [printError, setPrintError] = useState(false);
-  const normal = useRecipeHistory(!embedded || origin === 'recetas' ? patientId : undefined, app.recetas, app.isOnline, app.fetchPatientRecetas);
-  const controlled = useRecipeHistory(!embedded || origin === 'recetas-especiais' ? patientId : undefined, app.recetasEspeciais, app.isOnline, app.fetchPatientRecetasEspeciais);
   const records: Card[] = [];
   const matches = (item: { patientId?: string | null; patientIdentityCard?: string }) => {
     if (item.patientId) return item.patientId === patientId;
@@ -84,6 +82,34 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
     return identity !== '' && identity === normalizeIdentity(patient.identityCard)
       && app.patients.filter(row => normalizeIdentity(row.identityCard) === identity).length === 1;
   };
+  const { fetchDocumentPage } = app;
+  const requests = useMemo(() => {
+    const forPatient = <T,>(kind: string, includeLegacy = false) => async (id: string, signal: AbortSignal) => {
+      const params = new URLSearchParams({ patientId: id });
+      if (includeLegacy) params.set('includeLegacy', '1');
+      const result = await fetchDocumentPage(kind, params, signal);
+      if (!Array.isArray(result)) throw new Error('Invalid history response');
+      return result as T[];
+    };
+    return {
+      orders: forPatient<(typeof app.orders)[number]>('orders'),
+      receituarios: forPatient<(typeof app.receituarios)[number]>('receituarios'),
+      laudos: forPatient<(typeof app.laudos)[number]>('laudos', true),
+      atestados: forPatient<(typeof app.atestados)[number]>('atestados'),
+      encaminhamentos: forPatient<(typeof app.encaminhamentos)[number]>('encaminhamentos'),
+      formulaLeite: forPatient<(typeof app.formulaLeites)[number]>('formula-leite'),
+    };
+  }, [fetchDocumentPage]);
+  const enabled = (kind: Category) => !embedded || origin === kind ? patientId : undefined;
+  const historyOptions = { matches, syncVersion: app.pendingSyncCount };
+  const normal = useRecipeHistory(enabled('recetas'), app.recetas, app.isOnline, app.fetchPatientRecetas, historyOptions);
+  const controlled = useRecipeHistory(enabled('recetas-especiais'), app.recetasEspeciais, app.isOnline, app.fetchPatientRecetasEspeciais, historyOptions);
+  const orders = useRecipeHistory(enabled('orders'), app.orders, app.isOnline, requests.orders, historyOptions);
+  const receituarios = useRecipeHistory(enabled('receituarios'), app.receituarios, app.isOnline, requests.receituarios, historyOptions);
+  const laudos = useRecipeHistory(enabled('laudos'), app.laudos, app.isOnline, requests.laudos, historyOptions);
+  const atestados = useRecipeHistory(enabled('atestados'), app.atestados, app.isOnline, requests.atestados, historyOptions);
+  const encaminhamentos = useRecipeHistory(enabled('encaminhamentos'), app.encaminhamentos, app.isOnline, requests.encaminhamentos, historyOptions);
+  const formulaLeite = useRecipeHistory(enabled('formula-leite'), app.formulaLeites, app.isOnline, requests.formulaLeite, historyOptions);
   const add = <T extends DocumentFields,>(
     rows: T[], kind: Category, editView: ViewType, select: (item: T) => void,
     print: (item: T) => void | Promise<void>, date: (item: T) => string | null | undefined, summary: (item: T) => string,
@@ -102,17 +128,17 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
   add(controlled.rows, 'recetas-especiais', 'new-receta-especial', app.setActiveRecetaEspecialForEdit, app.triggerDirectPrintRecetaEspecial,
     row => row.printDate || row.createdAt,
     row => [row.medicationName, row.medicationConcentration, row.medicationQuantity, row.medicationPosology].filter(Boolean).map(richTextToPlain).join('\n'));
-  add(app.receituarios.filter(matches), 'receituarios', 'new-receituario', app.setActiveReceituarioForEdit, app.triggerDirectPrintReceituario,
+  add(receituarios.rows, 'receituarios', 'new-receituario', app.setActiveReceituarioForEdit, app.triggerDirectPrintReceituario,
     row => row.date, row => richTextToPlain(row.content));
-  add(app.orders.filter(matches), 'orders', 'new-order', app.setActiveOrderForEdit, app.triggerDirectPrint,
+  add(orders.rows, 'orders', 'new-order', app.setActiveOrderForEdit, app.triggerDirectPrint,
     row => row.date, row => row.exams.map(id => row.customExams?.[id]?.name || t(app.exams.find(exam => exam.id === id)?.name ?? id)).join('\n'));
-  add(app.laudos.filter(matches), 'laudos', 'new-laudo', app.setActiveLaudoForEdit, app.triggerDirectPrintLaudo,
+  add(laudos.rows, 'laudos', 'new-laudo', app.setActiveLaudoForEdit, app.triggerDirectPrintLaudo,
     row => row.date, row => richTextToPlain(row.narrative));
-  add(app.atestados.filter(matches), 'atestados', 'new-atestado', app.setActiveAtestadoForEdit, app.triggerDirectPrintAtestado,
+  add(atestados.rows, 'atestados', 'new-atestado', app.setActiveAtestadoForEdit, app.triggerDirectPrintAtestado,
     row => row.careDate || row.issuedAt, row => richTextToPlain(row.observation));
-  add(app.encaminhamentos.filter(matches), 'encaminhamentos', 'new-encaminhamento', app.setActiveEncaminhamentoForEdit, app.triggerDirectPrintEncaminhamento,
+  add(encaminhamentos.rows, 'encaminhamentos', 'new-encaminhamento', app.setActiveEncaminhamentoForEdit, app.triggerDirectPrintEncaminhamento,
     row => row.date, row => richTextToPlain(row.motivo));
-  add(app.formulaLeites.filter(matches), 'formula-leite', 'new-formula-leite', app.setActiveFormulaLeiteForEdit, app.triggerDirectPrintFormulaLeite,
+  add(formulaLeite.rows, 'formula-leite', 'new-formula-leite', app.setActiveFormulaLeiteForEdit, app.triggerDirectPrintFormulaLeite,
     row => row.footerDate || row.firstConsultDate, row => richTextToPlain(row.solicitation));
 
   // Solo se listan los tipos de documento que el paciente realmente tiene:
@@ -133,8 +159,7 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
   filtered.sort((a, b) => sortDate(b.date) - sortDate(a.date) || b.id.localeCompare(a.id, undefined, { numeric: true }));
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const checks = [activeCategory === 'all' || activeCategory === 'recetas' ? normal : null,
-    activeCategory === 'all' || activeCategory === 'recetas-especiais' ? controlled : null].filter(item => item !== null);
+  const checks = [normal, controlled, orders, receituarios, laudos, atestados, encaminhamentos, formulaLeite];
   const loading = checks.some(item => item.loading);
   const failed = checks.filter(item => item.failed);
   const selectCategory = (next: Category | 'all') => { setCategory(next); setPage(1); };

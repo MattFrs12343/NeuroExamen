@@ -65,6 +65,7 @@ export const ReceituariosList: React.FC = () => {
     kind: 'receituarios',
     page: currentPage,
     online: isOnline,
+    enabled: !historyPatient,
     params: {
       patientId: historyPatientId, patient: appliedPatient,
       startDate: appliedStart, endDate: appliedEnd,

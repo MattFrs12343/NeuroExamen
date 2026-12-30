@@ -1,3 +1,4 @@
+import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -102,6 +103,7 @@ export const NewAtestado: React.FC = () => {
   const [patBirth,    setPatBirth]    = useState('');
   const [patAddress,  setPatAddress]  = useState('');
   const [patPhone,    setPatPhone]    = useState('');
+  usePatientContact(patientId, { phone: setPatPhone, address: setPatAddress });
   const [issuedAt,    setIssuedAt]    = useState('');
   const [cid,         setCid]         = useState('');
   const [careStart,   setCareStart]   = useState('');

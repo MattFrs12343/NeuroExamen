@@ -147,3 +147,19 @@ export async function reconcilePatientIdInCaches(tempId: string, realId: string)
     await tx.done;
   }
 }
+
+/** A page or patient history only updates the records it contains. */
+export async function cacheDocumentRows<T extends { id: string }>(entity: OfflineEntity, rows: T[]): Promise<void> {
+  const db = await getOfflineDb();
+  const tx = db.transaction([entity, 'outbox'], 'readwrite');
+  const store = tx.objectStore(entity);
+  const outbox = (await tx.objectStore('outbox').getAll()) as OutboxEntry[];
+  const pending = new Set(outbox.filter(entry => entry.entity === entity).map(entry => entry.recordId));
+  for (const row of rows) {
+    if (!row?.id || pending.has(row.id)) continue;
+    const cached = await store.get(row.id) as CachedRecord | undefined;
+    if (cached?._syncStatus === 'pending' || cached?._syncStatus === 'error') continue;
+    await store.put({ ...row, _syncStatus: 'synced' });
+  }
+  await tx.done;
+}

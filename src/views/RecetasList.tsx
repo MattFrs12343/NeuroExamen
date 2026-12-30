@@ -55,6 +55,7 @@ export const RecetasList: React.FC = () => {
     kind: 'recetas',
     page: currentPage,
     online: isOnline,
+    enabled: !patient,
     params: { startDate: appliedStart, endDate: appliedEnd },
     localRecords: recetas,
     normalize: rows => rows.map(normalizePatientNameFields),

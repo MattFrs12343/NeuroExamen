@@ -20,6 +20,7 @@ interface Options<T> {
   /** Filtros aplicados que viajan como query string al backend. */
   params?: Record<string, string | undefined | null>;
   online: boolean;
+  enabled?: boolean;
   /** Lista ya cacheada en AppContext (modo offline y fallback mientras carga). */
   localRecords: T[];
   normalize: (rows: any[]) => T[];
@@ -42,7 +43,7 @@ interface Options<T> {
  * del efecto para evitar refetch infinito por closures nuevas en cada render.
  */
 export function usePagedDocuments<T extends { id: string }>(options: Options<T>): PagedDocumentsResult<T> {
-  const { kind, page, pageSize = 15, params, online, localRecords, fetchDocumentPage, refreshKey } = options;
+  const { kind, page, pageSize = 15, params, online, enabled = true, localRecords, fetchDocumentPage, refreshKey } = options;
   const handlers = useRef({
     normalize: options.normalize,
     filterLocal: options.filterLocal,
@@ -76,7 +77,7 @@ export function usePagedDocuments<T extends { id: string }>(options: Options<T>)
   } | null>(null);
 
   useEffect(() => {
-    if (!online) return;
+    if (!online || !enabled) return;
     const controller = new AbortController();
     void fetchDocumentPage(kind, new URLSearchParams(query), controller.signal).then(
       payload => {
@@ -110,7 +111,7 @@ export function usePagedDocuments<T extends { id: string }>(options: Options<T>)
       }
     });
     return () => controller.abort();
-  }, [online, fetchDocumentPage, kind, query, requestKey, page, pageSize]);
+  }, [online, enabled, fetchDocumentPage, kind, query, requestKey, page, pageSize]);
 
   // Fallback local (offline o mientras carga la primera respuesta online).
   const localFiltered = localRecords.filter(options.filterLocal);

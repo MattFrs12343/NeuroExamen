@@ -1,3 +1,4 @@
+import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -62,6 +63,7 @@ export const NewEncaminhamento: React.FC = () => {
   const [noDate,      setNoDate]      = useState(false);
   const [patientAge,  setPatientAge]  = useState('');
   const [patientPhone, setPatientPhone] = useState('');
+  usePatientContact(patientId, { phone: setPatientPhone });
   const [hd,          setHd]          = useState('');
   const [motivo,      setMotivo]      = useState('');
   const [clinicName,  setClinicName]  = useState(lastClinicName);

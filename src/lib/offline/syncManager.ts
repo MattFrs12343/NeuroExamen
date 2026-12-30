@@ -1,5 +1,5 @@
 import { renameCachedRecordId, putCachedRecord, deleteCachedRecord, markCachedRecordStatus } from './db';
-import { getAllPending, removeEntry, reconcilePatientId } from './outbox';
+import { countPending, getAllPending, removeEntry, reconcilePatientId } from './outbox';
 
 const getToken = () => localStorage.getItem('neuro_token') || '';
 const authHeaders = () => ({
@@ -103,13 +103,20 @@ async function probeServerReachable(apiBase: string): Promise<boolean> {
 }
 
 export function startSyncManager(apiBase: string, onSyncingChange?: (syncing: boolean) => void, onPatientsChanged?: () => void): () => void {
+  let ticking = false;
   const tick = async () => {
-    if (!(await probeServerReachable(apiBase))) return;
-    onSyncingChange?.(true);
+    if (ticking || !getToken()) return;
+    ticking = true;
     try {
-      await drainOutbox(onPatientsChanged);
+      if (!await countPending() || !await probeServerReachable(apiBase)) return;
+      onSyncingChange?.(true);
+      try {
+        await drainOutbox(onPatientsChanged);
+      } finally {
+        onSyncingChange?.(false);
+      }
     } finally {
-      onSyncingChange?.(false);
+      ticking = false;
     }
   };
 

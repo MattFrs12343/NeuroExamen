@@ -1,3 +1,4 @@
+import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -105,6 +106,7 @@ export const NewReceta: React.FC = () => {
   const [patientAddress, setPatientAddress] = useState(initialPatient ? initialPatient.address || getLastKnownPatientAddress(initialPatient.id) : ''); // Endereço
   const [patientCpf, setPatientCpf] = useState(initialPatient ? initialPatient.identityCard || lastKnownCpf(initialPatient.id) : ''); // CPF — texto libre
   const [patientPhone, setPatientPhone] = useState(initialPatient ? getLastKnownPatientPhone(initialPatient.id) : ''); // Teléfono — texto libre
+  usePatientContact(patientId, { phone: setPatientPhone, address: setPatientAddress, cpf: setPatientCpf });
   const [printTwoCopies, setPrintTwoCopies] = useState(!!activeRecetaForEdit?.via2); // Imprimir 2 vias
 
   // ── Prescrição ──────────────────────────────────────────────────────────

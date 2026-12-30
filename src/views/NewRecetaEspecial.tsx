@@ -1,3 +1,4 @@
+import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -63,6 +64,7 @@ export const NewRecetaEspecial: React.FC = () => {
   const [patCpf,      setPatCpf]      = useState(initialPatient && hasIdentity(initialPatient.identityCard) ? initialPatient.identityCard ?? '' : '');
   const [patAddress,  setPatAddress]  = useState(initialPatient ? initialPatient.address || getLastKnownPatientAddress(initialPatient.id) : '');
   const [patPhone,    setPatPhone]    = useState(initialPatient ? getLastKnownPatientPhone(initialPatient.id) : '');
+  usePatientContact(patientId, { phone: setPatPhone, address: setPatAddress });
 
   // ── Opções de impressão (transitório — não persiste, só afeta a vista
   //    prévia local; o PDF oficial assinado pela ANVISA não é tocado). ──────
