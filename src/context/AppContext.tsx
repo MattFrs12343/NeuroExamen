@@ -18,7 +18,7 @@ import { useOnlineStatus } from '../lib/offline/useOnlineStatus';
 // TODOS los usuarios, incluidos los que nunca usan "Assinar e Imprimir".
 
 const EXAMS: Exam[] = INITIAL_EXAMS;
-const API = (import.meta.env.VITE_API_URL as string) || 'http://localhost/neuro-api/api';
+const API = (import.meta.env.VITE_API_URL as string) || '/neuro-api/api';
 
 export type PatientHistoryOrigin = 'dashboard' | 'recetas' | 'recetas-especiais' | 'receituarios';
 
