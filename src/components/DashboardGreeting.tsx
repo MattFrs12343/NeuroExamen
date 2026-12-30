@@ -46,14 +46,14 @@ export function DashboardGreeting({ panel = false }: { panel?: boolean } = {}) {
       weekday: 'long', day: 'numeric', month: 'long',
     }).format(today);
     return (
-      <div className="panel-hero relative px-1 pb-5 pt-1 sm:px-2 sm:pb-6">
-        <div className="relative z-10">
-          <time className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-600">
-            <CalendarDays size={16} aria-hidden="true" />
+      <div className="panel-hero relative px-1 pb-4 pt-2 sm:px-2 sm:pb-6 sm:pt-1">
+        <div className="relative z-10 max-w-2xl">
+          <time className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/70 px-3 py-1 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-sm sm:mb-2 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:text-sm sm:shadow-none sm:backdrop-blur-0">
+            <CalendarDays size={15} aria-hidden="true" className="text-primary/80" />
             <span className="inline-block first-letter:uppercase">{label}</span>
           </time>
-          <h1 className="break-words text-3xl font-bold tracking-tight sm:text-[2.3rem]">{greeting.text}</h1>
-          <p className="mt-2 text-sm text-slate-600 sm:text-base">{t('panel_search_hint')}</p>
+          <h1 className="panel-hero-title break-words text-[1.75rem] font-bold leading-[1.15] tracking-tight text-slate-900 sm:text-[2.3rem]">{greeting.text}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">{t('panel_search_hint')}</p>
         </div>
       </div>
     );

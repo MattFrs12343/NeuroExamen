@@ -33,6 +33,30 @@ describe('useRecipeHistory', () => {
     expect(fetchHistory).toHaveBeenCalledTimes(1);
   });
 
+
+  it('no muestra la caché local como historial online mientras carga', async () => {
+    let resolve!: (rows: Row[]) => void;
+    const fetchHistory = vi.fn(() => new Promise<Row[]>(res => { resolve = res; }));
+    const cached: Row[] = [{ id: 'cached', patientId: 'p1' }];
+    const { result } = renderHook(() => useRecipeHistory('p1', cached, true, fetchHistory));
+
+    expect(result.current.loading).toBe(true);
+    expect(result.current.rows).toEqual([]);
+
+    resolve([{ id: 'server', patientId: 'p1' }]);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.rows.map(row => row.id)).toEqual(['server']);
+  });
+
+  it('si falla online no muestra documentos cacheados como respuesta vigente', async () => {
+    const fetchHistory = vi.fn(async () => { throw new Error('red'); });
+    const cached: Row[] = [{ id: 'cached', patientId: 'p1' }];
+    const { result } = renderHook(() => useRecipeHistory('p1', cached, true, fetchHistory));
+
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.rows).toEqual([]);
+  });
+
   it('no solicita un historial hasta que se selecciona un paciente', async () => {
     const fetchHistory = vi.fn(async () => [{ id: 'r1', patientId: 'p1' }] as Row[]);
     const { result, rerender } = renderHook(

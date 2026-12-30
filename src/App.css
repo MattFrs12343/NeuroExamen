@@ -124,6 +124,11 @@ header.admin-header {
     line-height: 1.2;
   }
 
+  .admin-content .panel-hero .panel-hero-title {
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+
   .admin-content :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]) {
     font-size: 1rem;
   }
@@ -138,15 +143,64 @@ header.admin-header {
     linear-gradient(158deg, #f8faff 0%, #f0f5fc 46%, #e5eef9 100%);
 }
 
-@media (min-width: 1024px) {
+.panel-hero {
+  padding-right: 5.6rem;
+  min-height: 7rem;
+}
+
+.panel-hero::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  right: 0;
+  top: 0.35rem;
+  width: 5.25rem;
+  height: 5.25rem;
+  opacity: 0.92;
+  background: url('./assets/panel-brain-ice.webp') center / contain no-repeat;
+}
+
+@media (min-width: 400px) {
   .panel-hero {
-    padding-inline-end: 36%;
+    padding-right: 6.75rem;
+    min-height: 7.5rem;
   }
 
   .panel-hero::before {
-    content: '';
-    position: absolute;
-    pointer-events: none;
+    width: 6.25rem;
+    height: 6.25rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .panel-hero {
+    padding-right: 9rem;
+    min-height: 9rem;
+  }
+
+  .panel-hero::before {
+    right: 0;
+    top: 0;
+    width: 8.5rem;
+    height: 8.5rem;
+    opacity: 0.92;
+  }
+}
+
+@media (min-width: 1024px) {
+  .panel-hero {
+    padding-inline-end: 36%;
+    padding-right: 36%;
+    min-height: 0;
+  }
+
+  .panel-hero::before {
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    height: auto;
     inset-block: -1.5rem -0.1rem;
     inset-inline-end: 5%;
     inline-size: clamp(9rem, 24vw, 18rem);

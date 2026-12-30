@@ -49,7 +49,7 @@ export const NewEncaminhamento: React.FC = () => {
     triggerDirectPrintEncaminhamento, triggerSignAndPrint, addEncaminhamento, updateEncaminhamento,
     specialistsCatalog, addSpecialist, deleteSpecialist,
     lastClinicName, setLastClinicName, clinicProfiles,
-    activeEncProfile, setActiveEncProfile,
+    activeEncProfile,
     getLastKnownPatientPhone,
     findPatientMatches,
   } = useApp();
@@ -133,13 +133,6 @@ export const NewEncaminhamento: React.FC = () => {
       setSelectedSpecialists([]);
     }
   }, [activeEncaminhamentoForEdit, patients, getLastKnownPatientPhone]);
-
-  // Al editar un documento, la pestaña activa pas a reflejar su perfil original.
-  useEffect(() => {
-    if (activeEncaminhamentoForEdit?.templateId) {
-      setActiveEncProfile(activeEncaminhamentoForEdit.templateId);
-    }
-  }, [activeEncaminhamentoForEdit, setActiveEncProfile]);
 
   const handleToggleNoDate = (checked: boolean) => {
     setNoDate(checked);

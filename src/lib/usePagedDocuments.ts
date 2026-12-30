@@ -21,7 +21,7 @@ interface Options<T> {
   params?: Record<string, string | undefined | null>;
   online: boolean;
   enabled?: boolean;
-  /** Lista ya cacheada en AppContext (modo offline y fallback mientras carga). */
+  /** Lista ya cacheada en AppContext (solo modo offline). */
   localRecords: T[];
   normalize: (rows: any[]) => T[];
   filterLocal: (row: T) => boolean;
@@ -38,9 +38,13 @@ interface Options<T> {
  *    igual que antes de la migración).
  *  - offline: usa `localRecords` (caché IndexedDB de AppContext).
  *
- * Mientras llega la primera página online devuelve la vista local para no
- * parpadear una tabla vacía; los handlers no se guardan en las dependencias
- * del efecto para evitar refetch infinito por closures nuevas en cada render.
+ * Online nunca muestra `localRecords` como si fueran la página actual: la
+ * caché local puede estar desactualizada (nombres, creadores, claves viejas)
+ * respecto del servidor y produciría un salto visible al llegar la respuesta.
+ * Mientras carga una consulta nueva devuelve la lista vacía en estado
+ * `loading`; si solo se refresca la misma consulta conserva la última página
+ * del servidor para evitar parpadeos. Los handlers no se guardan en las
+ * dependencias del efecto para evitar refetch infinito por closures nuevas.
  */
 export function usePagedDocuments<T extends { id: string }>(options: Options<T>): PagedDocumentsResult<T> {
   const { kind, page, pageSize = 15, params, online, enabled = true, localRecords, fetchDocumentPage, refreshKey } = options;
@@ -66,9 +70,11 @@ export function usePagedDocuments<T extends { id: string }>(options: Options<T>)
   const query = search.toString();
   const [attempt, setAttempt] = useState(0);
   const retry = () => setAttempt(value => value + 1);
-  const requestKey = `${kind}?${query}|${refreshKey ?? ''}|${attempt}`;
+  const queryKey = `${kind}?${query}`;
+  const requestKey = `${queryKey}|${refreshKey ?? ''}|${attempt}`;
 
   const [result, setResult] = useState<{
+    queryKey: string;
     key: string;
     items: T[];
     total: number;
@@ -90,6 +96,7 @@ export function usePagedDocuments<T extends { id: string }>(options: Options<T>)
           const totalPages = Math.max(1, Math.ceil(total / pageSize));
           const safePage = Math.min(page, totalPages);
           setResult({
+            queryKey,
             key: requestKey,
             items: rows.slice((safePage - 1) * pageSize, safePage * pageSize),
             total,
@@ -103,17 +110,17 @@ export function usePagedDocuments<T extends { id: string }>(options: Options<T>)
         const rows = handlers.current.normalize(body.items);
         const total = typeof body.total === 'number' ? body.total : rows.length;
         const safePage = typeof body.page === 'number' && body.page > 0 ? body.page : page;
-        setResult({ key: requestKey, items: rows, total, page: safePage, failed: false });
+        setResult({ queryKey, key: requestKey, items: rows, total, page: safePage, failed: false });
       },
     ).catch(() => {
       if (!controller.signal.aborted) {
-        setResult({ key: requestKey, items: [], total: 0, page: 1, failed: true });
+        setResult({ queryKey, key: requestKey, items: [], total: 0, page: 1, failed: true });
       }
     });
     return () => controller.abort();
-  }, [online, enabled, fetchDocumentPage, kind, query, requestKey, page, pageSize]);
+  }, [online, enabled, fetchDocumentPage, kind, query, queryKey, requestKey, page, pageSize]);
 
-  // Fallback local (offline o mientras carga la primera respuesta online).
+  // La caché local se usa únicamente sin conexión.
   const localFiltered = localRecords.filter(options.filterLocal);
   if (options.sortLocal) localFiltered.sort(options.sortLocal);
   const localTotal = localFiltered.length;
@@ -126,23 +133,48 @@ export function usePagedDocuments<T extends { id: string }>(options: Options<T>)
   }
 
   const current = result?.key === requestKey ? result : null;
-  if (!current || current.failed) {
+  if (current?.failed) {
     return {
-      items: localItems,
-      total: localTotal,
-      page: localPage,
-      totalPages: localTotalPages,
-      loading: !current,
-      failed: current?.failed ?? false,
+      items: [],
+      total: 0,
+      page: current.page,
+      totalPages: 1,
+      loading: false,
+      failed: true,
+      retry,
+    };
+  }
+  if (current) {
+    return {
+      items: current.items,
+      total: current.total,
+      page: current.page,
+      totalPages: Math.max(1, Math.ceil(current.total / pageSize)),
+      loading: false,
+      failed: false,
+      retry,
+    };
+  }
+  // Refresco de la misma consulta (sync, revisión, etc.): mantener la última
+  // página del servidor mientras llega la nueva, sin volver a la caché local.
+  const previous = result?.queryKey === queryKey && !result.failed ? result : null;
+  if (previous) {
+    return {
+      items: previous.items,
+      total: previous.total,
+      page: previous.page,
+      totalPages: Math.max(1, Math.ceil(previous.total / pageSize)),
+      loading: false,
+      failed: false,
       retry,
     };
   }
   return {
-    items: current.items,
-    total: current.total,
-    page: current.page,
-    totalPages: Math.max(1, Math.ceil(current.total / pageSize)),
-    loading: false,
+    items: [],
+    total: 0,
+    page,
+    totalPages: 1,
+    loading: true,
     failed: false,
     retry,
   };

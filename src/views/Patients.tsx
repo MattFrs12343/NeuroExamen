@@ -117,7 +117,7 @@ export const Patients: React.FC = () => {
         </div>
         <div className="flex w-fit items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-premium">
           <Users size={15} className="text-slate-400" />
-          <span className="text-sm font-bold text-slate-700">{total}</span>
+          <span className="text-sm font-bold text-slate-700">{loading ? '…' : failed ? '—' : total}</span>
           <span className="text-xs text-slate-400">pacientes</span>
         </div>
       </div>

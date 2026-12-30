@@ -3,7 +3,7 @@ import { fetchClinicLogo, findClinicProfile, isClinicaDaCidade, normalizeClinicK
 import i18n from '../i18n';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { ViewType, User, Patient, Exam, Order, OrderStatus, OrderPrintMode, OrderPrintHeader, Receta, MedicationLine, ClinicProfile, Encaminhamento, Atestado, RecetaEspecial, FormulaLeite, Receituario, Laudo, LaudoClinicProfile, LaudoConclusaoOption } from '../types';
-import type { EncProfileKey } from '../data/encaminhamentoProfiles';
+import { DEFAULT_ENC_PROFILE, ENC_PROFILES, type EncProfileKey } from '../data/encaminhamentoProfiles';
 import { INITIAL_EXAMS } from '../data/seedData';
 import printCerebroImg from '../assets/cerebro.svg';
 import printMobiusImg from '../assets/print-neuomobius.webp';
@@ -543,7 +543,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [activeRecetaForEdit, setActiveRecetaForEdit] = useState<Receta | null>(null);
   const [selectedRecetaForPrint, setSelectedRecetaForPrint] = useState<PrintRecord<Receta> | null>(null);
   const [recetaPrintCopies, setRecetaPrintCopies] = useState<number>(1);
-  const [activeEncaminhamentoForEdit, setActiveEncaminhamentoForEdit] = useState<Encaminhamento | null>(null);
+  const [activeEncaminhamentoForEdit, setActiveEncaminhamentoForEditState] = useState<Encaminhamento | null>(null);
   const [selectedEncaminhamentoForPrint, setSelectedEncaminhamentoForPrint] = useState<PrintRecord<Encaminhamento> | null>(null);
   const [activeAtestadoForEdit, setActiveAtestadoForEdit] = useState<Atestado | null>(null);
   const [selectedAtestadoForPrint, setSelectedAtestadoForPrint] = useState<PrintRecord<Atestado> | null>(null);
@@ -560,10 +560,23 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [verificationQr, setVerificationQr] = useState<string | null>(null);
   const [verificationToken, setVerificationToken] = useState<string | null>(null);
   const [signPrintBusy, setSignPrintBusy] = useState(false);
-  const [activeEncProfile, setActiveEncProfileState] = useState<EncProfileKey>('neuromobius');
+  const [activeEncProfile, setActiveEncProfileState] = useState<EncProfileKey>(() => {
+    try {
+      const stored = localStorage.getItem('neuro_enc_profile');
+      if (stored && stored in ENC_PROFILES) return stored as EncProfileKey;
+    } catch { /* almacenamiento no disponible */ }
+    return DEFAULT_ENC_PROFILE;
+  });
   const setActiveEncProfile = useCallback((profile: EncProfileKey) => {
     setActiveEncProfileState(profile);
+    try { localStorage.setItem('neuro_enc_profile', profile); } catch { /* almacenamiento no disponible */ }
   }, []);
+  const setActiveEncaminhamentoForEdit = useCallback((encaminhamento: Encaminhamento | null) => {
+    if (encaminhamento) {
+      setActiveEncProfile(encaminhamento.templateId === 'neuroisbe' ? 'neuroisbe' : DEFAULT_ENC_PROFILE);
+    }
+    setActiveEncaminhamentoForEditState(encaminhamento);
+  }, [setActiveEncProfile]);
   const [lastClinicName, setLastClinicNameState] = useState<string>(() => {
     try { return localStorage.getItem('neuro_last_clinic') || ''; } catch { return ''; }
   });
@@ -843,39 +856,48 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const storedUser = localStorage.getItem('neuro_user');
     const token = getToken();
-    if (storedUser && token) {
-      fetch(`${API}/auth/me`, { headers: authHeaders() })
-        .then(res => {
-          if (res.ok) {
-            try {
-              const user = JSON.parse(storedUser);
-              setCurrentUser(user);
-              setCurrentView('dashboard');
-            } catch {
-              localStorage.removeItem('neuro_user');
-            }
-          } else {
-            // Token expirado o inválido — limpiar sesión con mensaje claro
-            localStorage.removeItem('neuro_user');
-            localStorage.removeItem('neuro_token');
-            setCurrentView('login');
-            if (res.status === 401 || res.status === 403) {
-              // Almacenar flag para mostrar mensaje en el login
-              sessionStorage.setItem('session_expired', '1');
-            }
-          }
-        })
-        .catch(() => {
-          // Servidor offline — restaurar sesión desde localStorage
+    if (!storedUser || !token) return;
+    let active = true;
+    const restoreStoredUser = () => {
+      try {
+        const user = JSON.parse(storedUser) as User;
+        if (!active) return;
+        setCurrentUser(user);
+        setCurrentView('dashboard');
+      } catch {
+        localStorage.removeItem('neuro_user');
+      }
+    };
+    fetch(`${API}/auth/me`, { headers: authHeaders() })
+      .then(async res => {
+        if (!active || getToken() !== token) return;
+        if (res.ok) {
           try {
-            const user = JSON.parse(storedUser);
+            const user = await res.json() as User;
+            if (!active || getToken() !== token) return;
+            if (!user || typeof user.id !== 'string' || typeof user.name !== 'string') throw new Error('Invalid user');
+            localStorage.setItem('neuro_user', JSON.stringify(user));
             setCurrentUser(user);
             setCurrentView('dashboard');
           } catch {
-            localStorage.removeItem('neuro_user');
+            restoreStoredUser();
           }
-        });
-    }
+        } else {
+          // Token expirado o inválido — limpiar sesión con mensaje claro
+          localStorage.removeItem('neuro_user');
+          localStorage.removeItem('neuro_token');
+          setCurrentView('login');
+          if (res.status === 401 || res.status === 403) {
+            // Almacenar flag para mostrar mensaje en el login
+            sessionStorage.setItem('session_expired', '1');
+          }
+        }
+      })
+      .catch(() => {
+        // Servidor offline — restaurar sesión desde localStorage
+        restoreStoredUser();
+      });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
