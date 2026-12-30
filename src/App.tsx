@@ -129,7 +129,7 @@ const AppContent: React.FC = () => {
   // plantillas de impresión) siguen funcionando de forma independiente.
   return (
     <>
-      <Layout>
+      <Layout panel={currentView === 'dashboard'}>
         <ErrorBoundary fallback={<ViewError />}>
           <Suspense fallback={<ViewLoading />}>
             {renderView()}

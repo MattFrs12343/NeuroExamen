@@ -128,3 +128,31 @@ header.admin-header {
     font-size: 1rem;
   }
 }
+
+/* Decorative atmosphere for the Panel's content area below the navigation. */
+.panel-ambient {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 36rem 24rem at 100% 0%, #c5d9f2b3 0%, #d6e5f78c 42%, transparent 100%),
+    linear-gradient(158deg, #f8faff 0%, #f0f5fc 46%, #e5eef9 100%);
+}
+
+@media (min-width: 1024px) {
+  .panel-ambient::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset-block-start: 0.45rem;
+    inset-inline-end: clamp(0.5rem, 1.1vw, 1.4rem);
+    inline-size: clamp(8.25rem, 12vw, 10.5rem);
+    block-size: 8.75rem;
+    opacity: 0.88;
+    background: url('./assets/panel-brain-ice.webp') center / contain no-repeat;
+  }
+
+  .panel-ambient > .admin-content {
+    position: relative;
+    z-index: 1;
+  }
+}

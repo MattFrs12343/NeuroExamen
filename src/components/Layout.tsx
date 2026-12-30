@@ -7,9 +7,10 @@ import { ChatGptShortcut } from './ChatGptShortcut';
 
 interface LayoutProps {
   children: React.ReactNode;
+  panel?: boolean;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ children }) => {
+export const Layout: React.FC<LayoutProps> = ({ children, panel = false }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const desktop = useMediaQuery('(min-width:1024px)');
@@ -34,7 +35,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           (document.activeElement as HTMLElement | null)?.blur();
           setSidebarOpen(true);
         }} />
-        <div className="flex flex-1 lg:pr-40">
+        <div className={`flex flex-1 lg:pr-40${panel ? ' panel-ambient' : ''}`}>
           <main className="admin-content uppercase-form-values min-w-0 flex-1 p-4 md:p-6 lg:p-8 max-w-7xl w-full mx-auto animate-fade-in no-print">
             {children}
           </main>
