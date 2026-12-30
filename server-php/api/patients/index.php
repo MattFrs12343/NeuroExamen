@@ -25,12 +25,38 @@ if ($method === 'GET' && !$patientId) {
     $where      = ['1=1'];
     $bind       = [];
 
-    $search = trim(is_string($params['patient'] ?? $params['search'] ?? null) ? ($params['patient'] ?? $params['search']) : '');
-    if ($search !== '') {
-        $where[] = "(name LIKE ? ESCAPE '!' OR identity_card LIKE ? ESCAPE '!')";
-        $like    = '%' . strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
-        $bind[]  = $like;
-        $bind[]  = $like;
+    $exactName = trim(is_string($params['exactName'] ?? null) ? $params['exactName'] : '');
+    if ($exactName !== '') {
+        if (($params['compactName'] ?? '') === '1') {
+            // Keep the existing compact-name lookup on MySQL 5.7, including stray punctuation.
+            $compact = 'name';
+            foreach (array_merge(range(9, 13), range(32, 47), range(58, 64), range(91, 96), range(123, 126)) as $code) {
+                $compact = "REPLACE($compact, CHAR($code), '')";
+            }
+            $where[] = "$compact = ?";
+        } else {
+            $where[] = 'name = ?';
+        }
+        $bind[] = $exactName;
+    } else {
+        $search = trim(is_string($params['patient'] ?? $params['search'] ?? null) ? ($params['patient'] ?? $params['search']) : '');
+        if ($search !== '') {
+            $like = '%' . strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $identity = preg_replace('/[^a-zA-Z0-9]/', '', $search);
+            $where[] = $identity !== ''
+                ? "(name LIKE ? ESCAPE '!' OR identity_card LIKE ? ESCAPE '!' OR REPLACE(REPLACE(REPLACE(REPLACE(identity_card, '.', ''), '-', ''), '/', ''), ' ', '') LIKE ?)"
+                : "(name LIKE ? ESCAPE '!' OR identity_card LIKE ? ESCAPE '!')";
+            $bind[] = $like;
+            $bind[] = $like;
+            if ($identity !== '') $bind[] = '%' . $identity . '%';
+        }
+    }
+
+    $origin = $params['origin'] ?? null;
+    if ($origin === 'neuromobius') {
+        $where[] = "(origin = 'neuromobius' OR origin IS NULL)";
+    } elseif ($origin === 'neuroisbe') {
+        $where[] = "origin = 'neuroisbe'";
     }
 
     $from = ' FROM patients WHERE ' . implode(' AND ', $where);

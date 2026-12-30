@@ -1,5 +1,5 @@
 import type { CustomExam, CustomExamFolder } from '../types';
-import { fetchClinicLogo, findClinicProfile, isClinicaDaCidade } from '../lib/clinic';
+import { fetchClinicLogo, findClinicProfile, isClinicaDaCidade, normalizeClinicKey } from '../lib/clinic';
 import i18n from '../i18n';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { ViewType, User, Patient, Exam, Order, OrderStatus, OrderPrintMode, OrderPrintHeader, Receta, MedicationLine, ClinicProfile, Encaminhamento, Atestado, RecetaEspecial, FormulaLeite, Receituario, Laudo, LaudoClinicProfile, LaudoConclusaoOption } from '../types';
@@ -8,7 +8,7 @@ import { INITIAL_EXAMS } from '../data/seedData';
 import printCerebroImg from '../assets/cerebro.svg';
 import printMobiusImg from '../assets/print-neuomobius.webp';
 import { fetchVerificationInfo, uploadAndSignPdf, printPdfBlob } from '../lib/signedPdf';
-import { formatPatientName, normalizePatientNameFields, normalizeRecetaEspecialMedicationFields, normalizeMixedCaseText, normalizeTitleCaseText } from '../lib/utils';
+import { formatPatientName, normalizePatientNameFields, normalizeRecetaEspecialMedicationFields, normalizeMixedCaseText, normalizeTitleCaseText, normalizeSearchText } from '../lib/utils';
 import { cacheList, cacheDocumentRows, getCachedList, getOfflineDb, putCachedRecord, deleteCachedRecord, renameCachedRecordId, type OfflineEntity } from '../lib/offline/db';
 import { enqueueCreate, enqueueUpdate, enqueueDelete } from '../lib/offline/outbox';
 import { useOnlineStatus } from '../lib/offline/useOnlineStatus';
@@ -288,6 +288,8 @@ interface AppContextProps {
   currentUser: User | null;
   setCurrentUser: (user: User | null) => void;
   patients: Patient[];
+  searchPatients: (params: URLSearchParams, signal: AbortSignal) => Promise<{ items: Patient[]; total: number; page: number }>;
+  findPatientMatches: (name: string, options?: { compactName?: boolean; origin?: EncProfileKey }) => Promise<Patient[]>;
   orders: Order[];
   fetchOrdersPage: (params: URLSearchParams, signal: AbortSignal) => Promise<{ items: Order[]; total: number; page: number }>;
   /** GET genérico de un listado paginado (kind = recetas, laudos, etc.). */
@@ -599,9 +601,61 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
 
   // ── Fetch helpers ─────────────────────────────────────────────────────────
   const refreshPatients = useCallback(async () => {
-    await fetchListCacheFirst('patients', `${API}/patients`, (d) => d.map(normalizePatientNameFields), setPatients, handleAuthError);
-  }, [handleAuthError]);
+    const token = getToken();
+    const cached = await getCachedList<Patient>('patients').catch(() => null);
+    if (cached && token === getToken()) setPatients(cached);
+  }, []);
   const { isOnline, isSyncing, pendingCount: pendingSyncCount } = useOnlineStatus(API, refreshPatients);
+
+  const searchPatients = useCallback(async (params: URLSearchParams, signal: AbortSignal) => {
+    const token = getToken();
+    const response = await fetch(`${API}/patients?${params}`, { headers: authHeaders(), cache: 'no-store', signal });
+    if (!response.ok) {
+      if (!signal.aborted && token === getToken()) handleAuthError(response.status);
+      throw new Error(i18n.t('document_list_load_error'));
+    }
+    const data = await response.json() as { items: Patient[]; total: number; page: number };
+    if (!Array.isArray(data.items)) throw new Error(i18n.t('document_list_load_error'));
+    const items = data.items.map(row => ({ ...row, name: formatPatientName(row.name) }));
+    if (!signal.aborted && token === getToken() && items.length) {
+      await cacheDocumentRows('patients', items).catch(() => undefined);
+      if (!signal.aborted && token === getToken()) {
+        setPatients(previous => {
+          const merged = new Map(previous.map(row => [row.id, row]));
+          for (const row of items) {
+            if (merged.get(row.id)?._syncStatus === 'pending') continue;
+            merged.set(row.id, row);
+          }
+          return [...merged.values()];
+        });
+      }
+    }
+    return { ...data, items };
+  }, [handleAuthError]);
+
+  const findPatientMatches = useCallback(async (name: string, options?: { compactName?: boolean; origin?: EncProfileKey }) => {
+    const normalize = options?.compactName ? normalizeClinicKey : (value: string) => normalizeSearchText(value).trim();
+    const key = normalize(name);
+    const local = patients.filter(patient => normalize(patient.name) === key
+      && (!options?.origin || (patient.origin ?? 'neuromobius') === options.origin));
+    if (!key || !isOnline) return local;
+
+    const params = new URLSearchParams({ exactName: options?.compactName ? key : name.trim(), page: '1', pageSize: '15' });
+    if (options?.compactName) params.set('compactName', '1');
+    if (options?.origin) params.set('origin', options.origin);
+    let remote: Patient[];
+    try {
+      remote = (await searchPatients(params, AbortSignal.timeout(10000))).items;
+    } catch (error) {
+      if (!navigator.onLine) return local;
+      throw error;
+    }
+    const merged = new Map(remote.map(patient => [patient.id, patient]));
+    for (const patient of local) {
+      if (patient._syncStatus === 'pending') merged.set(patient.id, patient);
+    }
+    return [...merged.values()];
+  }, [patients, isOnline, searchPatients]);
 
   const refreshOrders = useCallback(async () => {
     await fetchListCacheFirst('orders', `${API}/orders`, (d) => d.map(normalizePatientNameFields), setOrders, handleAuthError);
@@ -2157,7 +2211,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     currentUser, setCurrentUser,
     patientHistory, openPatientHistory, draftReceituarioPatientId, setDraftReceituarioPatientId,
     recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
-    patients, orders, fetchOrdersPage, fetchDocumentPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
+    patients, searchPatients, findPatientMatches, orders, fetchOrdersPage, fetchDocumentPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     exams: EXAMS,
     clinics,
     clinicProfiles,
@@ -2210,7 +2264,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
     currentView, setCurrentView, currentUser, setCurrentUser,
     patientHistory, openPatientHistory, draftReceituarioPatientId, setDraftReceituarioPatientId,
     recipeHistoryPatientId, setRecipeHistoryPatientId, fetchPatientRecetas, fetchPatientRecetasEspeciais,
-    patients, orders, fetchOrdersPage, fetchDocumentPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
+    patients, searchPatients, findPatientMatches, orders, fetchOrdersPage, fetchDocumentPage, recetas, encaminhamentos, atestados, recetasEspeciais, sncrPoolStatus, formulaLeites, receituarios, laudos,
     clinics, clinicProfiles, laudoClinics, customExamsCatalog, customExamFolders, laudoConclusoesCatalog, medicationsCatalog, specialistsCatalog, loading,
     isOnline, isSyncing, pendingSyncCount,
     selectedOrderForPrint, setSelectedOrderForPrint, orderPendingPrintSelection, confirmPrintSelection, cancelPrintSelection,

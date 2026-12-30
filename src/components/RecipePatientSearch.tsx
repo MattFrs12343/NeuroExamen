@@ -1,14 +1,14 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import { DocumentSearchFilters, type DateSearchFilters } from './DocumentSearchFilters';
 import { Button } from './ui/button';
 import { ArrowLeft, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Patient } from '../types';
-import { hasIdentity, normalizeSearchText } from '../lib/utils';
+import { hasIdentity } from '../lib/utils';
 import { PatientSearchField } from './PatientSearchField';
 
 interface RecipePatientSearchProps {
-  patients: Patient[];
   selected?: Patient;
   filters?: DateSearchFilters;
   listQuery?: { value: string; onChange: (value: string) => void };
@@ -17,17 +17,12 @@ interface RecipePatientSearchProps {
   onSelect: (id: string) => void;
 }
 
-export function RecipePatientSearch({ patients, selected, filters, listQuery, newDocumentLabel, onNewPatient, onSelect }: RecipePatientSearchProps) {
+export function RecipePatientSearch({ selected, filters, listQuery, newDocumentLabel, onNewPatient, onSelect }: RecipePatientSearchProps) {
   const { t } = useTranslation();
   const [localQuery, setLocalQuery] = useState('');
   const query = listQuery?.value ?? localQuery;
   const setQuery = listQuery?.onChange ?? setLocalQuery;
-  const name = normalizeSearchText(query.trim());
-  const cpf = name.replace(/[^a-z0-9]/g, '');
-  const matches = name ? patients.filter(patient => {
-    const identity = normalizeSearchText(patient.identityCard).replace(/[^a-z0-9]/g, '');
-    return normalizeSearchText(patient.name).includes(name) || (cpf && identity.includes(cpf));
-  }).slice(0, 20) : [];
+  const { items: matches } = usePatientSearch(query, { pageSize: 15, enabled: !!query.trim() });
 
   return (
     <DocumentSearchFilters

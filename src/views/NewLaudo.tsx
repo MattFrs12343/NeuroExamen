@@ -1,3 +1,4 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,7 @@ const DEFAULT_CONCLUSAO = 'inapto_temporario';
 export const NewLaudo: React.FC = () => {
   const { t } = useTranslation();
   const {
-    setCurrentView, patients, clinicProfiles, laudoClinics,
+    setCurrentView, clinicProfiles, laudoClinics,
     triggerDirectPrintLaudo, addLaudo, updateLaudo,
     activeLaudoForEdit, setActiveLaudoForEdit,
     saveLaudoClinicProfile, lastClinicName, setLastClinicName,
@@ -176,11 +177,9 @@ export const NewLaudo: React.FC = () => {
     setObservacoes(activeLaudoForEdit.observacoes || '');
   }, [activeLaudoForEdit]);
 
-  const filteredPatients = useMemo(() => {
-    if (!patientName.trim()) return [];
-    const q = patientName.trim().toLowerCase();
-    return patients.filter(p => p.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [patients, patientName]);
+  const { items: filteredPatients } = usePatientSearch(patientName, {
+    enabled: showPatDrop && !!patientName.trim(),
+  });
 
   /**
    * Opciones a mostrar: el catálogo administrable actual. Si se está editando un

@@ -1,3 +1,4 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import { usePatientContact } from '../lib/usePatientContact';
 import { CustomExamFolders } from '../components/CustomExamFolders';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -16,7 +17,7 @@ import { RichTextField } from '../components/ui/rich-text-field';
 import { ExpandableRichField } from '../components/ExpandableRichField';
 import { isRichTextEmpty } from '../lib/richText';
 import { ClinicProfileField } from '../components/ClinicProfileField';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { OrderPrintModeModal } from '../components/OrderPrintModeModal';
 import { SPECIALIZED_EXAM_IDS, MOTOR_SELECTION_LABELS } from '../data/specializedExamDocs';
@@ -77,6 +78,7 @@ export const NewOrder: React.FC = () => {
     lastClinicName, setLastClinicName, clinicProfiles,
     customExamsCatalog, addCustomExam, deleteCustomExam,
     getLastKnownPatientPhone,
+    findPatientMatches,
   } = useApp();
 
   const isEdit = !!activeOrderForEdit;
@@ -188,11 +190,9 @@ export const NewOrder: React.FC = () => {
     return g;
   }, [exams]);
 
-  const filteredPatients = useMemo(() => {
-    if (!patQuery.trim()) return [];
-    const q = patQuery.toLowerCase();
-    return patients.filter(p => p.name.toLowerCase().includes(q) || (p.identityCard || '').includes(q));
-  }, [patients, patQuery]);
+  const { items: filteredPatients } = usePatientSearch(patQuery, {
+    enabled: showPatDrop && !!patQuery.trim(),
+  });
 
   const searchedExams = useMemo(() => {
     if (!examQuery.trim()) return [];
@@ -237,7 +237,8 @@ export const NewOrder: React.FC = () => {
 
     let fPid = patientId;
     if (!fPid) {
-      const matches = findPatientsByExactName(patients, patQuery);
+      const matches = await findPatientMatches(patQuery).catch(() => null);
+      if (!matches) { alert(t('document_list_load_error')); return; }
       if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; }
       else {

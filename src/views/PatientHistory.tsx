@@ -76,11 +76,10 @@ export function PatientDocumentCards({ patientId, origin, embedded = false }: {
   const [page, setPage] = useState(1);
   const [printError, setPrintError] = useState(false);
   const records: Card[] = [];
-  const matches = (item: { patientId?: string | null; patientIdentityCard?: string }) => {
+  const matches = (item: { patientId?: string | null; patientIdentityCard?: string; historyPatientId?: string }) => {
     if (item.patientId) return item.patientId === patientId;
     const identity = normalizeIdentity(item.patientIdentityCard);
-    return identity !== '' && identity === normalizeIdentity(patient.identityCard)
-      && app.patients.filter(row => normalizeIdentity(row.identityCard) === identity).length === 1;
+    return item.historyPatientId === patientId && identity !== '' && identity === normalizeIdentity(patient.identityCard);
   };
   const { fetchDocumentPage } = app;
   const requests = useMemo(() => {

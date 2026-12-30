@@ -100,17 +100,22 @@ if ($method === 'GET' && !$laudoId) {
     $bind       = [];
 
     $patientId = trim(is_string($params['patientId'] ?? null) ? $params['patientId'] : '');
+    $includeLegacy = $patientId !== '' && ($params['includeLegacy'] ?? '') === '1';
     if ($patientId !== '') {
         $whereSql = 'l.patient_id = ?';
         $bind[] = $patientId;
-        if (($params['includeLegacy'] ?? '') === '1') {
+        if ($includeLegacy) {
             // Older reports have a CPF snapshot but no patient_id.
             $normalize = static fn(string $column): string =>
                 "LOWER(REPLACE(REPLACE(REPLACE(REPLACE(TRIM($column), '.', ''), '-', ''), '/', ''), ' ', ''))";
             $document = $normalize('l.patient_identity_card');
             $identity = $normalize('p.identity_card');
+            $otherIdentity = $normalize('other.identity_card');
             $whereSql .= " OR (l.patient_id IS NULL AND $document <> '' AND $document = (
                 SELECT $identity FROM patients p WHERE p.id = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM patients other WHERE other.id <> p.id AND $otherIdentity = $identity
+                  )
             ))";
             $bind[] = $patientId;
         }
@@ -152,7 +157,11 @@ if ($method === 'GET' && !$laudoId) {
     $stmt->execute($bind);
     $rows = $stmt->fetchAll();
 
-    $result = array_map('formatLaudo', $rows);
+    $result = array_map(static function (array $row) use ($includeLegacy, $patientId): array {
+        $document = formatLaudo($row);
+        if ($includeLegacy && !$document['patientId']) $document['historyPatientId'] = $patientId;
+        return $document;
+    }, $rows);
     echo json_encode($pagination ? pagination_response($result, $total, $window) : $result);
     exit;
 }

@@ -170,7 +170,7 @@ export const RecetasEspeciaisList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients} newDocumentLabel={t('recetas_especiais_new_btn')} selected={patient} onSelect={id => {
+      <RecipePatientSearch newDocumentLabel={t('recetas_especiais_new_btn')} selected={patient} onSelect={id => {
         setRecipeHistoryPatientId(id);
         setCurrentPage(1);
       }} onNewPatient={() => {

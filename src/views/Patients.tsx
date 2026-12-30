@@ -1,5 +1,6 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
 import { PlusCircle, X, User, Users, AlertCircle, Pencil } from 'lucide-react';
@@ -8,7 +9,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { SyncBadge } from '../components/ui/SyncBadge';
-import { getErrorMessage, hasIdentity, formatPatientName, normalizeSearchText } from '../lib/utils';
+import { getErrorMessage, hasIdentity, formatPatientName } from '../lib/utils';
 
 export const Patients: React.FC = () => {
   const { t } = useTranslation();
@@ -22,12 +23,10 @@ export const Patients: React.FC = () => {
   const [age,        setAge]       = useState('');
   const [error,      setError]     = useState('');
 
-  const filtered = useMemo(() => {
-    const q = normalizeSearchText(query.trim());
-    return q
-      ? patients.filter(p => normalizeSearchText(p.name).includes(q) || normalizeSearchText(p.identityCard).includes(q))
-      : patients;
-  }, [patients, query]);
+  const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
+  const { items: filtered, total, page: currentPage, totalPages, loading, failed, retry } =
+    usePatientSearch(query, { page, revision });
 
   const initials = (n: string) => n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
@@ -82,6 +81,7 @@ export const Patients: React.FC = () => {
       setName(''); setDni(''); setAge('');
       setEditingId(null);
       setModal(false);
+      setRevision(value => value + 1);
       // Confirmación visible: sin esto el modal se cerraba en silencio y no
       // quedaba claro si el cambio se había guardado. Si quedó encolado por
       // falta de conexión, hay que decirlo explícito — antes decía "éxito"
@@ -113,16 +113,21 @@ export const Patients: React.FC = () => {
       {/* ── Search + counter ──────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <div className="w-full sm:max-w-sm sm:flex-1">
-          <DocumentSearchFilters patientControl={<PatientSearchField value={query} onChange={setQuery} placeholder={t('pat_search_placeholder')} />} />
+          <DocumentSearchFilters patientControl={<PatientSearchField value={query} onChange={value => { setQuery(value); setPage(1); }} placeholder={t('pat_search_placeholder')} />} />
         </div>
         <div className="flex w-fit items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 shadow-premium">
           <Users size={15} className="text-slate-400" />
-          <span className="text-sm font-bold text-slate-700">{filtered.length}</span>
+          <span className="text-sm font-bold text-slate-700">{total}</span>
           <span className="text-xs text-slate-400">pacientes</span>
         </div>
       </div>
 
       {/* ── Table / Cards ───────────────────────────────────────────────── */}
+      {loading ? <p role="status" className="py-10 text-center">{t('loading')}</p> : failed ? (
+        <div role="alert" className="py-10 text-center">
+          {t('document_list_load_error')} <Button type="button" variant="ghost" onClick={retry}>{t('ord_page_retry')}</Button>
+        </div>
+      ) : (
       <div className="bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40 overflow-hidden">
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left data-table">
@@ -240,6 +245,17 @@ export const Patients: React.FC = () => {
           </div>
         )}
       </div>
+
+      )}
+      {totalPages > 1 && (
+        <nav aria-label={t('history_pagination')} className="flex flex-wrap items-center justify-between gap-3">
+          <span aria-live="polite">{t('history_page', { current: currentPage, total: totalPages })}</span>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>{t('history_previous')}</Button>
+            <Button type="button" variant="outline" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>{t('history_next')}</Button>
+          </div>
+        </nav>
+      )}
 
       {/* ── Add patient modal ─────────────────────────────────────────────── */}
       {showModal && (

@@ -6,33 +6,25 @@ import { DashboardGreeting } from '../components/DashboardGreeting';
 import { DocumentSearchFilters } from '../components/DocumentSearchFilters';
 import { Button } from '../components/ui/button';
 import { PatientSearchField } from '../components/PatientSearchField';
-import { normalizeSearchText } from '../lib/utils';
+import { usePatientSearch } from '../lib/usePatientSearch';
 
 const PAGE_SIZE = 10;
 
 export function PatientHistoryDashboard() {
   const { t, i18n } = useTranslation();
-  const { patients, openPatientHistory } = useApp();
+  const { openPatientHistory } = useApp();
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const language = i18n.resolvedLanguage || i18n.language || 'pt';
-  const nameQuery = normalizeSearchText(query).trim().replace(/\s+/g, ' ');
-  const identityQuery = nameQuery.replace(/[^a-z0-9]/g, '');
-  const rows = patients.filter(patient =>
-    normalizeSearchText(patient.name).includes(nameQuery) ||
-    (identityQuery && normalizeSearchText(patient.identityCard).replace(/[^a-z0-9]/g, '').includes(identityQuery)),
-  ).sort((a, b) => a.name.localeCompare(b.name, language));
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const visibleRows = rows.slice(start, start + PAGE_SIZE);
+  const { items: visibleRows, total, page: currentPage, totalPages: pageCount, loading, failed, retry } =
+    usePatientSearch(query, { page, pageSize: PAGE_SIZE });
   const numberFormat = new Intl.NumberFormat(language);
 
   return (
     <section className="patient-history mx-auto max-w-5xl space-y-6">
       <DashboardGreeting />
       <DocumentSearchFilters patientControl={
-        <PatientSearchField id="panel-patient-search" type="search" placeholder={t('new_order_pat_search')}
+        <PatientSearchField id="panel-patient-search" type="search" placeholder={t('ord_filter_pat_placeholder')}
           value={query} onChange={value => { setQuery(value); setPage(1); }} />
       } />
       <div className="overflow-hidden rounded-[1.5rem] border border-slate-200/80 bg-white">
@@ -40,10 +32,16 @@ export function PatientHistoryDashboard() {
           <h2 className="text-xl font-semibold tracking-tight text-slate-900">{t('history_title')}</h2>
           <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
             <Users size={14} className="text-primary" aria-hidden="true" />
-            {t('nav_patients')} <strong className="tabular-nums text-slate-900">{numberFormat.format(patients.length)}</strong>
+            {t('nav_patients')} <strong className="tabular-nums text-slate-900">{numberFormat.format(total)}</strong>
           </span>
         </div>
-        {rows.length > 0 ? (
+        {loading ? (
+          <p role="status" className="p-6 text-sm text-slate-600">{t('loading')}</p>
+        ) : failed ? (
+          <div role="alert" className="p-6 text-sm text-slate-600">
+            {t('document_list_load_error')} <Button type="button" variant="ghost" onClick={retry}>{t('ord_page_retry')}</Button>
+          </div>
+        ) : visibleRows.length > 0 ? (
           <ul className="divide-y divide-slate-100">
             {visibleRows.map(patient => (
               <li key={patient.id}>

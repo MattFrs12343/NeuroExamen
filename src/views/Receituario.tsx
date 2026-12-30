@@ -1,3 +1,4 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from '../context/AppContext';
@@ -5,7 +6,7 @@ import type { Receituario as ReceituarioDoc } from '../types';
 import { ArrowLeft, Printer, FileSignature, Building2, RefreshCw, Search, X, Phone } from 'lucide-react';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { RichTextField } from '../components/ui/rich-text-field';
-import { fetchClinicLogo, findClinicProfile, normalizeClinicKey } from '../lib/clinic';
+import { fetchClinicLogo, findClinicProfile } from '../lib/clinic';
 import { getErrorMessage } from '../lib/utils';
 import { isRichTextEmpty } from '../lib/richText';
 import { ReceituarioLetterhead } from '../components/ReceituarioLetterhead';
@@ -75,11 +76,9 @@ export const Receituario: React.FC = () => {
 
   const profile = useMemo(() => findClinicProfile(clinicProfiles, clinicName), [clinicProfiles, clinicName]);
 
-  const filteredPatients = useMemo(() => {
-    if (!patientName.trim()) return [];
-    const q = normalizeClinicKey(patientName);
-    return patients.filter(p => normalizeClinicKey(p.name).includes(q)).slice(0, 8);
-  }, [patients, patientName]);
+  const { items: filteredPatients } = usePatientSearch(patientName, {
+    enabled: showPatDrop && !!patientName.trim(),
+  });
 
   const clinicData = {
     clinicName: clinicName.trim() || undefined,

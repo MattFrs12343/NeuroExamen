@@ -1,3 +1,4 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,15 +12,14 @@ import { Input } from '../components/ui/input';
 import { ExpandablePlainTextField } from '../components/ExpandablePlainTextField';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity, normalizeTitleCaseText, normalizeMixedCaseText } from '../lib/utils';
-import { findClinicProfile, normalizeClinicKey } from '../lib/clinic';
+import { cn, getErrorMessage, hasIdentity, normalizeTitleCaseText, normalizeMixedCaseText } from '../lib/utils';
+import { findClinicProfile } from '../lib/clinic';
 import { printSignedPdf } from '../lib/signedPdf';
 
 // Normaliza (sin acentos/espacios/símbolos) para comparar nombres de
 // pacientes tolerando cómo se tipeen — mismo criterio que NewReceta.tsx y
 // que findClinicProfile(). Sin esto, buscar "jose" no encontraba a un
 // paciente guardado como "José" (comparación de texto literal).
-const normName = (s?: string | null): string => normalizeClinicKey(s);
 
 const PanelCard = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <div className={cn('bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40', className)}>
@@ -50,6 +50,7 @@ export const NewRecetaEspecial: React.FC = () => {
     triggerDirectPrintRecetaEspecial, addRecetaEspecial, updateRecetaEspecial,
     getLastKnownPatientPhone, getLastKnownPatientAddress,
     lastClinicName, setLastClinicName,
+    findPatientMatches,
   } = useApp();
 
   const initialPatient = patients.find(p => p.id === recipeHistoryPatientId);
@@ -112,11 +113,9 @@ export const NewRecetaEspecial: React.FC = () => {
   // mientras el médico la edita antes de guardar.
   const [duplicatedFromLabel, setDuplicatedFromLabel] = useState<string | null>(null);
 
-  const filteredPatients = useMemo(() => {
-    if (!patQuery.trim()) return [];
-    const q = normName(patQuery);
-    return patients.filter(p => normName(p.name).includes(q) || normName(p.identityCard).includes(q));
-  }, [patients, patQuery]);
+  const { items: filteredPatients } = usePatientSearch(patQuery, {
+    enabled: showPatDrop && !!patQuery.trim(),
+  });
 
   // Perfil en vivo de la clínica elegida — igual criterio que NewReceta.tsx.
   const selectedClinicProfile = useMemo(
@@ -213,7 +212,8 @@ export const NewRecetaEspecial: React.FC = () => {
     const trimmedAddress = patAddress.trim();
     const trimmedCpf = patCpf.trim();
     if (!fPid) {
-      const matches = findPatientsByExactName(patients, patQuery, normName);
+      const matches = await findPatientMatches(patQuery, { compactName: true }).catch(() => null);
+      if (!matches) { alert(t('document_list_load_error')); return; }
       if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; fPatient = matches[0]; }
       else {

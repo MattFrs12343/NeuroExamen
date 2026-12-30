@@ -1,3 +1,4 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,7 @@ import { Input } from '../components/ui/input';
 import { ExpandableRichField } from '../components/ExpandableRichField';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { encUi, getEncProfile } from '../data/encaminhamentoProfiles';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity, normalizeSearchText, normalizeTitleCaseText } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity, normalizeSearchText, normalizeTitleCaseText } from '../lib/utils';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { findClinicProfile } from '../lib/clinic';
 import { isRichTextEmpty } from '../lib/richText';
@@ -50,6 +51,7 @@ export const NewEncaminhamento: React.FC = () => {
     lastClinicName, setLastClinicName, clinicProfiles,
     activeEncProfile, setActiveEncProfile,
     getLastKnownPatientPhone,
+    findPatientMatches,
   } = useApp();
 
   const isEdit = !!activeEncaminhamentoForEdit;
@@ -96,15 +98,9 @@ export const NewEncaminhamento: React.FC = () => {
   // Cada clínica maneja su propio historial de pacientes: en NEUROISBE solo
   // aparecen los pacientes de NEUROISBE; en NEUROMOBIUS los suyos (los antiguos
   // sin origen se consideran de NEUROMOBIUS).
-  const filteredPatients = useMemo(() => {
-    if (!patQuery.trim()) return [];
-    const q = patQuery.toLowerCase();
-    return patients.filter(p => {
-      const pOrigin = p.origin ?? 'neuromobius';
-      if (pOrigin !== activeEncProfile) return false;
-      return p.name.toLowerCase().includes(q) || (p.identityCard || '').includes(q);
-    });
-  }, [patients, patQuery, activeEncProfile]);
+  const { items: filteredPatients } = usePatientSearch(patQuery, {
+    enabled: showPatDrop && !!patQuery.trim(), origin: activeEncProfile,
+  });
 
   // Prefill en modo edición
   useEffect(() => {
@@ -206,10 +202,8 @@ export const NewEncaminhamento: React.FC = () => {
 
     let fPid = patientId;
     if (!fPid) {
-      const matches = findPatientsByExactName(
-        patients.filter(p => (p.origin ?? 'neuromobius') === activeEncProfile),
-        patQuery,
-      );
+      const matches = await findPatientMatches(patQuery, { origin: activeEncProfile }).catch(() => null);
+      if (!matches) { alert(t('document_list_load_error')); return; }
       if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; }
       else {

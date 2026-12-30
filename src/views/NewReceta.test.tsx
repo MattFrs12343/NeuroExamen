@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { normalizeClinicKey } from '../lib/clinic';
 import { NewReceta } from './NewReceta';
 import type { Patient, Receta } from '../types';
 
@@ -87,6 +88,7 @@ const mock = vi.hoisted(() => {
 vi.mock('../context/AppContext', () => ({
   useApp: () => ({
     patients: mock.patients,
+    findPatientMatches: async (name: string) => mock.patients.filter(p => normalizeClinicKey(p.name) === normalizeClinicKey(name)),
     recetas: mock.recetas,
     clinicProfiles: mock.clinicProfiles,
     addPatient: mock.addPatient,

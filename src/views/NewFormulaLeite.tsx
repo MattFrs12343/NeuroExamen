@@ -1,3 +1,4 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,7 @@ import {
 import { Input } from '../components/ui/input';
 import { RichTextField } from '../components/ui/rich-text-field';
 import { ClinicField } from '../components/ClinicField';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
 import { toISOSafe, isoToBRDate } from '../lib/dates';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { isRichTextEmpty } from '../lib/richText';
@@ -104,6 +105,7 @@ export const NewFormulaLeite: React.FC = () => {
     triggerDirectPrintFormulaLeite, addFormulaLeite, updateFormulaLeite,
     lastClinicName, setLastClinicName,
     getLastKnownPatientPhone,
+    findPatientMatches,
   } = useApp();
 
   const isEdit = !!activeFormulaLeiteForEdit;
@@ -151,11 +153,9 @@ export const NewFormulaLeite: React.FC = () => {
   const [previsaoProvocacao, setPrevisaoProvocacao] = useState('');
   const [avaliador, setAvaliador] = useState('');
 
-  const filteredPatients = useMemo(() => {
-    if (!patQuery.trim()) return [];
-    const q = patQuery.toLowerCase();
-    return patients.filter(p => p.name.toLowerCase().includes(q) || (p.identityCard || '').includes(q));
-  }, [patients, patQuery]);
+  const { items: filteredPatients } = usePatientSearch(patQuery, {
+    enabled: showPatDrop && !!patQuery.trim(),
+  });
 
   // ── Máscara de fechas (dd/mm/aaaa) compartida entre todos los campos de fecha ──
   const dateClk = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -322,7 +322,8 @@ export const NewFormulaLeite: React.FC = () => {
 
     let fPid = patientId;
     if (!fPid) {
-      const matches = findPatientsByExactName(patients, patQuery);
+      const matches = await findPatientMatches(patQuery).catch(() => null);
+      if (!matches) { alert(t('document_list_load_error')); return; }
       if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) fPid = matches[0].id;
       else {

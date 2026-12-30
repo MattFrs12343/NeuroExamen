@@ -1,3 +1,4 @@
+import { usePatientSearch } from '../lib/usePatientSearch';
 import { usePatientContact } from '../lib/usePatientContact';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
@@ -17,9 +18,9 @@ import { RichText } from '../components/RichText';
 import { ClinicProfileField } from '../components/ClinicProfileField';
 import { EditPatientNameButton } from '../components/EditPatientNameButton';
 import { MedicationModal } from '../components/MedicationModal';
-import { cn, findPatientsByExactName, getErrorMessage, hasIdentity } from '../lib/utils';
+import { cn, getErrorMessage, hasIdentity } from '../lib/utils';
 import { isRichTextEmpty, richTextToPlain } from '../lib/richText';
-import { findClinicProfile, normalizeClinicKey } from '../lib/clinic';
+import { findClinicProfile } from '../lib/clinic';
 
 const PanelCard = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <div className={cn('bg-white/95 rounded-2xl border border-white/70 shadow-[0_8px_30px_rgba(15,23,42,0.06)] ring-1 ring-white/40', className)}>
@@ -61,7 +62,6 @@ const emptyLine = (): MedicationLine => ({
 // viejos (dos puntos iniciales, paréntesis sobrantes, dobles espacios, falta
 // de acentos, etc.). Solo se usa para MATCHEAR: los nombres se muestran y se
 // guardan tal cual. Reutiliza la misma normalización que el match de clínicas.
-const normName = (s?: string | null): string => normalizeClinicKey(s);
 
 // Limpia lo esencial (trim + espacios colapsados) cuando se GUARDA un
 // paciente nuevo, para no seguir generando nombres duplicados con basura.
@@ -75,6 +75,7 @@ export const NewReceta: React.FC = () => {
     triggerDirectPrintReceta, triggerSignAndPrint, addReceta, updateReceta,
     setLastClinicName, lastClinicName,
     getLastKnownPatientPhone, getLastKnownPatientAddress,
+    findPatientMatches,
   } = useApp();
 
   // CPF del paciente como fallback: si el paciente no tiene `identityCard`
@@ -142,11 +143,9 @@ export const NewReceta: React.FC = () => {
     return [...starts, ...contains].slice(0, 30);
   }, [draft.text, vademecum]);
 
-  const filteredPatients = useMemo(() => {
-    if (!patQuery.trim()) return [];
-    const q = normName(patQuery);
-    return patients.filter(p => normName(p.name).includes(q) || normName(p.identityCard).includes(q));
-  }, [patients, patQuery]);
+  const { items: filteredPatients } = usePatientSearch(patQuery, {
+    enabled: showPatDrop && !!patQuery.trim(),
+  });
 
   // Clínicas con perfil disponibles para el selector (Recetas + Atestados).
   const clinicOptions = useMemo(
@@ -273,7 +272,8 @@ export const NewReceta: React.FC = () => {
     const trimmedAddress = patientAddress.trim();
     const trimmedCpf = patientCpf.trim();
     if (!fPid) {
-      const matches = findPatientsByExactName(patients, patQuery, normName);
+      const matches = await findPatientMatches(patQuery, { compactName: true }).catch(() => null);
+      if (!matches) { alert(t('document_list_load_error')); return; }
       if (matches.length > 1) { setAmbiguousMatches(matches); setShowPatDrop(false); return; }
       if (matches.length === 1) { fPid = matches[0].id; fPatient = matches[0]; }
       else {

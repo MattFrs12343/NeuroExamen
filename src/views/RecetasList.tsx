@@ -139,7 +139,7 @@ export const RecetasList: React.FC = () => {
         </Button>
       </div>
 
-      <RecipePatientSearch patients={patients}
+      <RecipePatientSearch
         filters={{
           start: { value: filterStart, onChange: setFilterStart },
           end: { value: filterEnd, onChange: setFilterEnd },
