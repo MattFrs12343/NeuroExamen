@@ -252,8 +252,7 @@ function drawLaudoCheckbox(TCPDF $pdf, bool $checked, string $label, float $font
 }
 
 // ── PÁGINA 1 ──────────────────────────────────────────────────────────────
-// Membrete: logo de la clínica (o su nombre si no tiene logo) + dirección +
-// línea de acento, mismo criterio que el recetario (ReceituarioLetterhead).
+// Membrete: logo de la clínica (o su nombre si no tiene logo) y dirección.
 $logoTop = $pdf->GetY();
 $logoH   = 0;
 $hasLogo = false;
@@ -293,9 +292,6 @@ if ($clinicAddressPdf !== '') {
     $pdf->MultiCell($contentW, 4, mb_strtoupper($clinicAddressPdf, 'UTF-8'), 0, 'C', false, 1, $leftMargin, $cursorY);
     $cursorY = $pdf->GetY() + 3;
 }
-$pdf->SetDrawColor(30, 74, 92);
-$pdf->SetLineWidth(0.5);
-$pdf->Line($leftMargin, $cursorY, $pageWidth - $rightMargin, $cursorY);
 $pdf->SetY($cursorY + 6);
 
 $pdf->writeHTML('<p style="text-align:center;font-size:14pt;font-weight:bold;letter-spacing:1pt;color:' . $INK . ';margin:0;">' . $tituloLaudo . '</p>', true, false, true, false, '');
